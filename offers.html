@@ -9,10 +9,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <title>114+ Offer &amp; Festival Templates | A.P. Enterprises</title>
+  <title>320+ Offer &amp; Festival Templates | A.P. Enterprises</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261225v11">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
   <style>
     .tpl-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
     .tpl-search { flex: 1 1 220px; }
@@ -30,14 +30,20 @@
     .tpl-cat-pill.active, .tpl-cat-pill:hover {
       background: linear-gradient(135deg,#0284c7,#2563eb); color: #fff; border-color: #38bdf8;
     }
-    .tpl-gallery {
-      max-height: 430px; overflow-y: auto; padding-right: 4px;
-    }
+    .tpl-gallery { max-height: 460px; overflow-y: auto; padding-right: 4px; }
+    .tpl-card-top { background-size: cover, cover !important; background-position: right center, center !important; background-repeat: no-repeat !important; }
     .tpl-count-badge {
       font-size: 12px; font-weight: 800; color: #38bdf8;
       background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3);
       padding: 4px 10px; border-radius: 999px;
     }
+    .sel-clients-box {
+      max-height: 150px; overflow-y: auto; padding: 8px; border-radius: 10px;
+      border: 1px solid var(--pg-border); background: rgba(15,23,42,.35); display: grid; gap: 4px;
+    }
+    body[data-theme="light"] .sel-clients-box { background: #f1f5f9; }
+    .sel-cli-row { display: flex; align-items: center; gap: 7px; font-size: 12.5px; cursor: pointer; padding: 3px 4px; border-radius: 6px; }
+    .sel-cli-row:hover { background: rgba(2,132,199,.12); }
   </style>
 </head>
 <body data-theme="dark">
@@ -48,9 +54,9 @@
     <div id="ofMain" style="display:none">
       <div class="pg-hero">
         <div>
-          <span class="pg-kicker">Marketing &amp; Festival Studio</span>
-          <h1 id="ofHeroTitle">🎨 114+ Designer Offer &amp; Festival Templates</h1>
-          <p>Search or filter by category (Festivals, Offers, Cisco, CCTV, AMC, RMA, Payment &amp; Tips), personalize with <code>{name}</code> &amp; <code>{company}</code>, and broadcast on Email or WhatsApp in 1 click.</p>
+          <span class="pg-kicker">Festival &amp; Campaign Studio</span>
+          <h1 id="ofHeroTitle">🎨 320+ Designer Offer &amp; Festival Templates</h1>
+          <p>All Indian &amp; international festivals with custom artwork backgrounds — send to a single client, selected clients, or an entire group in 1 click!</p>
         </div>
         <a href="./clients-group.html" class="pg-btn pg-btn-ghost" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">👥 Clients Group</a>
       </div>
@@ -61,7 +67,7 @@
           <span class="tpl-count-badge" id="ofCountBadge">Loading…</span>
         </div>
         <div class="tpl-controls">
-          <input class="pg-input tpl-search" id="ofSearch" type="search" placeholder="🔍 Search Diwali, Cisco, CCTV, AMC, RMA, 15% OFF, invoice…">
+          <input class="pg-input tpl-search" id="ofSearch" type="search" placeholder="🔍 Search Diwali, Eid, Christmas, Cisco, CCTV, Hotel, School, AMC, Hindi…">
         </div>
         <div class="tpl-cats" id="ofCats"></div>
         <div class="tpl-gallery" id="ofGallery"><p class="pg-sub">Loading designer templates…</p></div>
@@ -71,13 +77,14 @@
       </div>
 
       <div class="pg-card" id="ofEditorCard">
-        <h3>2️⃣ Customize, Preview &amp; Send</h3>
-        <p class="pg-sub" id="ofTargetNote">Broadcast to an entire client group or share instantly on WhatsApp.</p>
+        <h3>2️⃣ Customize, Select Clients &amp; Send</h3>
+        <p class="pg-sub" id="ofTargetNote">Send to a single client, specific selected clients, or an entire group.</p>
         <div class="tpl-split">
           <div style="display:grid;gap:11px">
             <div class="pg-field">
-              <label class="pg-label" for="ofGroup">Send To Group</label>
+              <label class="pg-label" for="ofGroup">Send Mode</label>
               <select class="pg-select" id="ofGroup">
+                <option value="selected">🎯 Selected Clients Only</option>
                 <option value="all">ALL Clients</option>
                 <option value="new">New Clients Only</option>
                 <option value="amc">AMC / CAMC</option>
@@ -85,6 +92,13 @@
                 <option value="vip">VIP</option>
                 <option value="general">General</option>
               </select>
+            </div>
+            <div class="pg-field" id="ofPickWrap">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
+                <label class="pg-label" style="margin:0">Pick 1 or Multiple Clients (<span id="ofPickCnt">0</span>)</label>
+                <input class="pg-input" id="ofCliFilter" type="search" placeholder="Filter…" style="max-width:160px;padding:5px 9px;font-size:12px">
+              </div>
+              <div class="sel-clients-box" id="ofClientsBox"><span style="font-size:12px;color:var(--pg-muted)">Loading clients…</span></div>
             </div>
             <div class="pg-field">
               <label class="pg-label" for="ofSubject">Email Subject</label>
@@ -99,7 +113,7 @@
               <textarea class="pg-textarea" id="ofWp" rows="3" style="min-height:80px"></textarea>
             </div>
             <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <button type="button" class="pg-btn pg-btn-primary" id="ofSendBtn">📨 Send 1-Click Broadcast Mail</button>
+              <button type="button" class="pg-btn pg-btn-primary" id="ofSendBtn">📨 Send Email</button>
               <a class="pg-btn pg-btn-green" id="ofWpBtn" target="_blank" rel="noopener noreferrer">💬 Share on WhatsApp</a>
               <button type="button" class="pg-btn pg-btn-ghost" id="ofCopyBtn">📋 Copy Text</button>
             </div>
@@ -108,7 +122,7 @@
 
           <div class="tpl-preview-box">
             <div class="tpl-preview-head">
-              <span>📧 Live Designer HTML Email Preview</span>
+              <span>📧 Live Festival &amp; Branded HTML Preview</span>
               <span id="ofPreviewBadge" style="color:#38bdf8">Preview</span>
             </div>
             <iframe id="emailPreviewFrame" title="Email Preview" sandbox="allow-same-origin"></iframe>
@@ -120,30 +134,61 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v10" defer></script>
-  <script src="./site-data.js?v=20261225v9" defer></script>
-  <script src="./tech-fx.js?v=20261225v9" defer></script>
-  <script src="./page-common.js?v=20261225v11" defer></script>
-  <script src="./quick-nav.js?v=20261225v10" defer></script>
+  <script src="./auth.js?v=20261225v12" defer></script>
+  <script src="./site-data.js?v=20261225v12" defer></script>
+  <script src="./tech-fx.js?v=20261225v12" defer></script>
+  <script src="./page-common.js?v=20261225v12" defer></script>
+  <script src="./quick-nav.js?v=20261225v12" defer></script>
   <script src="./pwa-install.js?v=20261225v4" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
     P.renderNav('offers.html');
     const params = new URLSearchParams(location.search);
-    const singleClientId = Number(params.get('id')) || 0;
-    const singleClientName = params.get('name') || '';
-    const singleClientEmail = params.get('email') || '';
+    const urlIds = (params.get('ids') || params.get('id') || '').split(',').map(Number).filter(Number.isFinite);
+    const singleName = params.get('name') || '';
 
-    let templates = [], categories = [], activeId = '', activeCat = 'All', searchQ = '', showLimit = 24;
+    let templates = [], categories = [], allClients = [], activeId = '', activeCat = 'All', searchQ = '', showLimit = 24;
+    const pickedIds = new Set(urlIds);
     const previewCache = new Map();
 
     const updateWp = () => {
+      const firstSel = allClients.find(c => pickedIds.has(Number(c.id)));
       const text = P.applyTokens(document.getElementById('ofWp').value || document.getElementById('ofBody').value, {
-        name: singleClientName || 'Sir/Ma’am',
-        company: 'your team'
+        name: firstSel?.name || singleName || 'Sir/Ma’am',
+        company: firstSel?.company || 'your team'
       });
-      document.getElementById('ofWpBtn').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+      document.getElementById('ofWpBtn').href = P.waHref(firstSel?.phone || '', text);
+    };
+
+    const syncSendLabel = () => {
+      const mode = document.getElementById('ofGroup').value;
+      document.getElementById('ofPickWrap').style.display = mode === 'selected' ? 'block' : 'none';
+      document.getElementById('ofPickCnt').textContent = String(pickedIds.size);
+      const btn = document.getElementById('ofSendBtn');
+      if (mode === 'selected') {
+        btn.textContent = pickedIds.size === 1 ? '📨 Send to 1 Selected Client' : `📨 Send to ${pickedIds.size} Selected Clients`;
+      } else {
+        btn.textContent = `📨 Broadcast to "${mode.toUpperCase()}" Group`;
+      }
+      updateWp();
+    };
+
+    const renderClientsPicker = () => {
+      const q = (document.getElementById('ofCliFilter').value || '').trim().toLowerCase();
+      const box = document.getElementById('ofClientsBox');
+      const rows = allClients.filter(c => c.email && (!q || `${c.name} ${c.company} ${c.email}`.toLowerCase().includes(q)));
+      if (!rows.length) {
+        box.innerHTML = '<span style="font-size:12px;color:var(--pg-muted)">No clients with email found. Add or upload Excel in Clients Group!</span>';
+        return;
+      }
+      box.innerHTML = rows.map(c => `
+        <label class="sel-cli-row">
+          <input type="checkbox" data-cid="${c.id}"${pickedIds.has(Number(c.id)) ? ' checked' : ''} style="width:15px;height:15px">
+          <span><strong>${P.esc(c.name)}</strong> ${c.company ? '(' + P.esc(c.company) + ')' : ''} — <span style="opacity:.78">${P.esc(c.email)}</span></span>
+        </label>
+      `).join('');
+      syncSendLabel();
     };
 
     const getFiltered = () => {
@@ -169,11 +214,11 @@
       document.getElementById('ofCountBadge').textContent = `Showing ${visible.length} of ${filtered.length} templates`;
       const g = document.getElementById('ofGallery');
       if (!filtered.length) {
-        g.innerHTML = '<p class="pg-sub">No templates match your search. Try clearing the search box.</p>';
+        g.innerHTML = '<p class="pg-sub">No templates match your search.</p>';
       } else {
         g.innerHTML = visible.map(t => `
           <button type="button" class="tpl-card${t.id === activeId ? ' active' : ''}" data-tid="${P.esc(t.id)}">
-            <div class="tpl-card-top" style="background:${P.esc(t.gradCss)}">
+            <div class="tpl-card-top" style="background:${P.esc(t.bgCss || t.gradCss)}">
               <span class="tpl-card-badge">${P.esc(t.badge || t.category)}</span>
               <div class="tpl-card-title">${P.esc(t.title)}</div>
             </div>
@@ -187,7 +232,7 @@
       const moreBtn = document.getElementById('ofShowMoreBtn');
       if (filtered.length > showLimit) {
         moreBtn.style.display = 'inline-flex';
-        moreBtn.textContent = `Load All Remaining (${filtered.length - showLimit}) ↓`;
+        moreBtn.textContent = `Load More (${filtered.length - showLimit} left) ↓`;
       } else {
         moreBtn.style.display = 'none';
       }
@@ -195,14 +240,9 @@
 
     const loadPreview = async (id) => {
       const frame = document.getElementById('emailPreviewFrame');
-      if (previewCache.has(id)) {
-        frame.srcdoc = previewCache.get(id);
-        return;
-      }
-      const q = new URLSearchParams({ name: singleClientName || 'Valued Client', company: 'Your Company' });
-      const res = await fetch(`${P.baseUrl()}/api/share-templates/${encodeURIComponent(id)}/preview?${q}`, {
-        credentials: 'include', headers: P.headers()
-      });
+      if (previewCache.has(id)) { frame.srcdoc = previewCache.get(id); return; }
+      const q = new URLSearchParams({ name: singleName || 'Valued Client', company: 'Your Company' });
+      const res = await fetch(`${P.baseUrl()}/api/share-templates/${encodeURIComponent(id)}/preview?${q}`, { credentials: 'include', headers: P.headers() });
       if (!res.ok) return;
       const data = await res.json().catch(() => ({}));
       if (data.previewHtml) {
@@ -228,40 +268,46 @@
     };
 
     const load = async () => {
-      const res = await fetch(`${P.baseUrl()}/api/share-templates`, { credentials: 'include', headers: P.headers() });
-      if (!res.ok) return;
-      const data = await res.json();
-      templates = data.templates || [];
-      categories = data.categories || Array.from(new Set(templates.map(t => t.category)));
-      document.getElementById('ofHeroTitle').textContent = `🎨 ${templates.length} Designer Offer & Festival Templates`;
-      renderCats();
-      if (templates.length) pickTpl(templates[0].id, false);
-      if (singleClientId && singleClientEmail) {
-        document.getElementById('ofTargetNote').innerHTML = `Sending directly to <strong>${P.esc(singleClientName || singleClientEmail)}</strong> (${P.esc(singleClientEmail)}) — <a href="./offers.html" style="color:var(--pg-blue)">switch to group broadcast</a>`;
-        document.getElementById('ofSendBtn').textContent = `📨 Send Mail to ${singleClientName || 'Client'}`;
+      const [tRes, cRes] = await Promise.all([
+        fetch(`${P.baseUrl()}/api/share-templates`, { credentials: 'include', headers: P.headers() }),
+        fetch(`${P.baseUrl()}/api/clients?group=all`, { credentials: 'include', headers: P.headers() })
+      ]);
+      if (tRes.ok) {
+        const data = await tRes.json();
+        templates = data.templates || [];
+        categories = data.categories || Array.from(new Set(templates.map(t => t.category)));
+        document.getElementById('ofHeroTitle').textContent = `🎨 ${templates.length} Offer & Festival Templates`;
+        renderCats();
+        if (templates.length) pickTpl(templates[0].id, false);
+      }
+      if (cRes.ok) {
+        const cd = await cRes.json();
+        allClients = cd.clients || [];
+      }
+      document.getElementById('ofGroup').value = urlIds.length ? 'selected' : 'all';
+      renderClientsPicker();
+      if (urlIds.length) {
+        document.getElementById('ofTargetNote').innerHTML = `Pre-selected <strong>${urlIds.length} client(s)</strong> from Clients Group. Adjust below if needed.`;
       }
     };
 
     document.getElementById('ofCats').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cat]');
       if (!b) return;
-      activeCat = b.getAttribute('data-cat');
-      showLimit = 24;
-      renderCats();
-      renderGallery();
+      activeCat = b.getAttribute('data-cat'); showLimit = 24;
+      renderCats(); renderGallery();
     });
-    document.getElementById('ofSearch').addEventListener('input', (e) => {
-      searchQ = e.target.value || '';
-      showLimit = 36;
-      renderGallery();
-    });
-    document.getElementById('ofShowMoreBtn').addEventListener('click', () => {
-      showLimit = templates.length + 50;
-      renderGallery();
-    });
-    document.getElementById('ofGallery').addEventListener('click', (e) => {
-      const b = e.target.closest('[data-tid]');
-      if (b) pickTpl(b.getAttribute('data-tid'), true);
+    document.getElementById('ofSearch').addEventListener('input', (e) => { searchQ = e.target.value || ''; showLimit = 36; renderGallery(); });
+    document.getElementById('ofShowMoreBtn').addEventListener('click', () => { showLimit += 60; renderGallery(); });
+    document.getElementById('ofGallery').addEventListener('click', (e) => { const b = e.target.closest('[data-tid]'); if (b) pickTpl(b.getAttribute('data-tid'), true); });
+    document.getElementById('ofGroup').addEventListener('change', syncSendLabel);
+    document.getElementById('ofCliFilter').addEventListener('input', renderClientsPicker);
+    document.getElementById('ofClientsBox').addEventListener('change', (e) => {
+      const cb = e.target.closest('[data-cid]');
+      if (!cb) return;
+      const id = Number(cb.getAttribute('data-cid'));
+      if (cb.checked) pickedIds.add(id); else pickedIds.delete(id);
+      syncSendLabel();
     });
     document.getElementById('ofWp').addEventListener('input', updateWp);
     document.getElementById('ofBody').addEventListener('input', updateWp);
@@ -278,9 +324,18 @@
       const m = document.getElementById('ofMsg');
       const subject = document.getElementById('ofSubject').value.trim();
       const body = document.getElementById('ofBody').value.trim();
-      const group = document.getElementById('ofGroup').value;
-      const payload = singleClientId ? { clientIds: [singleClientId], subject, body, templateId: activeId } : { group, subject, body, templateId: activeId };
-      if (!confirm(singleClientId ? `Send this designer email to ${singleClientEmail}?` : `Send this designer email to ALL clients in "${group.toUpperCase()}"?`)) return;
+      const mode = document.getElementById('ofGroup').value;
+      if (mode === 'selected' && !pickedIds.size) {
+        m.className = 'pg-msg err'; m.textContent = '❌ Please tick at least 1 client first!';
+        return;
+      }
+      const payload = mode === 'selected'
+        ? { clientIds: Array.from(pickedIds), subject, body, templateId: activeId }
+        : { group: mode, subject, body, templateId: activeId };
+      const confirmTxt = mode === 'selected'
+        ? `Send this designer email to ${pickedIds.size} selected client(s)?`
+        : `Send this designer email to ALL clients in "${mode.toUpperCase()}"?`;
+      if (!confirm(confirmTxt)) return;
       m.className = 'pg-msg'; m.textContent = '⏳ Sending designer email(s)…';
       const btn = document.getElementById('ofSendBtn'); btn.disabled = true;
       try {

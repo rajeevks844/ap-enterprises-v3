@@ -1866,6 +1866,7 @@
     saveClients,
     applyBrandingToDOM,
     openAdminCmsModal,
+    openCMS: openAdminCmsModal,
     openClientEditorModal,
     loadIntegrations,
     saveIntegrations,

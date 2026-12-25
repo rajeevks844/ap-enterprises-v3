@@ -1083,7 +1083,7 @@
     const wrap = document.createElement('div');
     wrap.id = 'apTechBotWrap';
     wrap.innerHTML = `
-      <div class="ap-bot-panel" id="apBotPanel" role="dialog" aria-label="A.P. Enterprises AI Assistant" style="padding:0;overflow:hidden;border-radius:22px;width:min(420px,calc(100vw - 24px));border:1px solid rgba(56,189,248,.35)">
+      <div class="ap-bot-panel" id="apBotPanel" role="dialog" aria-label="A.P. Enterprises AI Assistant" style="padding:0;overflow:hidden;border-radius:22px;width:min(420px,calc(100vw - 24px));border:1px solid rgba(56,189,248,.42);box-shadow:0 24px 64px rgba(0,0,0,.45)">
         <div style="background:linear-gradient(135deg,#04070e 0%,#0c2648 60%,#0284c7 100%);padding:13px 15px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px">
           <div style="display:flex;align-items:center;gap:10px">
             <div style="position:relative;flex-shrink:0">
@@ -1091,7 +1091,7 @@
               <span style="position:absolute;bottom:0;right:0;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid #04070e"></span>
             </div>
             <div style="line-height:1.18">
-              <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:800;letter-spacing:.3px">A.P. AI Advisor</div>
+              <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:800;letter-spacing:.3px">A.P. AI Advisor 🤖</div>
               <div style="font-size:10.5px;color:#bae6fd;font-weight:700">● Online 24×7 &bull; हिंदी / Hinglish / EN</div>
             </div>
           </div>
@@ -1103,24 +1103,18 @@
             <button type="button" class="ap-bot-chip" data-bot-topic="poe">🌐 Cisco</button>
             <button type="button" class="ap-bot-chip" data-bot-topic="cctv">📷 CCTV</button>
             <button type="button" class="ap-bot-chip" data-bot-topic="amc">🛡️ AMC</button>
-            <button type="button" class="ap-bot-chip" data-bot-topic="ram">💾 RAM</button>
-            <button type="button" class="ap-bot-chip" data-bot-topic="ssd">💿 SSD</button>
-            <button type="button" class="ap-bot-chip" data-bot-topic="netcmd">🖥️ NetCmd</button>
+            <button type="button" class="ap-bot-chip" data-bot-ask="Kaise ho?">👋 Kaise ho?</button>
+            <button type="button" class="ap-bot-chip" data-bot-ask="kuch example do">💡 Examples</button>
           </div>
           <div class="ap-bot-reply" id="apBotReply" style="display:flex;flex-direction:column;gap:9px;max-height:255px;min-height:155px;overflow-y:auto;padding:11px">
-            <div style="background:linear-gradient(135deg,rgba(2,132,199,.12),rgba(200,50,40,.08));border:1px solid rgba(2,132,199,.22);border-radius:14px;padding:10px 12px">
-              <div style="font-size:12px;font-weight:800;margin-bottom:4px">🙏 Namaste! Main A.P. Enterprises AI hoon</div>
-              <div style="font-size:12px;line-height:1.48">${TOPICS.why.html}</div>
-              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:10px;font-weight:800">
-                <span style="padding:2px 7px;border-radius:999px;background:rgba(2,132,199,.16)">Est. 2016</span>
-                <span style="padding:2px 7px;border-radius:999px;background:rgba(22,163,74,.16)">24h SLA</span>
-                <span style="padding:2px 7px;border-radius:999px;background:rgba(220,38,38,.14)">GST Bill</span>
-              </div>
+            <div style="background:linear-gradient(135deg,rgba(2,132,199,.14),rgba(200,50,40,.08));border:1px solid rgba(2,132,199,.28);border-radius:14px;padding:10px 12px">
+              <div style="font-size:12.5px;font-weight:800;margin-bottom:4px">🙏 Namaste! Main A.P. Enterprises AI hoon</div>
+              <div style="font-size:12px;line-height:1.5">${TOPICS.why.html}</div>
             </div>
           </div>
-          <form id="apBotChatForm" style="display:flex;gap:6px;align-items:center;background:var(--panel-soft,rgba(241,245,249,.95));border:1.5px solid rgba(2,132,199,.38);border-radius:999px;padding:4px 4px 4px 12px">
-            <input id="apBotChatInput" type="text" maxlength="500" placeholder="हिंदी या English में पूछें… (e.g. Cisco rate?)" autocomplete="off" style="flex:1;border:none;background:transparent;color:inherit;font-size:12.5px;font-weight:700;font-family:inherit;outline:none;min-width:0" />
-            <button type="submit" id="apBotSendBtn" style="padding:8px 14px;border-radius:999px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap">Send ➤</button>
+          <form id="apBotChatForm" class="ap-bot-form">
+            <input id="apBotChatInput" type="text" maxlength="500" placeholder="Kuch bhi puchho… (e.g. Kaise ho?)" autocomplete="off" />
+            <button type="submit" id="apBotSendBtn">Send ➤</button>
           </form>
           <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:8px;padding:0 2px">
             <a href="./rma.html" style="color:#0284c7;font-weight:800;text-decoration:none">📦 Track RMA</a>
@@ -1129,12 +1123,8 @@
           </div>
         </div>
       </div>
-      <button type="button" class="ap-bot-trigger" id="apBotToggleBtn" aria-expanded="false" aria-label="Open A.P. Enterprises AI Advisor">
-        <img src="./assets/ap-logo.png" alt="AP" width="36" height="36" style="border-radius:50%;background:#fff;padding:2px;border:1.5px solid #ef4444">
-        <div class="ap-bot-trigger-txt">
-          <strong>A.P. AI Advisor ✨</strong>
-          <span>Ask in हिंदी / English</span>
-        </div>
+      <button type="button" class="ap-bot-trigger ap-bot-emoji-only" id="apBotToggleBtn" aria-expanded="false" aria-label="Open AI Assistant" title="Ask A.P. AI Advisor">
+        <span style="font-size:26px;line-height:1">🤖</span>
       </button>
     `;
     document.body.appendChild(wrap);
@@ -1150,6 +1140,7 @@
 
     const escBot = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
     const timeNow = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+    const isDarkNow = () => document.body.getAttribute('data-theme') === 'dark';
     const appendBubble = (role, text) => {
       const holder = document.createElement('div');
       holder.style.cssText = role === 'user'
@@ -1157,8 +1148,8 @@
         : 'align-self:flex-start;max-width:95%;display:flex;flex-direction:column;align-items:flex-start;gap:3px';
       const b = document.createElement('div');
       b.style.cssText = role === 'user'
-        ? 'background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;padding:8px 11px;border-radius:14px 14px 3px 14px;font-size:12.5px;line-height:1.46;white-space:pre-wrap;box-shadow:0 4px 12px rgba(2,132,199,.25)'
-        : 'background:rgba(2,132,199,.09);border:1px solid rgba(2,132,199,.22);padding:9px 11px;border-radius:14px 14px 14px 3px;font-size:12.5px;line-height:1.52;white-space:pre-wrap';
+        ? 'background:linear-gradient(135deg,#0284c7,#2563eb);color:#ffffff!important;padding:8px 12px;border-radius:14px 14px 3px 14px;font-size:13px;font-weight:600;line-height:1.46;white-space:pre-wrap;box-shadow:0 4px 12px rgba(2,132,199,.28)'
+        : `background:${isDarkNow() ? 'rgba(30,41,59,.94)' : 'rgba(224,242,254,.85)'};color:${isDarkNow() ? '#f8fafc' : '#0f172a'}!important;border:1px solid rgba(2,132,199,.28);padding:9px 12px;border-radius:14px 14px 14px 3px;font-size:13px;line-height:1.52;white-space:pre-wrap`;
       b.textContent = text;
       holder.appendChild(b);
       if (role === 'assistant') {
@@ -1209,8 +1200,14 @@
     closeBtn.addEventListener('click', closeBot);
 
     chipsEl.addEventListener('click', (e) => {
-      const btn = e.target.closest('[data-bot-topic]');
+      const btn = e.target.closest('[data-bot-topic],[data-bot-ask]');
       if (!btn) return;
+      const ask = btn.getAttribute('data-bot-ask');
+      if (ask) {
+        chatInput.value = ask;
+        chatForm.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+        return;
+      }
       openBot(btn.getAttribute('data-bot-topic'));
     });
 

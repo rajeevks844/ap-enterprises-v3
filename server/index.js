@@ -20,6 +20,7 @@ const pgStore = require('./pg-store');
 const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } = require('./mailer');
 const { SHARE_TEMPLATES, applyTemplateTokens, renderBrandedEmailHtml, renderRichEmailHtml, SITE_URL, PHONE, ADDRESS } = require('./templates');
 const { generateAiReply } = require('./ai-agent');
+const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = require('./xlsx');
 const {
   encryptSecret,
   decryptSecret,
@@ -523,11 +524,18 @@ async function handleApi(req, res, urlObj) {
 
   // ── SITE PUBLIC & CMS (Cached in Redis Cluster w/ Stampede Guard) ──
   if (m === 'GET' && p === '/api/site') {
-    const payload = await cache.getOrSet(cache.tagKey('site', 'bundle'), 120, async () => ({
-      config: getStore('site_config', null),
-      clients: getStore('site_clients', null),
-      version: getStore('cache_version', 1)
-    }));
+    const payload = await cache.getOrSet(cache.tagKey('site', 'bundle'), 120, async () => {
+      const cfg = getStore('site_config', null);
+      if (cfg && typeof cfg === 'object' && String(cfg.gstin || '').toUpperCase() === '07BXNPS063Q12ZR') {
+        cfg.gstin = '07BXNPS0631Q2ZR';
+        setStore('site_config', cfg);
+      }
+      return {
+        config: cfg,
+        clients: getStore('site_clients', null),
+        version: getStore('cache_version', 1)
+      };
+    });
     res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=60');
     return sendJson(res, 200, payload);
   }
@@ -900,6 +908,107 @@ async function handleApi(req, res, urlObj) {
     const name = String(urlObj.searchParams.get('name') || 'Valued Client');
     const company = String(urlObj.searchParams.get('company') || 'Your Company');
     return sendJson(res, 200, { ok: true, previewHtml: renderRichEmailHtml(tpl, { name, company }) });
+  }
+
+  // ── CLIENTS EXCEL / CSV TEMPLATE, EXPORT & BULK IMPORT ──
+  if (m === 'GET' && p === '/api/clients/template') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const csv = buildCsv(
+      ['name', 'company', 'email', 'phone', 'group_tag', 'notes'],
+      [
+        { name: 'Rajesh Sharma', company: 'ABC Technologies', email: 'rajesh@example.com', phone: '9876543210', group_tag: 'corporate', notes: 'Cisco PoE switch AMC' },
+        { name: 'Priya Verma', company: 'Sunrise School', email: 'priya@school.edu.in', phone: '9812345678', group_tag: 'amc', notes: '4K CCTV installation' }
+      ]
+    );
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': 'attachment; filename="ap-enterprises-clients-template.csv"',
+      'Cache-Control': 'no-store'
+    });
+    return res.end(csv);
+  }
+
+  if (m === 'GET' && p === '/api/clients/export') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const rows = db.prepare('SELECT id, name, company, email, phone, group_tag, notes, source, created_at FROM clients ORDER BY id DESC').all();
+    const csv = buildCsv(['id', 'name', 'company', 'email', 'phone', 'group_tag', 'notes', 'source', 'created_at'], rows);
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, {
+      'Content-Type': 'text/csv; charset=utf-8',
+      'Content-Disposition': `attachment; filename="ap-enterprises-clients-${stamp}.csv"`,
+      'Cache-Control': 'no-store'
+    });
+    return res.end(csv);
+  }
+
+  if (m === 'POST' && p === '/api/clients/import') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Team edit access (Super Admin or Sub Admin) required.' });
+    }
+    const body = await readJsonBody(req);
+    const sendThankYou = Boolean(body.sendThankYou);
+    let rawRows = [];
+    try {
+      if (body.xlsxBase64) {
+        const buf = Buffer.from(String(body.xlsxBase64), 'base64');
+        rawRows = parseXlsxBuffer(buf);
+      } else if (body.csvText) {
+        rawRows = parseDelimitedText(String(body.csvText));
+      } else if (Array.isArray(body.rows)) {
+        rawRows = body.rows;
+      }
+    } catch (err) {
+      return sendJson(res, 400, { error: `Could not parse file: ${err.message}` });
+    }
+    if (!rawRows.length) {
+      return sendJson(res, 400, { error: 'No client rows found. Download the template and ensure headers include name, email, phone.' });
+    }
+
+    const existsStmt = db.prepare('SELECT id FROM clients WHERE LOWER(email) = ?');
+    const insStmt = db.prepare(`
+      INSERT INTO clients (name, company, email, phone, group_tag, notes, source, created_by, thank_you_sent)
+      VALUES (?, ?, ?, ?, ?, ?, 'excel_import', ?, ?)
+    `);
+    const ints = getStore('integrations', {});
+    const smtpCfg = sendThankYou ? resolveSmtpConfig(ints.smtp, config.smtp) : null;
+    const tpl = SHARE_TEMPLATES[0];
+
+    let added = 0;
+    let skipped = 0;
+    let failed = 0;
+    let mailed = 0;
+    for (const r of rawRows.slice(0, 1000)) {
+      const c = normalizeClientRow(r);
+      if (!c.name && !c.email && !c.phone) { skipped++; continue; }
+      if (c.email && !isValidEmail(c.email)) { failed++; continue; }
+      if (c.email && existsStmt.get(c.email)) { skipped++; continue; }
+      let sent = 0;
+      if (smtpCfg && c.email && mailed < 25) {
+        try {
+          await sendSmtpMail(smtpCfg, {
+            to: c.email,
+            subject: applyTemplateTokens(tpl.subject, c),
+            text: applyTemplateTokens(tpl.body, c),
+            html: renderRichEmailHtml(tpl, c)
+          });
+          sent = 1;
+          mailed++;
+        } catch {}
+      }
+      insStmt.run(c.name || 'Client', c.company, c.email, c.phone, c.groupTag, c.notes, auth.sub || auth.label || 'excel', sent);
+      added++;
+    }
+    return sendJson(res, 200, {
+      ok: true,
+      added,
+      skipped,
+      failed,
+      mailed,
+      message: `Imported ${added} client(s)${skipped ? `, skipped ${skipped} duplicate/empty` : ''}${failed ? `, ${failed} invalid email(s)` : ''}${mailed ? `, sent ${mailed} thank-you mail(s)` : ''}.`
+    });
   }
 
   // ── CLIENTS GROUP & TEAM MANAGEMENT ──

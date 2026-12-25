@@ -911,7 +911,7 @@
           <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#c0392b">Main Account Control</div>
           <h3 style="font-family:'Rajdhani',sans-serif;font-size:26px;margin:2px 0">👥 Admin Accounts &amp; Access</h3>
         </div>
-        <form id="apCreateAdminForm" style="padding:14px;border-radius:14px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:14px">
+        <form id="apCreateAdminForm" class="ap-adm-card">
           <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
             <div class="ap-auth-field" style="margin-bottom:0">
               <label for="newAdmId">Admin ID *</label>
@@ -982,13 +982,13 @@
     const box = document.getElementById('apAdmMgrList');
     if (!box) return;
     box.innerHTML = list.map((a) => `
-      <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:8px">
+      <div class="ap-adm-row">
         <div>
-          <strong style="font-size:14px">${esc(a.adminId)}</strong>
-          <span style="font-size:12px;color:var(--gray,#64748b);margin-left:6px">${esc(a.label)} (${esc(a.role)})</span>
-          ${a.isMain ? '<span style="font-size:10px;background:rgba(192,57,43,.14);color:#c0392b;padding:2px 7px;border-radius:999px;font-weight:800;margin-left:6px">MAIN</span>' : ''}
+          <strong class="ap-adm-id">${esc(a.adminId)}</strong>
+          <span class="ap-adm-meta">${esc(a.label)} (${esc(a.role)})</span>
+          ${a.isMain ? '<span class="ap-adm-main">MAIN</span>' : ''}
         </div>
-        ${a.isMain ? '' : `<button type="button" data-del-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(231,76,60,.35);background:rgba(231,76,60,.1);color:#e74c3c;font-size:11.5px;font-weight:700;cursor:pointer">Delete</button>`}
+        ${a.isMain ? '' : `<button type="button" data-del-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.14);color:#ef4444;font-size:11.5px;font-weight:800;cursor:pointer">Delete</button>`}
       </div>
     `).join('');
   }
@@ -1049,7 +1049,29 @@
       body[data-theme="dark"] .ap-auth-input,body[data-theme="dark"] .ap-captcha-refresh{background:#111d33;color:#f1f5f9;border-color:rgba(148,163,184,.22)}
       body[data-theme="dark"] .ap-auth-sec-btn{background:#111d33;color:#f1f5f9;border-color:rgba(148,163,184,.22)}
       body[data-theme="dark"] .ap-auth-link{color:#38bdf8}
-      @media(max-width:480px){.ap-auth-btn{padding:5px 10px;font-size:11px}.ap-auth-box{padding:22px 16px}.ap-auth-actions{grid-template-columns:1fr}}
+      .ap-adm-card{padding:15px;border-radius:16px;border:1px solid #cbd5e1;background:#f8fafc;margin-bottom:14px}
+      .ap-adm-card label{color:#0f172a!important;opacity:1!important}
+      .ap-adm-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:11px 14px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;margin-bottom:8px;color:#0f172a}
+      .ap-adm-id{font-size:14px;font-weight:900;color:#0f172a}
+      .ap-adm-meta{font-size:12.5px;color:#475569;margin-left:7px;font-weight:700}
+      .ap-adm-main{font-size:10px;background:rgba(200,50,40,.14);color:#c83228;padding:2px 8px;border-radius:999px;font-weight:800;margin-left:6px}
+      body[data-theme="dark"] .ap-adm-card{background:#111d33;border-color:rgba(56,189,248,.24)}
+      body[data-theme="dark"] .ap-adm-card label{color:#e2e8f0!important}
+      body[data-theme="dark"] .ap-adm-row{background:#111d33;border-color:rgba(148,163,184,.24);color:#f8fafc}
+      body[data-theme="dark"] .ap-adm-id{color:#38bdf8}
+      body[data-theme="dark"] .ap-adm-meta{color:#cbd5e1}
+      /* 3D Moving Password Shield & Wrong-Password Shake FX */
+      .ap-auth-overlay{perspective:1100px}
+      .ap-auth-box{transform-style:preserve-3d;transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
+      .ap-3d-lock{width:54px;height:54px;margin:0 auto 8px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,#0c2648,#0284c7);box-shadow:0 10px 24px rgba(2,132,199,.38);transition:all .28s ease;animation:apLockFloat 3.4s ease-in-out infinite}
+      .ap-auth-box.pw-typing .ap-3d-lock{transform:scale(1.12) rotateY(18deg) translateZ(16px);background:linear-gradient(135deg,#1d4ed8,#38bdf8);box-shadow:0 0 28px rgba(56,189,248,.65)}
+      .ap-auth-box.pw-error{animation:apShake3D .48s cubic-bezier(.36,.07,.19,.97) both;border-color:#ef4444!important;box-shadow:0 0 36px rgba(239,68,68,.55)!important}
+      .ap-auth-box.pw-error .ap-3d-lock{background:linear-gradient(135deg,#991b1b,#ef4444)!important;box-shadow:0 0 30px rgba(239,68,68,.7)!important}
+      .ap-auth-box.pw-success{border-color:#22c55e!important;box-shadow:0 0 36px rgba(34,197,94,.5)!important}
+      .ap-auth-box.pw-success .ap-3d-lock{background:linear-gradient(135deg,#15803d,#22c55e)!important;transform:scale(1.18) rotateZ(-6deg)}
+      @keyframes apLockFloat{0%,100%{transform:translateY(0) rotateY(-6deg)}50%{transform:translateY(-5px) rotateY(6deg)}}
+      @keyframes apShake3D{0%,100%{transform:translate3d(0,0,0) rotateY(0)}15%{transform:translate3d(-11px,0,10px) rotateY(-6deg)}30%{transform:translate3d(10px,0,10px) rotateY(6deg)}45%{transform:translate3d(-8px,0,6px) rotateY(-4deg)}60%{transform:translate3d(7px,0,6px) rotateY(4deg)}75%{transform:translate3d(-4px,0,0) rotateY(-2deg)}}
+      @media(max-width:480px){.ap-auth-btn{padding:5px 10px;font-size:11px}.ap-auth-box{padding:22px 16px}.ap-auth-actions{grid-template-columns:1fr}.ap-adm-card>div{grid-template-columns:1fr!important}}
     `;
     document.head.appendChild(style);
 
@@ -1060,6 +1082,7 @@
       <div class="ap-auth-box" role="dialog" aria-modal="true" aria-labelledby="apAuthTitle">
         <button class="ap-auth-close" type="button" id="apAuthClose" aria-label="Close modal">✕</button>
         <div style="text-align:center">
+          <div class="ap-3d-lock" id="ap3dLockBadge" aria-hidden="true">🔐</div>
           <div style="font-size:11px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#c83228">A.P. Enterprises Portal</div>
           <h3 id="apAuthTitle" style="font-family:'Rajdhani',sans-serif;font-size:26px;margin:4px 0 0">Account Login</h3>
         </div>
@@ -1242,6 +1265,23 @@
       });
     });
 
+    const authBoxEl = modal.querySelector('.ap-auth-box');
+    const lockBadge = document.getElementById('ap3dLockBadge');
+    const loginPwEl = document.getElementById('ap-m-login-pw');
+    const triggerAuthFx = (state, icon) => {
+      if (!authBoxEl) return;
+      authBoxEl.classList.remove('pw-error', 'pw-success');
+      void authBoxEl.offsetWidth;
+      if (state) authBoxEl.classList.add(state);
+      if (lockBadge && icon) lockBadge.textContent = icon;
+      if (state === 'pw-error') setTimeout(() => { authBoxEl.classList.remove('pw-error'); if (lockBadge) lockBadge.textContent = '🔐'; }, 900);
+    };
+    if (loginPwEl) {
+      loginPwEl.addEventListener('focus', () => { authBoxEl?.classList.add('pw-typing'); if (lockBadge) lockBadge.textContent = '🛡️'; });
+      loginPwEl.addEventListener('blur', () => { authBoxEl?.classList.remove('pw-typing'); if (lockBadge && !authBoxEl?.classList.contains('pw-error')) lockBadge.textContent = '🔐'; });
+      loginPwEl.addEventListener('input', () => { if (lockBadge) lockBadge.textContent = loginPwEl.value.length >= 6 ? '🔒' : '🛡️'; });
+    }
+
     document.getElementById('apModalLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('apModalAuthMsg');
@@ -1251,11 +1291,13 @@
         password: document.getElementById('ap-m-login-pw').value
       });
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
       if (res.mfaRequired && res.mfaToken) {
+        triggerAuthFx('pw-success', '🔑');
         pendingMfaToken = res.mfaToken;
         document.getElementById('apModalLoginForm').style.display = 'none';
         document.getElementById('apModalMfaForm').style.display = 'block';
@@ -1266,6 +1308,7 @@
         msg.textContent = 'Password verified! Complete 2FA below.';
         return;
       }
+      triggerAuthFx('pw-success', '✅');
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.isAdmin ? `Signed in as ${res.user.label}!` : `Welcome back, ${res.user.name}!`;
       document.getElementById('ap-m-login-pw').value = '';
@@ -1524,26 +1567,37 @@
 
   function renderNavAuthState() {
     const session = getSession();
-    document.querySelectorAll('[data-auth-trigger]').forEach((btn) => {
+    document.querySelectorAll('[data-auth-trigger], #navAuthBtn').forEach((btn) => {
       btn.classList.remove('logged-in', 'admin-in');
       if (session && session.isAdmin) {
-        btn.textContent = `🛡️ ${session.label}`;
+        btn.textContent = '🚪 Logout';
+        btn.title = `Signed in as ${session.label} (${session.adminId}) — click to logout`;
         btn.classList.add('admin-in');
+        btn.dataset.apLogged = '1';
       } else if (session) {
-        const first = session.name.split(' ')[0];
-        btn.textContent = `👤 ${first}`;
+        btn.textContent = '🚪 Logout';
+        btn.title = `Signed in as ${session.name} — click to logout`;
         btn.classList.add('logged-in');
+        btn.dataset.apLogged = '1';
       } else {
-        btn.textContent = '🔐 Login / Sign Up';
+        btn.textContent = '🔐 Login';
+        btn.title = 'Login or Sign Up';
+        btn.dataset.apLogged = '0';
       }
     });
   }
 
   function initNavAuth() {
     ensureAuthModal();
-    document.querySelectorAll('[data-auth-trigger]').forEach((btn) => {
+    document.querySelectorAll('[data-auth-trigger], #navAuthBtn').forEach((btn) => {
+      if (btn.dataset.apAuthBound) return;
+      btn.dataset.apAuthBound = '1';
       btn.addEventListener('click', (e) => {
         e.preventDefault();
+        if (getSession()) {
+          clearSession(false);
+          return;
+        }
         openAuthModal(btn.getAttribute('data-auth-trigger') || 'login');
       });
     });
@@ -1574,7 +1628,7 @@
     if (document.getElementById('apLiveNotifyRoot')) return;
     const style = document.createElement('style');
     style.textContent = `
-      .ap-notify-root{position:fixed;bottom:18px;right:18px;z-index:3500;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:340px;width:calc(100vw - 28px);pointer-events:none}
+      .ap-notify-root{position:fixed;bottom:84px;right:16px;z-index:3400;display:flex;flex-direction:column;align-items:flex-end;gap:10px;max-width:340px;width:calc(100vw - 28px);pointer-events:none}
       .ap-toast-stack{display:flex;flex-direction:column;gap:8px;width:100%}
       .ap-toast{pointer-events:auto;background:var(--panel,#ffffff);color:var(--heading,#0f172a);border:1px solid var(--border,#e2e8f0);border-left:4px solid #c83228;border-radius:14px;padding:12px 14px;box-shadow:0 16px 38px rgba(15,23,42,.22);animation:apToastIn .26s ease;font-size:12.5px}
       @keyframes apToastIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}

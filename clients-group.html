@@ -9,10 +9,10 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <title>Clients Group &amp; Team Hub | A.P. Enterprises</title>
+  <title>Clients Group, Excel Import &amp; Team Hub | A.P. Enterprises</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261225v11">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
 </head>
 <body data-theme="dark">
   <div id="pgNavRoot"></div>
@@ -24,15 +24,34 @@
         <div>
           <span class="pg-kicker">Team Client Management</span>
           <h1>👥 Clients Group Hub</h1>
-          <p>Add new clients (with instant branded “Thank You for Visiting” email), sync past enquiries/RMAs, organize groups, and share updates via WhatsApp or Email.</p>
+          <p>Add clients, upload Excel / CSV lists, export everyone in 1 click, select single or multiple clients, and send branded emails or WhatsApp offers.</p>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <a href="./offers.html" class="pg-btn pg-btn-primary">🎨 10 Offer Templates</a>
+          <a href="./offers.html" class="pg-btn pg-btn-primary">🎨 320+ Templates</a>
           <button type="button" class="pg-btn pg-btn-ghost" id="cgSyncBtn" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">🔄 Sync Existing</button>
         </div>
       </div>
 
       <div class="pg-stats" id="cgStats"></div>
+
+      <!-- Excel / CSV Import & Export Studio -->
+      <div class="pg-card" id="excel">
+        <h3>📊 Excel / CSV Bulk Upload &amp; Export</h3>
+        <p class="pg-sub">Download the ready Excel template, fill in customer names, Gmail IDs &amp; phone numbers, upload (<code>.xlsx</code> or <code>.csv</code>), or download your entire client list anytime.</p>
+        <div style="display:flex;gap:9px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="pg-btn pg-btn-ghost" id="cgTplBtn">📥 Download Upload Template</button>
+          <button type="button" class="pg-btn pg-btn-green" id="cgExportBtn">📊 Export All Clients (Excel)</button>
+          <label class="pg-btn pg-btn-primary" style="cursor:pointer;margin:0">
+            📤 Upload Excel / CSV
+            <input type="file" id="cgFileInput" accept=".csv,.tsv,.txt,.xlsx" style="display:none">
+          </label>
+          <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="cgImpWelcome" style="width:16px;height:16px">
+            Send Thank-You mail (first 25 imported)
+          </label>
+        </div>
+        <div class="pg-msg" id="cgImpMsg"></div>
+      </div>
 
       <!-- Add New Client Form -->
       <div class="pg-card" id="add">
@@ -67,11 +86,19 @@
         </form>
       </div>
 
-      <!-- Filter + Search + Client List -->
+      <!-- Filter + Search + Multi-Select + Client List -->
       <div class="pg-card">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
           <h3 style="margin:0">📋 Saved Clients</h3>
           <input class="pg-input" id="cgSearch" type="search" placeholder="Search name, email, phone, company..." style="max-width:300px">
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px;padding:10px 12px;border-radius:12px;background:rgba(2,132,199,.10);border:1px solid rgba(2,132,199,.24)">
+          <label style="font-size:12.5px;font-weight:800;display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="cgSelectAll" style="width:16px;height:16px"> Select All Visible
+          </label>
+          <span id="cgSelCount" style="font-size:12px;font-weight:800;color:#38bdf8;margin-right:auto">0 selected</span>
+          <button type="button" class="pg-btn pg-btn-primary pg-btn-sm" id="cgMailSelBtn" disabled>✉️ Send Mail to Selected (0)</button>
+          <button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" id="cgClearSelBtn" style="display:none">Clear</button>
         </div>
         <div class="pg-chip-bar" id="cgTabs"></div>
         <div id="cgList"><p class="pg-sub">Loading clients…</p></div>
@@ -82,17 +109,32 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v10" defer></script>
-  <script src="./site-data.js?v=20261225v9" defer></script>
-  <script src="./tech-fx.js?v=20261225v9" defer></script>
-  <script src="./page-common.js?v=20261225v11" defer></script>
-  <script src="./quick-nav.js?v=20261225v10" defer></script>
+  <script src="./auth.js?v=20261225v12" defer></script>
+  <script src="./site-data.js?v=20261225v12" defer></script>
+  <script src="./tech-fx.js?v=20261225v12" defer></script>
+  <script src="./page-common.js?v=20261225v12" defer></script>
+  <script src="./quick-nav.js?v=20261225v12" defer></script>
   <script src="./pwa-install.js?v=20261225v4" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
     P.renderNav('clients-group.html');
     let clients = [], counts = { all: 0 }, group = 'all', canEdit = false;
+    const selectedIds = new Set();
+
+    const syncSelectionUi = () => {
+      const n = selectedIds.size;
+      document.getElementById('cgSelCount').textContent = `${n} selected`;
+      const btn = document.getElementById('cgMailSelBtn');
+      btn.textContent = `✉️ Send Mail to Selected (${n})`;
+      btn.disabled = n === 0 || !canEdit;
+      document.getElementById('cgClearSelBtn').style.display = n > 0 ? 'inline-flex' : 'none';
+    };
+
+    const getVisible = () => {
+      const q = (document.getElementById('cgSearch').value || '').trim().toLowerCase();
+      return clients.filter(c => !q || [c.name, c.company, c.email, c.phone, c.notes].some(v => String(v||'').toLowerCase().includes(q)));
+    };
 
     const renderStats = () => {
       document.getElementById('cgStats').innerHTML = [
@@ -108,33 +150,38 @@
     };
 
     const renderList = () => {
-      const q = (document.getElementById('cgSearch').value || '').trim().toLowerCase();
-      const rows = clients.filter(c => !q || [c.name, c.company, c.email, c.phone, c.notes].some(v => String(v||'').toLowerCase().includes(q)));
+      const rows = getVisible();
       const box = document.getElementById('cgList');
       if (!rows.length) {
-        box.innerHTML = '<p class="pg-sub">No clients found. Add a client above or tap <strong>Sync Existing</strong>.</p>';
+        box.innerHTML = '<p class="pg-sub">No clients found. Add a client above, upload Excel/CSV, or tap <strong>Sync Existing</strong>.</p>';
+        syncSelectionUi();
         return;
       }
       box.innerHTML = rows.map(c => {
         const waMsg = `Hello ${c.name}, greetings from A.P. Enterprises! For Cisco networking, CCTV, repair, or AMC support, call/WhatsApp +91 98913 75767.`;
+        const checked = selectedIds.has(Number(c.id)) ? ' checked' : '';
         return `<div class="pg-row">
-          <div class="pg-row-main">
-            <div class="pg-row-title">
-              <span>${P.esc(c.name)}</span>
-              ${c.company ? `<span style="font-size:12px;color:var(--pg-blue)">${P.esc(c.company)}</span>` : ''}
-              <span class="pg-badge">${P.esc(c.group_tag||'new')}</span>
-              ${c.thank_you_sent ? '<span class="pg-badge ok">✓ Thank-You Sent</span>' : ''}
+          <div style="display:flex;align-items:flex-start;gap:10px;flex:1;min-width:0">
+            <input type="checkbox" class="cg-sel-cb" data-sel="${c.id}"${checked} style="width:18px;height:18px;margin-top:4px;flex-shrink:0;cursor:pointer">
+            <div class="pg-row-main">
+              <div class="pg-row-title">
+                <span>${P.esc(c.name)}</span>
+                ${c.company ? `<span style="font-size:12px;color:var(--pg-blue)">${P.esc(c.company)}</span>` : ''}
+                <span class="pg-badge">${P.esc(c.group_tag||'new')}</span>
+                ${c.thank_you_sent ? '<span class="pg-badge ok">✓ Thank-You Sent</span>' : ''}
+              </div>
+              <div class="pg-row-meta">✉️ ${P.esc(c.email||'—')} &bull; 📞 ${P.esc(c.phone||'—')} &bull; ${P.esc(c.created_at||'')}</div>
+              ${c.notes ? `<div class="pg-row-meta" style="margin-top:3px">📝 ${P.esc(c.notes)}</div>` : ''}
             </div>
-            <div class="pg-row-meta">✉️ ${P.esc(c.email||'—')} &bull; 📞 ${P.esc(c.phone||'—')} &bull; ${P.esc(c.created_at||'')}</div>
-            ${c.notes ? `<div class="pg-row-meta" style="margin-top:3px">📝 ${P.esc(c.notes)}</div>` : ''}
           </div>
           <div class="pg-row-actions">
             ${c.phone ? `<a class="pg-btn pg-btn-green pg-btn-sm" target="_blank" rel="noopener noreferrer" href="${P.esc(P.waHref(c.phone, waMsg))}">💬 WP</a>` : ''}
-            ${c.email && canEdit ? `<a class="pg-btn pg-btn-primary pg-btn-sm" href="./offers.html?email=${encodeURIComponent(c.email)}&name=${encodeURIComponent(c.name)}&id=${c.id}">✉️ Offer Mail</a>` : ''}
+            ${c.email && canEdit ? `<a class="pg-btn pg-btn-primary pg-btn-sm" href="./offers.html?ids=${c.id}&email=${encodeURIComponent(c.email)}&name=${encodeURIComponent(c.name)}">✉️ Mail</a>` : ''}
             ${canEdit ? `<button type="button" class="pg-btn pg-btn-red pg-btn-sm" data-del="${c.id}">🗑️</button>` : ''}
           </div>
         </div>`;
       }).join('');
+      syncSelectionUi();
     };
 
     const load = async (g = group) => {
@@ -147,11 +194,79 @@
       renderStats(); renderTabs(); renderList();
     };
 
+    const downloadAuthFile = async (path, fallbackName) => {
+      const m = document.getElementById('cgImpMsg');
+      m.className = 'pg-msg'; m.textContent = 'Preparing Excel file…';
+      const res = await fetch(`${P.baseUrl()}${path}`, { credentials: 'include', headers: P.headers() });
+      if (!res.ok) {
+        const d = await res.json().catch(() => ({}));
+        m.className = 'pg-msg err'; m.textContent = `❌ ${d.error || 'Download failed'}`;
+        return;
+      }
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = fallbackName;
+      document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
+      m.className = 'pg-msg ok'; m.textContent = `✅ Downloaded ${fallbackName}! Open it directly in Microsoft Excel.`;
+    };
+
+    document.getElementById('cgTplBtn').addEventListener('click', () => downloadAuthFile('/api/clients/template', 'ap-enterprises-clients-template.csv'));
+    document.getElementById('cgExportBtn').addEventListener('click', () => downloadAuthFile('/api/clients/export', 'ap-enterprises-clients.csv'));
+
+    document.getElementById('cgFileInput').addEventListener('change', async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const m = document.getElementById('cgImpMsg');
+      m.className = 'pg-msg'; m.textContent = `⏳ Reading ${file.name}…`;
+      try {
+        const sendThankYou = document.getElementById('cgImpWelcome').checked;
+        let payload = { sendThankYou };
+        if (/\.xlsx$/i.test(file.name)) {
+          const buf = new Uint8Array(await file.arrayBuffer());
+          let bin = '';
+          for (let i = 0; i < buf.length; i += 8192) bin += String.fromCharCode(...buf.subarray(i, i + 8192));
+          payload.xlsxBase64 = btoa(bin);
+        } else {
+          payload.csvText = await file.text();
+        }
+        const res = await fetch(`${P.baseUrl()}/api/clients/import`, {
+          method: 'POST', credentials: 'include',
+          headers: P.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        const d = await res.json().catch(() => ({}));
+        m.className = res.ok ? 'pg-msg ok' : 'pg-msg err';
+        m.textContent = res.ok ? `✅ ${d.message}` : `❌ ${d.error || 'Import failed'}`;
+        if (res.ok) load('all');
+      } catch (err) {
+        m.className = 'pg-msg err'; m.textContent = `❌ ${err.message}`;
+      } finally {
+        e.target.value = '';
+      }
+    });
+
     document.getElementById('cgTabs').addEventListener('click', (e) => {
       const b = e.target.closest('[data-g]');
       if (b) load(b.getAttribute('data-g'));
     });
     document.getElementById('cgSearch').addEventListener('input', renderList);
+    document.getElementById('cgSelectAll').addEventListener('change', (e) => {
+      const vis = getVisible();
+      if (e.target.checked) vis.forEach(c => selectedIds.add(Number(c.id)));
+      else vis.forEach(c => selectedIds.delete(Number(c.id)));
+      renderList();
+    });
+    document.getElementById('cgClearSelBtn').addEventListener('click', () => {
+      selectedIds.clear();
+      document.getElementById('cgSelectAll').checked = false;
+      renderList();
+    });
+    document.getElementById('cgMailSelBtn').addEventListener('click', () => {
+      if (!selectedIds.size) return;
+      location.href = `./offers.html?ids=${Array.from(selectedIds).join(',')}`;
+    });
     document.getElementById('cgSyncBtn').addEventListener('click', async () => {
       const m = document.getElementById('cgListMsg');
       const res = await fetch(`${P.baseUrl()}/api/clients/sync-existing`, { method: 'POST', credentials: 'include', headers: P.headers() });
@@ -186,17 +301,25 @@
       document.getElementById('cgSendThankYou').checked = true;
       load(group);
     });
+    document.getElementById('cgList').addEventListener('change', (e) => {
+      const cb = e.target.closest('.cg-sel-cb');
+      if (!cb) return;
+      const id = Number(cb.getAttribute('data-sel'));
+      if (cb.checked) selectedIds.add(id); else selectedIds.delete(id);
+      syncSelectionUi();
+    });
     document.getElementById('cgList').addEventListener('click', async (e) => {
       const d = e.target.closest('[data-del]');
       if (!d || !confirm('Remove this client from the group?')) return;
-      const res = await fetch(`${P.baseUrl()}/api/clients/${d.getAttribute('data-del')}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
-      if (res.ok) load(group);
+      const id = Number(d.getAttribute('data-del'));
+      const res = await fetch(`${P.baseUrl()}/api/clients/${id}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+      if (res.ok) { selectedIds.delete(id); load(group); }
     });
 
     P.waitForAuth((sess) => {
       if (!sess || !sess.isAdmin) {
         document.getElementById('cgMain').style.display = 'none';
-        P.showGate('cgGate', 'Team Login Required', 'Please sign in with your Admin or Sub-Admin account to manage Clients Group & auto Thank-You emails.');
+        P.showGate('cgGate', 'Team Login Required', 'Please sign in with your Admin or Sub-Admin account to manage Clients Group & Excel import/export.');
         return;
       }
       canEdit = sess.role === 'superadmin' || sess.role === 'subadmin';

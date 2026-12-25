@@ -234,7 +234,7 @@ footer span{color:#e74c3c}
   .step-lbl{font-size:9px;max-width:48px}
 }
 </style>
-<link rel="stylesheet" href="./glass-ui.css?v=20261225v11">
+<link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
 </head>
 <body data-theme="dark">
 
@@ -286,8 +286,8 @@ footer span{color:#e74c3c}
   <div class="rma-shell">
     <div class="rma-tabs" role="tablist">
       <button type="button" class="rma-tab active" data-tab="track">🔍 Track RMA</button>
-      <button type="button" class="rma-tab" data-tab="register">📝 Register RMA</button>
-      <button type="button" class="rma-tab" data-tab="account" id="portalMainTabBtn">👤 Login / Dashboard</button>
+      <button type="button" class="rma-tab" data-tab="register">📦 New Repair</button>
+      <button type="button" class="rma-tab" data-tab="account" id="portalMainTabBtn">👤 Login / Sign Up</button>
     </div>
 
     <!-- TRACK PANEL -->
@@ -717,10 +717,10 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v10" defer></script>
-<script src="./site-data.js?v=20261225v9" defer></script>
-<script src="./tech-fx.js?v=20261225v9" defer></script>
-<script src="./quick-nav.js?v=20261225v10" defer></script>
+<script src="./auth.js?v=20261225v12" defer></script>
+<script src="./site-data.js?v=20261225v12" defer></script>
+<script src="./tech-fx.js?v=20261225v12" defer></script>
+<script src="./quick-nav.js?v=20261225v12" defer></script>
 <script src="./pwa-install.js?v=20261225v4" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
@@ -1545,6 +1545,8 @@ document.getElementById('portalLoginForm').addEventListener('submit', async (e) 
     password: document.getElementById('p-login-pw').value
   });
   if (!res.ok) {
+    const lb = document.querySelector('#portalLoggedOutView .login-box');
+    if (lb) { lb.classList.remove('pw-error'); void lb.offsetWidth; lb.classList.add('pw-error'); setTimeout(() => lb.classList.remove('pw-error'), 700); }
     msg.className = 'rma-msg error';
     msg.textContent = res.error;
     return;

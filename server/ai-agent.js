@@ -62,6 +62,52 @@ const INTENTS = [
     )
   },
   {
+    id: 'how_are_you',
+    tags: ['general'],
+    patterns: [[/(kaise ho|kese ho|kaisan ba|kya haal|haal chaal|sab theek|sab thik|how are you|how r u|how's it going|whats up|what's up|wassup|sup|how do you do|कैस[ेी] हो|क्या हाल|सब ठीक|कैसे हैं)/i, 14]],
+    reply: (p) => p(
+      `मैं बिल्कुल ठीक और एकदम तैयार हूँ! 😊 धन्यवाद पूछने के लिए — आप कैसे हैं? आज **A.P. Enterprises** आपकी क्या मदद करे? (उदाहरण: *"Cisco switch rate?"*, *"CCTV lagwana hai"*, *"AMC plan"*, *"Laptop on nahi ho raha"*)`,
+      `Main ekdum mast aur ready hoon! 😊 Poochhne ke liye shukriya — aap kaise ho? Bataiye aaj **A.P. Enterprises** aapki kya help kare? (Try: *"Cisco switch rate?"*, *"CCTV lagwana hai"*, *"AMC plan"*, *"Laptop on nahi ho raha"*)`,
+      `I’m doing great and ready to help! 😊 Thanks for asking — how are you doing? Try asking: *"Cisco switch repair cost?"*, *"CCTV installation"*, *"AMC plans"*, or *"Laptop no display fix"*.`
+    )
+  },
+  {
+    id: 'help_examples',
+    tags: ['general'],
+    patterns: [[/(what can you do|kya kar sakte|kuch example|examples?|sample question|help me|madad|kya puch|kya pooch|guide me|options|menu|क्या कर सकते|उदाहरण|क्या पूछ)/i, 13]],
+    reply: (p) => p(
+      `आप मुझसे हिंदी, Hinglish या English में कुछ भी पूछ सकते हैं! कुछ उदाहरण:\n• *"Cisco PoE switch repair rate?"*\n• *"Hikvision CCTV mobile view setup"*\n• *"Office ke liye AMC plan chahiye"*\n• *"Laptop on nahi ho raha black screen"*\n• *"Bulk order pe GST bill milega?"*\n• *"Shop address & timing?"* 📞 ${PHONE}`,
+      `Aap mujhse Hindi, Hinglish ya English me kuch bhi pooch sakte ho! Try these examples:\n• *"Cisco PoE switch repair rate?"*\n• *"Hikvision CCTV mobile view setup"*\n• *"Office ke liye AMC plan chahiye"*\n• *"Laptop on nahi ho raha black screen"*\n• *"UPI ya bulk GST invoice milega?"*\n• *"Nehru Place address & timing?"*`,
+      `Ask me anything in Hindi, Hinglish, or English! Here are some examples:\n• *"Cisco PoE switch repair cost?"*\n• *"Hikvision 4K CCTV & mobile view"*\n• *"AMC / CAMC contract for office"*\n• *"Laptop not turning on / no display"*\n• *"Refurbished server & GST invoice"*\n• *"Address, hours & Pan-India RMA"`
+    )
+  },
+  {
+    id: 'datetime_live',
+    tags: ['general'],
+    patterns: [[/(what time|current time|what date|today'?s date|aaj ki date|aaj kya din|abhi kitne baje|time kya hua|kitne baje|आज क्या दिन|आज तारीख|समय क्या)/i, 13]],
+    reply: (p) => {
+      const nowIst = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', weekday: 'long', day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+      const hr = Number(new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', hour: '2-digit', hour12: false }));
+      const day = new Date().toLocaleString('en-US', { timeZone: 'Asia/Kolkata', weekday: 'short' });
+      const isOpen = day !== 'Sun' && hr >= 9 && hr < 19;
+      return p(
+        `🕒 अभी IST समय है: **${nowIst}**\n${isOpen ? '🟢 **A.P. Enterprises अभी खुला है!** (Mon–Sat, 9 AM – 7 PM)' : '🟡 अभी शॉप बंद है — सुबह 9:00 बजे खुलेगी, लेकिन आप यहाँ WhatsApp/RMA कर सकते हैं!'} 📞 ${PHONE}`,
+        `🕒 Abhi IST time hai: **${nowIst}**\n${isOpen ? '🟢 **A.P. Enterprises abhi OPEN hai!** (Mon–Sat, 9 AM – 7 PM)' : '🟡 Shop abhi closed hai (Mon–Sat 9–7 khulti hai), par WhatsApp/RMA 24×7 open hai!'} 📞 ${PHONE}`,
+        `🕒 Current IST time: **${nowIst}**\n${isOpen ? '🟢 **A.P. Enterprises is OPEN right now!** (Mon–Sat, 9 AM – 7 PM)' : '🟡 Our shop is currently closed (Mon–Sat, 9 AM – 7 PM), but WhatsApp & RMA Portal are open 24×7!'} 📞 ${PHONE}`
+      );
+    }
+  },
+  {
+    id: 'joke_fun',
+    tags: ['general'],
+    patterns: [[/(joke|funny|hasao|chutkula|comedy|bore ho raha|bored|मजाक|चुटकुला|हंसाओ)/i, 12]],
+    reply: (p) => p(
+      `😄 एक IT जोक सुनिए:\n**"Client:** मेरा Wi-Fi नहीं चल रहा।\n**Engineer:** राउटर रीस्टार्ट किया?\n**Client:** हाँ, 5 बार!\n**Engineer:** अब बिजली का बिल भर के देखो! 😂"\nसीरियस नेटवर्क/CCTV दिक्कत हो तो रीस्टार्ट नहीं — सीधे **A.P. Enterprises** कॉल करें: 📞 ${PHONE}`,
+      `😄 Ek IT joke suno:\n**Client:** Sir switch dead ho gaya!\n**Engineer:** Power lagaya?\n**Client:** Ohh… wait! 😂\nPar asli Cisco/CCTV/Laptop fault ho to restart se kuch nahi hoga — **A.P. Enterprises** hai na! 📞 ${PHONE}`,
+      `😄 Quick IT joke:\nWhy did the router go to therapy? Because it had too many *dropped connections*! 😂\nFor real network drops or dead Cisco switches, call **A.P. Enterprises**: 📞 ${PHONE}!`
+    )
+  },
+  {
     id: 'who_are_you',
     tags: ['about'],
     patterns: [[/(who are you|what are you|your name|kaun ho|kon ho|tumhara naam|aap kaun|about ap|about company|ap enterprises kya|owner|founder|lalan|malik|established|since when|kab se|history|experience|कितने साल|मालिक|संस्थापक|कौन हो|क्या करते)/i, 11]],
