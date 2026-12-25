@@ -21,6 +21,7 @@ const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } =
 const { SHARE_TEMPLATES, applyTemplateTokens, renderBrandedEmailHtml, renderRichEmailHtml, SITE_URL, PHONE, ADDRESS } = require('./templates');
 const { generateAiReply } = require('./ai-agent');
 const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = require('./xlsx');
+const { FESTIVAL_MODES, getUpcomingFestivals, detectActiveFestivalTheme } = require('./festivals');
 const {
   encryptSecret,
   decryptSecret,
@@ -908,6 +909,98 @@ async function handleApi(req, res, urlObj) {
     const name = String(urlObj.searchParams.get('name') || 'Valued Client');
     const company = String(urlObj.searchParams.get('company') || 'Your Company');
     return sendJson(res, 200, { ok: true, previewHtml: renderRichEmailHtml(tpl, { name, company }) });
+  }
+
+  // ── FESTIVAL UI THEME CONFIG & MAIL REMINDERS ──
+  if (m === 'GET' && p === '/api/festival-config') {
+    const settings = getStore('festival_settings', { mode: 'auto', remindersEnabled: true, leadDays: 7 });
+    const resolved = detectActiveFestivalTheme(settings.mode || 'auto');
+    res.setHeader('Cache-Control', 'public, max-age=60');
+    return sendJson(res, 200, { ok: true, ...resolved });
+  }
+
+  if (m === 'PUT' && p === '/api/festival-config') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const body = await readJsonBody(req);
+    const cur = getStore('festival_settings', { mode: 'auto', remindersEnabled: true, leadDays: 7 });
+    const validModes = new Set(FESTIVAL_MODES.map((x) => x.id));
+    const next = {
+      mode: validModes.has(String(body.mode || '').toLowerCase()) ? String(body.mode).toLowerCase() : (cur.mode || 'auto'),
+      remindersEnabled: body.remindersEnabled !== undefined ? Boolean(body.remindersEnabled) : cur.remindersEnabled !== false,
+      leadDays: Math.min(30, Math.max(1, Number(body.leadDays) || cur.leadDays || 7))
+    };
+    setStore('festival_settings', next);
+    const resolved = detectActiveFestivalTheme(next.mode);
+    return sendJson(res, 200, { ok: true, settings: next, ...resolved, message: `Festival theme updated to ${resolved.label}!` });
+  }
+
+  if (m === 'GET' && p === '/api/festivals/reminders') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const settings = getStore('festival_settings', { mode: 'auto', remindersEnabled: true, leadDays: 7 });
+    const sent = getStore('festival_reminders_sent', {});
+    const resolved = detectActiveFestivalTheme(settings.mode || 'auto');
+    const upcoming = getUpcomingFestivals({ withinDays: 90 }).map((f) => ({
+      ...f,
+      sentThisYear: Boolean(sent[f.reminderKey])
+    }));
+    const dueNow = upcoming.filter((f) => f.daysAway <= (Number(settings.leadDays) || 7));
+    return sendJson(res, 200, {
+      ok: true,
+      ...resolved,
+      modes: FESTIVAL_MODES,
+      remindersEnabled: settings.remindersEnabled !== false,
+      leadDays: Number(settings.leadDays) || 7,
+      upcoming,
+      dueNow
+    });
+  }
+
+  if (m === 'POST' && p === '/api/festivals/reminders/send-now') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const body = await readJsonBody(req);
+    const upcoming = getUpcomingFestivals({ withinDays: 365 });
+    const fest = (body.festivalId && upcoming.find((f) => f.id === body.festivalId)) || upcoming[0];
+    if (!fest) return sendJson(res, 404, { error: 'No upcoming festival found.' });
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (!smtpCfg) return sendJson(res, 503, { error: 'SMTP is not configured yet. Enable Gmail SMTP first.' });
+    const target = isValidEmail(smtpCfg.adminEmail) ? smtpCfg.adminEmail : smtpCfg.user;
+    if (!isValidEmail(target)) return sendJson(res, 400, { error: 'No admin email configured for reminders.' });
+    const sendLink = `${SITE_URL}/offers.html?tpl=${encodeURIComponent(fest.templateId)}`;
+    const html = renderBrandedEmailHtml({
+      badge: 'FESTIVAL MAIL REMINDER',
+      title: `${fest.emoji} ${fest.name} (${fest.daysAway === 0 ? 'TODAY!' : `In ${fest.daysAway} day(s)`})`,
+      subtitle: `Scheduled Date: ${fest.date} — Ready to mail your clients!`,
+      greeting: 'Namaste Team A.P. Enterprises,',
+      paragraphs: [
+        `Friendly reminder: **${fest.name}** is ${fest.daysAway === 0 ? 'TODAY' : `coming up in ${fest.daysAway} day(s) (${fest.date})`}!`,
+        `A custom festival-themed email template with artwork background (${fest.templateId}) is already ready inside your Offers Studio.`,
+        `Click the button below to preview and broadcast to your clients group in 1 click!`
+      ],
+      accentFrom: '#b45309',
+      accentTo: '#0284c7',
+      ctaLabel: `Open ${fest.name} Template`,
+      ctaUrl: sendLink
+    });
+    try {
+      await sendSmtpMail(smtpCfg, {
+        to: target,
+        subject: `🔔 Festival Mail Reminder: ${fest.emoji} ${fest.name} (${fest.daysAway === 0 ? 'TODAY' : `in ${fest.daysAway}d`})`,
+        text: `Reminder: ${fest.name} is on ${fest.date} (${fest.daysAway === 0 ? 'TODAY' : `${fest.daysAway} days away`}).\nOpen template & send to clients: ${sendLink}\n`,
+        html
+      });
+      const sent = getStore('festival_reminders_sent', {});
+      sent[fest.reminderKey] = new Date().toISOString();
+      setStore('festival_reminders_sent', sent);
+      return sendJson(res, 200, { ok: true, festival: fest, message: `Reminder email sent to ${maskEmail(target)} for ${fest.name}!` });
+    } catch (err) {
+      return sendJson(res, 502, { error: `Failed to send reminder: ${err.message}` });
+    }
   }
 
   // ── CLIENTS EXCEL / CSV TEMPLATE, EXPORT & BULK IMPORT ──
@@ -2449,6 +2542,52 @@ const server = http.createServer(async (req, res) => {
 server.keepAliveTimeout = 65_000;
 server.headersTimeout = 66_000;
 
+async function runFestivalReminderCheck() {
+  try {
+    const settings = getStore('festival_settings', { mode: 'auto', remindersEnabled: true, leadDays: 7 });
+    if (settings.remindersEnabled === false) return;
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (!smtpCfg) return;
+    const target = isValidEmail(smtpCfg.adminEmail) ? smtpCfg.adminEmail : smtpCfg.user;
+    if (!isValidEmail(target)) return;
+    const leadDays = Math.min(30, Math.max(1, Number(settings.leadDays) || 7));
+    const due = getUpcomingFestivals({ withinDays: leadDays });
+    if (!due.length) return;
+    const sent = getStore('festival_reminders_sent', {});
+    let changed = false;
+    for (const fest of due) {
+      if (sent[fest.reminderKey]) continue;
+      const sendLink = `${SITE_URL}/offers.html?tpl=${encodeURIComponent(fest.templateId)}`;
+      const html = renderBrandedEmailHtml({
+        badge: 'AUTO FESTIVAL REMINDER',
+        title: `${fest.emoji} ${fest.name} (${fest.daysAway === 0 ? 'TODAY!' : `In ${fest.daysAway} day(s)`})`,
+        subtitle: `Time to send festival wishes & offers to your clients!`,
+        greeting: 'Namaste Team A.P. Enterprises,',
+        paragraphs: [
+          `Reminder: ${fest.name} is ${fest.daysAway === 0 ? 'TODAY' : `in ${fest.daysAway} day(s) (${fest.date})`}.`,
+          `Your festival email template with artwork background is ready to preview & send to all clients in 1 click!`
+        ],
+        accentFrom: '#b45309',
+        accentTo: '#0284c7',
+        ctaLabel: `Open ${fest.name} Template`,
+        ctaUrl: sendLink
+      });
+      await sendSmtpMail(smtpCfg, {
+        to: target,
+        subject: `🔔 Festival Mail Reminder: ${fest.emoji} ${fest.name} (${fest.daysAway === 0 ? 'TODAY' : `in ${fest.daysAway}d`})`,
+        text: `Festival reminder: ${fest.name} is on ${fest.date}. Open template: ${sendLink}\n`,
+        html
+      });
+      sent[fest.reminderKey] = new Date().toISOString();
+      changed = true;
+    }
+    if (changed) setStore('festival_reminders_sent', sent);
+  } catch (err) {
+    console.error('[festival-reminder] check error:', err.message);
+  }
+}
+
 async function start() {
   const cacheInfo = cache.initCache();
   const pgEnabled = pgStore.initPg();
@@ -2461,6 +2600,8 @@ async function start() {
     console.log(`[server] A.P. Enterprises Portal running at http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
     console.log(`[server] DB: ${pgEnabled ? 'postgresql (PgBouncer-ready)' : config.dbPath} | Cache: ${cacheInfo.mode}`);
     console.log(`[server] Mode: ${config.nodeEnv} | Demo OTP: ${config.allowDemoOtp}`);
+    setTimeout(runFestivalReminderCheck, 15_000).unref();
+    setInterval(runFestivalReminderCheck, 12 * 60 * 60 * 1000).unref();
   });
 }
 

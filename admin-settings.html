@@ -86,6 +86,44 @@
           <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px"><input type="checkbox" id="wpEn"> Enable Webhook</label>
         </div>
       </div>
+
+      <!-- Festival UI Effects & Mail Reminders -->
+      <div class="pg-card" id="festivalCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">🎉 Festival UI Effects &amp; Mail Reminders</h3>
+          <span class="pg-badge ok" id="festActiveBadge">Loading…</span>
+        </div>
+        <p class="pg-sub">Auto-switches the website effects by real date (Christmas/New Year snow ❄️, Diwali crackers 🎇, Holi colors 🎨, Eid stars 🌙, Tricolor petals 🇮🇳) — or turn OFF anytime! Visitors also have a 1-tap FX ON/OFF button.</p>
+        <div class="pg-grid">
+          <div class="pg-field">
+            <label class="pg-label" for="festModeSel">Website Festival UI Mode</label>
+            <select class="pg-select" id="festModeSel">
+              <option value="auto">🗓️ Auto by Date (Smart Calendar)</option>
+              <option value="off">🚫 Off (Disable Site-Wide)</option>
+              <option value="christmas">❄️ Christmas — Falling Snow</option>
+              <option value="newyear">🎆 New Year — Snow &amp; Sparkles</option>
+              <option value="diwali">🎇 Diwali — Cracker Fireworks</option>
+              <option value="holi">🎨 Holi — Color Splashes</option>
+              <option value="eid">🌙 Eid — Twinkling Stars</option>
+              <option value="navratri">🌺 Navratri / Festive Petals</option>
+              <option value="national">🇮🇳 Republic / Independence Tricolor</option>
+              <option value="valentine">❤️ Valentine / Hearts</option>
+            </select>
+          </div>
+          <div class="pg-field">
+            <label class="pg-label" for="festLeadDays">Mail Reminder Before (Days)</label>
+            <input class="pg-input" id="festLeadDays" type="number" min="1" max="30" value="7">
+          </div>
+        </div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px">
+          <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;margin-right:auto;cursor:pointer">
+            <input type="checkbox" id="festRemEn" checked style="width:16px;height:16px"> Auto-email admin before each festival
+          </label>
+          <button type="button" class="pg-btn pg-btn-primary" id="saveFestBtn">💾 Save Festival Settings</button>
+          <button type="button" class="pg-btn pg-btn-green" id="sendFestRemBtn">📨 Email Me Next Reminder Now</button>
+        </div>
+        <div class="pg-msg" id="festMsg"></div>
+      </div>
     </div>
   </main>
 
@@ -96,6 +134,7 @@
   <script src="./tech-fx.js?v=20261225v12" defer></script>
   <script src="./page-common.js?v=20261225v12" defer></script>
   <script src="./quick-nav.js?v=20261225v12" defer></script>
+  <script src="./festive-fx.js?v=20261225v13" defer></script>
   <script src="./pwa-install.js?v=20261225v4" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
@@ -180,6 +219,52 @@
       m.textContent = r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'SMTP test failed'}`;
     });
 
+    const loadFest = async () => {
+      const r = await fetch(`${P.baseUrl()}/api/festivals/reminders`, { credentials: 'include', headers: P.headers() });
+      if (!r.ok) return;
+      const d = await r.json();
+      document.getElementById('festModeSel').value = d.mode || 'auto';
+      document.getElementById('festLeadDays').value = d.leadDays || 7;
+      document.getElementById('festRemEn').checked = d.remindersEnabled !== false;
+      const badge = document.getElementById('festActiveBadge');
+      badge.textContent = `${d.emoji || '✨'} Live: ${d.label || d.activeTheme}`;
+      badge.className = d.activeTheme === 'off' ? 'pg-badge warn' : 'pg-badge ok';
+    };
+
+    document.getElementById('saveFestBtn').addEventListener('click', async () => {
+      const m = document.getElementById('festMsg');
+      m.className = 'pg-msg'; m.textContent = 'Saving…';
+      const r = await fetch(`${P.baseUrl()}/api/festival-config`, {
+        method: 'PUT', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          mode: document.getElementById('festModeSel').value,
+          leadDays: Number(document.getElementById('festLeadDays').value) || 7,
+          remindersEnabled: document.getElementById('festRemEn').checked
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      m.className = r.ok ? 'pg-msg ok' : 'pg-msg err';
+      m.textContent = r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'Failed to save'}`;
+      if (r.ok) {
+        if (window.APFestiveFx) window.APFestiveFx.setTheme(d.activeTheme);
+        loadFest();
+      }
+    });
+
+    document.getElementById('sendFestRemBtn').addEventListener('click', async () => {
+      const m = document.getElementById('festMsg');
+      m.className = 'pg-msg'; m.textContent = 'Sending reminder email…';
+      const r = await fetch(`${P.baseUrl()}/api/festivals/reminders/send-now`, {
+        method: 'POST', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({})
+      });
+      const d = await r.json().catch(() => ({}));
+      m.className = r.ok ? 'pg-msg ok' : 'pg-msg err';
+      m.textContent = r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'Reminder email failed'}`;
+    });
+
     P.waitForAuth((sess) => {
       if (!sess || !sess.isAdmin || sess.role !== 'superadmin') {
         document.getElementById('stMain').style.display = 'none';
@@ -188,7 +273,7 @@
       }
       document.getElementById('stGate').style.display = 'none';
       document.getElementById('stMain').style.display = 'block';
-      loadHealth(); loadInt();
+      loadHealth(); loadInt(); loadFest();
     });
   });
   </script>
