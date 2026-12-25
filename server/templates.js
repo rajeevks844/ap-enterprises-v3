@@ -473,102 +473,134 @@ function applyTemplateTokens(str, client = {}) {
     .replace(/\{company\}/gi, safeCompany);
 }
 
+function safeCssBg(val, fallback) {
+  const s = String(val || '').trim();
+  if (!s) return fallback;
+  return s.replace(/"/g, "'");
+}
+
 function renderBrandedEmailHtml(opts = {}) {
   const badge = opts.badge || 'A.P. ENTERPRISES';
   const headline = opts.headline || opts.title || 'A.P. Enterprises';
   const highlight = opts.highlight || opts.subtitle || '24h Diagnosis SLA  •  GST Invoice';
   const accent = opts.accent || opts.accentFrom || '#0284c7';
-  const gradCss = opts.gradCss || (opts.accentFrom && opts.accentTo
-    ? `linear-gradient(135deg,${escHtml(opts.accentFrom)} 0%,${escHtml(opts.accentTo)} 100%)`
-    : 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)');
-  const headerBg = opts.bgCss ? opts.bgCss : gradCss;
+  const solidBg = opts.accent2 || '#0f172a';
+  const gradCss = safeCssBg(
+    opts.gradCss || (opts.accentFrom && opts.accentTo
+      ? `linear-gradient(135deg,${opts.accentFrom} 0%,${opts.accentTo} 100%)`
+      : 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)'),
+    'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)'
+  );
+  const headerBg = safeCssBg(opts.bgCss ? opts.bgCss : gradCss, gradCss);
   const ctaLabel = opts.ctaLabel || 'Open Portal';
   const ctaUrl = opts.ctaUrl || `${SITE_URL}/rma.html`;
 
   let innerHtml = '';
   if (Array.isArray(opts.paragraphs) && opts.paragraphs.length) {
-    const greet = opts.greeting ? `<p style="margin:0 0 12px;font-size:15px;font-weight:bold;color:#0f172a;">${escHtml(opts.greeting)}</p>` : '';
+    const greet = opts.greeting ? `<p style="margin:0 0 12px;font-size:15.5px;font-weight:bold;color:#0f172a;">${escHtml(opts.greeting)}</p>` : '';
     innerHtml = greet + opts.paragraphs.map((p) => {
       const s = String(p || '');
       if (s.trim().startsWith('<div')) return s;
-      return `<p style="margin:0 0 13px;font-size:14.5px;line-height:1.68;color:#1e293b;">${escHtml(s)}</p>`;
+      return `<p style="margin:0 0 13px;font-size:14.5px;line-height:1.7;color:#1e293b;">${escHtml(s)}</p>`;
     }).join('');
   } else {
-    const formattedBody = escHtml(opts.bodyText || '')
-      .replace(/\n\n+/g, '</p><p style="margin:0 0 13px;font-size:14.5px;line-height:1.68;color:#1e293b;">')
-      .replace(/\n•\s*/g, '<br><span style="color:' + escHtml(accent) + ';font-weight:900;">✓</span> ')
-      .replace(/^•\s*/g, '<span style="color:' + escHtml(accent) + ';font-weight:900;">✓</span> ')
-      .replace(/\n/g, '<br>');
-    innerHtml = `<p style="margin:0 0 13px;font-size:14.5px;line-height:1.68;color:#1e293b;">${formattedBody}</p>`;
+    const lines = String(opts.bodyText || '').split(/\n/);
+    const chunks = [];
+    for (const raw of lines) {
+      const line = raw.trim();
+      if (!line) { chunks.push('<div style="height:8px;"></div>'); continue; }
+      if (/^[•✓✔\-]\s*/.test(line)) {
+        const clean = line.replace(/^[•✓✔\-]\s*/, '');
+        chunks.push(`<div style="margin:0 0 8px;padding:9px 12px;border-radius:10px;background:#f8fafc;border:1px solid #e2e8f0;font-size:13.8px;line-height:1.5;color:#0f172a;"><span style="display:inline-block;width:20px;height:20px;line-height:20px;text-align:center;border-radius:50%;background:${escHtml(accent)};color:#ffffff;font-weight:bold;font-size:11px;margin-right:8px;">✓</span>${escHtml(clean)}</div>`);
+      } else {
+        chunks.push(`<p style="margin:0 0 10px;font-size:14.5px;line-height:1.68;color:#1e293b;">${escHtml(line)}</p>`);
+      }
+    }
+    innerHtml = chunks.join('');
   }
 
   return `<!DOCTYPE html>
 <html>
-<body style="margin:0;padding:18px 10px;background:#eef2f7;font-family:Arial,Helvetica,sans-serif;color:#0f172a;">
-  <table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:18px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 12px 32px rgba(15,23,42,0.10);">
+<head>
+<meta charset="utf-8">
+<style>
+  @keyframes apCardUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+  @keyframes apPulseGlow { 0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.28); } 50% { box-shadow: 0 0 18px 2px rgba(255,255,255,0.26); } }
+  @keyframes apShimmer { 0% { background-position: -200% 0; } 100% { background-position: 200% 0; } }
+  .ap-em-wrap { animation: apCardUp .42s cubic-bezier(.16,1,.3,1); }
+  .ap-em-badge { animation: apPulseGlow 2.8s ease-in-out infinite; }
+  .ap-em-ribbon {
+    background-size: 200% 100% !important;
+    animation: apShimmer 6s linear infinite;
+  }
+  .ap-em-cta:hover { opacity: .92; transform: translateY(-1px); }
+</style>
+</head>
+<body style="margin:0;padding:18px 10px;background:#e2e8f0;font-family:'Segoe UI',Roboto,Arial,Helvetica,sans-serif;color:#0f172a;">
+  <table role="presentation" class="ap-em-wrap" cellpadding="0" cellspacing="0" width="100%" style="max-width:600px;margin:0 auto;background:#ffffff;border-radius:20px;overflow:hidden;border:1px solid #cbd5e1;box-shadow:0 18px 42px rgba(15,23,42,0.16);">
     <tr>
-      <td style="background:${gradCss};background-image:${headerBg};background-size:cover,cover;background-position:right center,center;background-repeat:no-repeat;padding:26px 26px 22px;color:#ffffff;">
+      <td style="background-color:${escHtml(solidBg)};background:${headerBg};background-size:cover,cover;background-position:right center,center;background-repeat:no-repeat;padding:28px 26px 24px;color:#ffffff;border-bottom:1px solid rgba(255,255,255,0.14);">
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0">
           <tr>
-            <td style="vertical-align:middle;width:68px;">
-              <img src="${LOGO_URL}" alt="AP" width="56" height="56" style="display:block;border-radius:50%;background:#ffffff;padding:3px;border:2px solid rgba(255,255,255,0.85);">
+            <td style="vertical-align:middle;width:72px;">
+              <img src="${LOGO_URL}" alt="AP" width="60" height="60" style="display:block;border-radius:50%;background:#ffffff;padding:3px;border:3px solid rgba(255,255,255,0.92);box-shadow:0 8px 22px rgba(0,0,0,0.35);">
             </td>
-            <td style="vertical-align:middle;padding-left:10px;">
-              <span style="display:inline-block;background:rgba(255,255,255,0.18);border:1px solid rgba(255,255,255,0.35);color:#ffffff;font-size:10px;font-weight:bold;letter-spacing:1.2px;padding:3px 9px;border-radius:999px;text-transform:uppercase;">${escHtml(badge)}</span>
-              <h1 style="margin:7px 0 2px;font-size:22px;line-height:1.2;color:#ffffff;text-shadow:0 2px 8px rgba(0,0,0,0.28);">${escHtml(headline)}</h1>
-              <p style="margin:0;font-size:12px;color:rgba(255,255,255,0.9);">A.P. Enterprises &bull; Nehru Place, New Delhi</p>
+            <td style="vertical-align:middle;padding-left:12px;">
+              <span class="ap-em-badge" style="display:inline-block;background:rgba(0,0,0,0.32);border:1px solid rgba(255,255,255,0.5);color:#ffffff;font-size:10px;font-weight:bold;letter-spacing:1.4px;padding:4px 11px;border-radius:999px;text-transform:uppercase;">${escHtml(badge)}</span>
+              <h1 style="margin:8px 0 3px;font-size:24px;font-weight:900;line-height:1.18;color:#ffffff;text-shadow:0 2px 12px rgba(0,0,0,0.48);">${escHtml(headline)}</h1>
+              <p style="margin:0;font-size:12px;font-weight:600;color:rgba(255,255,255,0.94);text-shadow:0 1px 6px rgba(0,0,0,0.4);">A.P. Enterprises &bull; Nehru Place, New Delhi &bull; Since 2016</p>
             </td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
-      <td style="background:${escHtml(accent)};padding:9px 26px;text-align:center;font-size:12px;font-weight:bold;letter-spacing:0.9px;color:#ffffff;text-transform:uppercase;">
-        ${escHtml(highlight)}
+      <td class="ap-em-ribbon" style="background-color:${escHtml(accent)};background-image:linear-gradient(90deg,${escHtml(accent)} 0%,rgba(255,255,255,0.22) 50%,${escHtml(accent)} 100%);padding:10px 26px;text-align:center;font-size:12px;font-weight:800;letter-spacing:1.1px;color:#ffffff;text-transform:uppercase;text-shadow:0 1px 3px rgba(0,0,0,0.32);">
+        ✨ ${escHtml(highlight)} ✨
       </td>
     </tr>
     <tr>
-      <td style="padding:24px 26px 10px;">${innerHtml}</td>
+      <td style="padding:24px 26px 12px;background:#ffffff;">${innerHtml}</td>
     </tr>
     <tr>
-      <td style="padding:6px 26px 20px;">
+      <td style="padding:8px 26px 22px;background:#ffffff;">
         <table role="presentation" cellpadding="0" cellspacing="0">
           <tr>
             <td style="padding-right:10px;padding-bottom:8px;">
-              <a href="${escHtml(ctaUrl)}" style="display:inline-block;background:${escHtml(accent)};color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:bold;padding:12px 20px;border-radius:10px;">${escHtml(ctaLabel)} →</a>
+              <a class="ap-em-cta" href="${escHtml(ctaUrl)}" style="display:inline-block;background:${escHtml(accent)};color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:bold;padding:12px 22px;border-radius:11px;box-shadow:0 6px 16px rgba(15,23,42,0.18);transition:all .2s;">${escHtml(ctaLabel)} →</a>
             </td>
             <td style="padding-bottom:8px;">
-              <a href="https://wa.me/919891375767" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:bold;padding:12px 18px;border-radius:10px;">💬 WhatsApp Now</a>
+              <a class="ap-em-cta" href="https://wa.me/919891375767" style="display:inline-block;background:#16a34a;color:#ffffff;text-decoration:none;font-size:13.5px;font-weight:bold;padding:12px 20px;border-radius:11px;box-shadow:0 6px 16px rgba(22,163,74,0.25);transition:all .2s;">💬 WhatsApp Now</a>
             </td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
-      <td style="padding:0 26px 20px;">
-        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:12px;">
+      <td style="padding:0 26px 22px;background:#ffffff;">
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:linear-gradient(135deg,#f8fafc 0%,#eef2ff 100%);border:1px solid #cbd5e1;border-radius:14px;">
           <tr>
-            <td align="center" width="33%" style="padding:11px 6px;border-right:1px solid #e2e8f0;">
-              <div style="font-size:14px;font-weight:bold;color:#0f172a;">Est. 2016</div>
-              <div style="font-size:10.5px;color:#64748b;">Trusted Lab</div>
+            <td align="center" width="33%" style="padding:12px 6px;border-right:1px solid #e2e8f0;">
+              <div style="font-size:14px;font-weight:900;color:#0f172a;">🛡️ Est. 2016</div>
+              <div style="font-size:10.5px;color:#475569;font-weight:600;">Trusted IT Lab</div>
             </td>
-            <td align="center" width="34%" style="padding:11px 6px;border-right:1px solid #e2e8f0;">
-              <div style="font-size:14px;font-weight:bold;color:#0f172a;">100K+ Clients</div>
-              <div style="font-size:10.5px;color:#64748b;">50K+ Products</div>
+            <td align="center" width="34%" style="padding:12px 6px;border-right:1px solid #e2e8f0;">
+              <div style="font-size:14px;font-weight:900;color:#0f172a;">⚡ 24h SLA</div>
+              <div style="font-size:10.5px;color:#475569;font-weight:600;">100K+ Clients</div>
             </td>
-            <td align="center" width="33%" style="padding:11px 6px;">
-              <div style="font-size:14px;font-weight:bold;color:#0f172a;">GST Invoice</div>
-              <div style="font-size:10.5px;color:#64748b;">07BXNPS0631Q2ZR</div>
+            <td align="center" width="33%" style="padding:12px 6px;">
+              <div style="font-size:14px;font-weight:900;color:#0f172a;">🧾 GST Bill</div>
+              <div style="font-size:10.5px;color:#475569;font-weight:600;">07BXNPS0631Q2ZR</div>
             </td>
           </tr>
         </table>
       </td>
     </tr>
     <tr>
-      <td style="background:#0f172a;padding:16px 26px;color:#cbd5e1;font-size:11.5px;line-height:1.55;text-align:center;">
-        <strong style="color:#ffffff;">A.P. Enterprises</strong> &bull; ${escHtml(ADDRESS)}<br>
+      <td style="background:#0f172a;padding:18px 26px;color:#cbd5e1;font-size:11.5px;line-height:1.6;text-align:center;">
+        <strong style="color:#ffffff;font-size:12.5px;">A.P. Enterprises</strong> &bull; ${escHtml(ADDRESS)}<br>
         📞 <a href="tel:+919891375767" style="color:#38bdf8;text-decoration:none;font-weight:bold;">${escHtml(PHONE)}</a> &bull;
-        🌐 <a href="${SITE_URL}" style="color:#38bdf8;text-decoration:none;">Visit Website</a> &bull;
+        🌐 <a href="${SITE_URL}" style="color:#38bdf8;text-decoration:none;font-weight:bold;">Visit Website</a> &bull;
         Mon–Sat, 9 AM – 7 PM
       </td>
     </tr>
@@ -586,6 +618,7 @@ function renderRichEmailHtml(template, client = {}, customSubject = '', customBo
     headline: tpl.title ? tpl.title.replace(/^[^\w\u0900-\u097F]+/, '').trim() : headline,
     highlight: tpl.highlight || '24h Diagnosis SLA  •  GST Invoice',
     accent: tpl.accent || '#0284c7',
+    accent2: tpl.accent2 || '#0f172a',
     gradCss: tpl.gradCss || 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
     bgCss: tpl.bgCss || '',
     bodyText,

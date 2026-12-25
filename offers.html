@@ -30,8 +30,33 @@
     .tpl-cat-pill.active, .tpl-cat-pill:hover {
       background: linear-gradient(135deg,#0284c7,#2563eb); color: #fff; border-color: #38bdf8;
     }
-    .tpl-gallery { max-height: 460px; overflow-y: auto; padding-right: 4px; }
-    .tpl-card-top { background-size: cover, cover !important; background-position: right center, center !important; background-repeat: no-repeat !important; }
+    .tpl-gallery { max-height: 490px; overflow-y: auto; padding: 4px 6px 4px 2px; }
+    .tpl-card {
+      position: relative;
+      animation: tplPopIn .34s cubic-bezier(.16,1,.3,1) both;
+      transition: transform .22s cubic-bezier(.16,1,.3,1), box-shadow .22s ease, border-color .22s ease !important;
+    }
+    .tpl-card:hover { transform: translateY(-4px) scale(1.015) !important; box-shadow: 0 14px 30px rgba(2,132,199,.24) !important; }
+    .tpl-card-top {
+      position: relative; overflow: hidden;
+      background-color: #0f172a;
+      background-size: cover, cover !important;
+      background-position: right center, center !important;
+      background-repeat: no-repeat !important;
+    }
+    .tpl-card-top::after {
+      content: ""; position: absolute; inset: 0; pointer-events: none;
+      background: linear-gradient(120deg, transparent 25%, rgba(255,255,255,.22) 50%, transparent 75%);
+      transform: translateX(-120%); transition: transform .55s ease;
+    }
+    .tpl-card:hover .tpl-card-top::after { transform: translateX(120%); }
+    .tpl-card-title { color: #fff !important; text-shadow: 0 2px 8px rgba(0,0,0,.52); position: relative; z-index: 1; }
+    .tpl-card-badge { background: rgba(0,0,0,.32) !important; color: #fff !important; position: relative; z-index: 1; }
+    .tpl-card.active { animation: tplActivePulse 2.4s ease-in-out infinite; }
+    .tpl-preview-box { box-shadow: 0 16px 40px rgba(2,6,23,.26); transition: box-shadow .25s ease; }
+    .tpl-preview-box:hover { box-shadow: 0 20px 48px rgba(2,132,199,.22); }
+    @keyframes tplPopIn { from { opacity: 0; transform: translateY(10px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+    @keyframes tplActivePulse { 0%,100% { box-shadow: 0 0 0 3px rgba(56,189,248,.32); } 50% { box-shadow: 0 0 0 5px rgba(56,189,248,.52); } }
     .tpl-count-badge {
       font-size: 12px; font-weight: 800; color: #38bdf8;
       background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3);
@@ -143,11 +168,11 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v15" defer></script>
-  <script src="./site-data.js?v=20261225v12" defer></script>
+  <script src="./auth.js?v=20261225v16" defer></script>
+  <script src="./site-data.js?v=20261225v16" defer></script>
   <script src="./tech-fx.js?v=20261225v12" defer></script>
   <script src="./page-common.js?v=20261225v15" defer></script>
-  <script src="./quick-nav.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261225v16" defer></script>
   <script src="./festive-fx.js?v=20261225v15" defer></script>
   <script src="./pwa-install.js?v=20261225v15" defer></script>
   <script>

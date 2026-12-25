@@ -104,7 +104,7 @@
         <a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>
         <a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offer Templates</a>
         <a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>
-        ${(isSuper || isSub) ? '<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Edit Site</button>' : ''}
+        ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup &amp; Health</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
         <a class="ap-qb-btn${isAct('app.html')}" href="./app.html">📲 App</a>

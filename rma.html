@@ -310,6 +310,7 @@ footer span{color:#e74c3c}
           <button type="button" class="hint-chip" data-sample-id="RMA-2024-0001">RMA-2024-0001</button>
           <button type="button" class="hint-chip" data-sample-id="RMA-2024-0002">RMA-2024-0002</button>
           <button type="button" class="hint-chip" data-sample-id="RMA-2024-0003">RMA-2024-0003 (Ready + Bill)</button>
+          <button type="button" class="hint-chip" id="exampleRmaBtn" style="background:rgba(2,132,199,.14);border-color:rgba(56,189,248,.45);color:#38bdf8">📋 View Example RMA Demo</button>
         </div>
         <div class="rma-msg" id="track-msg"></div>
         <div class="track-result" id="trackResult"></div>
@@ -559,14 +560,16 @@ footer span{color:#e74c3c}
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <span class="admin-badge" id="admin-role-badge">Admin</span>
-              <button type="button" class="btn-sm btn-cms" id="openCmsFromAdminBtn">🛠️ Edit Site &amp; Logo</button>
-              <button type="button" class="btn-sm btn-cms" id="openClientsFromAdminBtn">🏢 Manage Clients</button>
-              <button type="button" class="btn-sm btn-cms" id="openAdminsFromAdminBtn" style="display:none">👥 Admin Accounts</button>
-              <button type="button" class="btn-sm btn-cms" id="openIntegrationsFromAdminBtn" style="display:none">🔌 SMTP / WhatsApp / Telegram</button>
-              <button type="button" class="btn-sm btn-cms" id="openDomainFromAdminBtn" style="display:none">🌐 Domain &amp; DNS</button>
+              <a href="./setup.html" class="btn-sm btn-cms" id="openSetupPageLink" style="display:none;text-decoration:none">🛠️ Setup &amp; Health</a>
               <button type="button" id="adminLogoutBtn" style="display:none;background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Logout</button>
             </div>
           </div>
+
+          <!-- Live Health & Pending Queue Strip -->
+          <div id="rmaAdminHealthCard" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.28);background:rgba(2,132,199,.08);display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
+            <div style="font-size:12px;color:var(--gray)">Loading live system health &amp; pending queue…</div>
+          </div>
+
           <div class="admin-stats-row" id="admin-stats-row"></div>
           <div class="admin-toolbar">
             <input class="rma-input" id="admin-search" type="search" placeholder="Search by RMA ID, customer name, phone, or device...">
@@ -582,10 +585,9 @@ footer span{color:#e74c3c}
           </div>
           <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 14px">
             <a class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none;padding:8px 13px" href="./clients-group.html">👥 Clients Group &amp; Add Client</a>
-            <a class="btn-sm" style="background:#db2777;color:#fff;text-decoration:none;padding:8px 13px" href="./offers.html">🎨 10 Offer &amp; Festival Templates</a>
+            <a class="btn-sm" style="background:#db2777;color:#fff;text-decoration:none;padding:8px 13px" href="./offers.html">🎨 320+ Offer &amp; Festival Templates</a>
             <a class="btn-sm" style="background:#d97706;color:#fff;text-decoration:none;padding:8px 13px" href="./enquiries.html">📩 Enquiries Inbox</a>
             <a class="btn-sm" style="background:#059669;color:#fff;text-decoration:none;padding:8px 13px" href="./clients-details.html">🏢 All Clients Directory</a>
-            <a class="btn-sm" style="background:#4f46e5;color:#fff;text-decoration:none;padding:8px 13px" href="./admin-settings.html">⚙️ SMTP &amp; Settings</a>
           </div>
           <div id="rma-admin-list"></div>
           <div class="rma-msg" id="admin-action-msg"></div>
@@ -604,8 +606,8 @@ footer span{color:#e74c3c}
           <div id="adminContactsList" style="display:none"></div>
         </div>
 
-        <!-- Inline Form UI for SMTP, WhatsApp API & Telegram Setup (Super Admin) -->
-        <div class="rma-card" id="adminIntegrationsCard" style="display:none;margin-top:18px">
+        <!-- Technical setup moved to dedicated Super-Admin-only setup.html (hidden from operators!) -->
+        <div class="rma-card" id="adminIntegrationsCard" style="display:none !important" aria-hidden="true">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
             <div>
               <h3 style="margin:0">🔌 SMTP, WhatsApp API &amp; Telegram Setup</h3>
@@ -722,10 +724,10 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v15" defer></script>
-<script src="./site-data.js?v=20261225v12" defer></script>
+<script src="./auth.js?v=20261225v16" defer></script>
+<script src="./site-data.js?v=20261225v16" defer></script>
 <script src="./tech-fx.js?v=20261225v12" defer></script>
-<script src="./quick-nav.js?v=20261225v15" defer></script>
+<script src="./quick-nav.js?v=20261225v16" defer></script>
   <script src="./festive-fx.js?v=20261225v15" defer></script>
 <script src="./pwa-install.js?v=20261225v15" defer></script>
 <script>
@@ -1195,19 +1197,43 @@ async function renderPortalView() {
     tabBtn.textContent = `⚙️ Admin (${session.label})`;
     document.getElementById('admin-role-badge').textContent = session.label;
     const isSuper = session.role === 'superadmin';
-    const admMgrBtn = document.getElementById('openAdminsFromAdminBtn');
-    if (admMgrBtn) admMgrBtn.style.display = isSuper ? 'inline-flex' : 'none';
-    const intBtn = document.getElementById('openIntegrationsFromAdminBtn');
-    if (intBtn) intBtn.style.display = isSuper ? 'inline-flex' : 'none';
-    const domBtn = document.getElementById('openDomainFromAdminBtn');
-    if (domBtn) domBtn.style.display = isSuper ? 'inline-flex' : 'none';
+    const setupLink = document.getElementById('openSetupPageLink');
+    if (setupLink) setupLink.style.display = isSuper ? 'inline-flex' : 'none';
     const intCard = document.getElementById('adminIntegrationsCard');
-    if (intCard) intCard.style.display = isSuper ? 'block' : 'none';
-    if (isSuper) loadRmaAdminIntegrationsForm();
+    if (intCard) intCard.style.display = 'none';
+    loadAdminHealthOverview();
     loadAdminContacts();
     renderAdminDashboard();
     return;
   }
+
+async function loadAdminHealthOverview() {
+  const el = document.getElementById('rmaAdminHealthCard');
+  if (!el) return;
+  try {
+    const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
+    const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
+    const headers = sess && sess.token ? { Authorization: `Bearer ${sess.token}` } : {};
+    const res = await fetch(`${base}/api/admin/overview`, { credentials: 'include', headers });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok || !d.ok) throw new Error('unavailable');
+    const h = d.health || {};
+    const q = d.queue || {};
+    const pill = (lbl, val, col) => `<div style="padding:8px 10px;border-radius:10px;background:var(--panel-soft);border:1px solid var(--border)"><div style="font-size:10px;font-weight:800;color:var(--gray);text-transform:uppercase">${lbl}</div><div style="font-size:16px;font-weight:900;color:${col}">${val}</div></div>`;
+    const up = h.uptimeSec < 3600 ? `${Math.floor((h.uptimeSec || 0) / 60)}m` : `${Math.floor((h.uptimeSec || 0) / 3600)}h`;
+    el.innerHTML = [
+      pill('Health', h.status === 'healthy' ? '● Healthy' : '● Check', h.status === 'healthy' ? '#22c55e' : '#f59e0b'),
+      pill('Pending RMAs', q.rmaPending || 0, (q.rmaPending || 0) > 0 ? '#f59e0b' : '#22c55e'),
+      pill('Ready Pickup', q.rmaByStatus?.ready || 0, '#0ea5e9'),
+      pill('New Enquiries', q.enquiriesNew || 0, (q.enquiriesNew || 0) > 0 ? '#f59e0b' : '#22c55e'),
+      pill('Clients', q.clientsTotal || 0, 'var(--heading)'),
+      pill('SMTP Mail', h.smtpConfigured ? 'Ready ✓' : 'Off', h.smtpConfigured ? '#22c55e' : '#ef4444'),
+      pill('DB / Uptime', `${String(h.db || 'sqlite').split(':')[0]} • ${up}`, '#38bdf8')
+    ].join('');
+  } catch {
+    el.innerHTML = '<div style="font-size:12px;color:var(--gray)">Live health stats unavailable right now.</div>';
+  }
+}
 
   outView.style.display = 'none';
   admView.style.display = 'none';
@@ -1477,6 +1503,42 @@ document.querySelectorAll('[data-sample-id]').forEach(chip => {
     trackRMA();
   });
 });
+document.getElementById('exampleRmaBtn')?.addEventListener('click', () => {
+  document.getElementById('track-id').value = 'RMA-DEMO-2026';
+  const resEl = document.getElementById('trackResult');
+  const msgEl = document.getElementById('track-msg');
+  if (msgEl) { msgEl.className = 'rma-msg success'; msgEl.textContent = 'Showing an example RMA demo so you can see how live tracking works.'; }
+  if (resEl) {
+    resEl.className = 'track-result show';
+    resEl.style.display = 'block';
+    resEl.innerHTML = `
+      <div style="border:1.5px solid rgba(56,189,248,.45);border-radius:16px;padding:18px;background:rgba(2,132,199,.07)">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <span style="display:inline-block;padding:3px 9px;border-radius:999px;background:#0284c7;color:#fff;font-size:10px;font-weight:800;letter-spacing:.9px">EXAMPLE DEMO</span>
+            <h4 style="margin:6px 0 0;font-family:'Rajdhani',sans-serif;font-size:24px">RMA-DEMO-2026</h4>
+          </div>
+          <span style="padding:5px 12px;border-radius:999px;background:rgba(34,197,94,.16);border:1px solid rgba(34,197,94,.45);color:#22c55e;font-weight:800;font-size:12px">✓ Ready for Pickup</span>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;font-size:12.8px;margin-bottom:14px">
+          <div><strong>Device:</strong> Cisco Catalyst 2960X-48FPS</div>
+          <div><strong>Fault:</strong> PoE power board dead (No boot)</div>
+          <div><strong>Technician:</strong> Senior Lab Engg.</div>
+          <div><strong>Estimate:</strong> ₹4,800 (Incl. GST Bill)</div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));gap:6px;margin-bottom:12px;font-size:11px;font-weight:800;text-align:center">
+          <div style="padding:7px;border-radius:9px;background:#16a34a;color:#fff">✓ Received</div>
+          <div style="padding:7px;border-radius:9px;background:#16a34a;color:#fff">✓ Diagnosed</div>
+          <div style="padding:7px;border-radius:9px;background:#16a34a;color:#fff">✓ Repaired</div>
+          <div style="padding:7px;border-radius:9px;background:#16a34a;color:#fff">✓ QC Passed</div>
+          <div style="padding:7px;border-radius:9px;background:#0284c7;color:#fff">● Ready + Bill</div>
+        </div>
+        <div style="font-size:12.5px;color:var(--gray);line-height:1.5">
+          <strong>Lab Notes:</strong> Replaced faulty PoE controller IC &amp; 2 capacitors, load-tested all 48 ports for 6 hours. Official GST Invoice (<code>INV-DEMO-042</code>) ready for download once logged in.
+        </div>
+      </div>`;
+  }
+});
 document.getElementById('reg-btn').addEventListener('click', registerRMA);
 
 let portalOtpChallengeToken = '';
@@ -1719,21 +1781,20 @@ document.getElementById('adminLogoutBtn').addEventListener('click', () => {
   window.APAuth.clearSession();
   renderPortalView();
 });
-document.getElementById('openCmsFromAdminBtn').addEventListener('click', () => {
+document.getElementById('openCmsFromAdminBtn')?.addEventListener('click', () => {
   if (window.APSite) window.APSite.openAdminCmsModal();
 });
-document.getElementById('openClientsFromAdminBtn').addEventListener('click', () => {
+document.getElementById('openClientsFromAdminBtn')?.addEventListener('click', () => {
   if (window.APSite) window.APSite.openClientEditorModal();
 });
-document.getElementById('openAdminsFromAdminBtn').addEventListener('click', () => {
+document.getElementById('openAdminsFromAdminBtn')?.addEventListener('click', () => {
   if (window.APAuth && window.APAuth.openAdminManagerModal) window.APAuth.openAdminManagerModal();
 });
-document.getElementById('openIntegrationsFromAdminBtn').addEventListener('click', () => {
-  const card = document.getElementById('adminIntegrationsCard');
-  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+document.getElementById('openIntegrationsFromAdminBtn')?.addEventListener('click', () => {
+  window.location.href = './setup.html';
 });
-document.getElementById('openDomainFromAdminBtn').addEventListener('click', () => {
-  if (window.APSite) window.APSite.openAdminCmsModal('domain');
+document.getElementById('openDomainFromAdminBtn')?.addEventListener('click', () => {
+  window.location.href = './setup.html';
 });
 
 function readRmaIntForm() {

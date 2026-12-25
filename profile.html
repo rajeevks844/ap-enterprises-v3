@@ -68,16 +68,41 @@
           <div class="pg-msg" id="pfMsg"></div>
         </form>
       </div>
+
+      <div class="pg-card" style="border-color:rgba(220,38,38,.45);background:rgba(220,38,38,.05)">
+        <h3 style="color:#ef4444">🗑️ Delete My Data or Account</h3>
+        <p class="pg-sub">You control your privacy. Delete your saved RMA/enquiry records, or permanently close your account.</p>
+        <div style="padding:12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-soft);margin-bottom:12px">
+          <strong style="display:block;margin-bottom:4px;font-size:14px">Option 1: Delete Saved Data Only (Keep Login)</strong>
+          <p class="pg-sub" style="margin-bottom:8px">Removes your saved RMAs &amp; enquiries linked to your account. Your login stays active.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <input class="pg-input" id="pfDelDataConfirm" type="text" placeholder="Type DELETE DATA" style="max-width:210px">
+            <button type="button" class="pg-btn pg-btn-red pg-btn-sm" id="pfDelDataBtn">🗑️ Delete My Data</button>
+          </div>
+        </div>
+        <div style="padding:12px;border-radius:12px;border:1px solid rgba(220,38,38,.35);background:rgba(220,38,38,.06)">
+          <strong style="display:block;margin-bottom:4px;font-size:14px;color:#ef4444">Option 2: Permanently Delete My Account</strong>
+          <p class="pg-sub" style="margin-bottom:8px">Erases your profile, passkeys, 2FA, sessions &amp; optional RMA records. This cannot be undone.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+            <input class="pg-input" id="pfDelAccPw" type="password" placeholder="Enter current password" style="max-width:230px" autocomplete="current-password">
+            <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer">
+              <input type="checkbox" id="pfDelAccAlsoData" checked> Also delete my RMAs &amp; enquiries
+            </label>
+          </div>
+          <button type="button" class="pg-btn pg-btn-red" id="pfDelAccBtn">⚠️ Permanently Delete Account</button>
+        </div>
+        <div class="pg-msg" id="pfDelMsg"></div>
+      </div>
     </div>
   </main>
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v15" defer></script>
-  <script src="./site-data.js?v=20261225v12" defer></script>
+  <script src="./auth.js?v=20261225v16" defer></script>
+  <script src="./site-data.js?v=20261225v16" defer></script>
   <script src="./tech-fx.js?v=20261225v12" defer></script>
   <script src="./page-common.js?v=20261225v15" defer></script>
-  <script src="./quick-nav.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261225v16" defer></script>
   <script src="./festive-fx.js?v=20261225v15" defer></script>
   <script src="./pwa-install.js?v=20261225v15" defer></script>
   <script>
@@ -109,6 +134,41 @@
       document.getElementById('pfCurPw').value = '';
       document.getElementById('pfNewPw').value = '';
       m.className = 'pg-msg ok'; m.textContent = '✅ Profile updated successfully!';
+    });
+
+    document.getElementById('pfDelDataBtn').addEventListener('click', async () => {
+      const m = document.getElementById('pfDelMsg');
+      const confirmTxt = document.getElementById('pfDelDataConfirm').value.trim();
+      if (confirmTxt.toUpperCase() !== 'DELETE DATA') {
+        m.className = 'pg-msg err'; m.textContent = '❌ Please type DELETE DATA in the box first.'; return;
+      }
+      if (!confirm('Delete all your saved RMAs and enquiries?')) return;
+      const res = await fetch(`${P.baseUrl()}/api/auth/me/data`, {
+        method: 'DELETE', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ confirm: confirmTxt })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { m.className = 'pg-msg err'; m.textContent = `❌ ${data.error || 'Delete failed'}`; return; }
+      document.getElementById('pfDelDataConfirm').value = '';
+      m.className = 'pg-msg ok'; m.textContent = `✅ ${data.message}`;
+    });
+
+    document.getElementById('pfDelAccBtn').addEventListener('click', async () => {
+      const m = document.getElementById('pfDelMsg');
+      const password = document.getElementById('pfDelAccPw').value;
+      if (!password) { m.className = 'pg-msg err'; m.textContent = '❌ Enter your current password to confirm.'; return; }
+      if (!confirm('PERMANENTLY delete your A.P. Enterprises account? This cannot be undone.')) return;
+      const res = await fetch(`${P.baseUrl()}/api/auth/me`, {
+        method: 'DELETE', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ password, deleteData: document.getElementById('pfDelAccAlsoData').checked })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { m.className = 'pg-msg err'; m.textContent = `❌ ${data.error || 'Delete failed'}`; return; }
+      if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession(true);
+      m.className = 'pg-msg ok'; m.textContent = '✅ Account deleted. Redirecting to home…';
+      setTimeout(() => { location.href = './index.html'; }, 1200);
     });
 
     P.waitForAuth((sess) => {

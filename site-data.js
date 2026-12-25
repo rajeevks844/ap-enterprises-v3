@@ -565,11 +565,22 @@
       .ap-cms-input:focus{border-color:#c83228}
       .ap-logo-preview-row{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:12px;border-radius:12px;background:var(--panel-soft,#f8fafc);border:1px solid var(--border,#e2e8f0)}
       .ap-logo-preview-img{width:56px;height:56px;border-radius:50%;background:#fff;border:2px solid #c83228;display:flex;align-items:center;justify-content:center;overflow:hidden;flex-shrink:0}
-      .ap-cms-item-card{padding:11px 12px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+      .ap-cms-card{padding:14px;border-radius:14px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;margin-bottom:12px}
+      .ap-cms-card strong,.ap-cms-card label,.ap-cms-card th,.ap-cms-card td,.ap-cms-card span{color:#0f172a}
+      .ap-cms-card table{width:100%;border-collapse:collapse;font-size:12.5px}
+      .ap-cms-card th,.ap-cms-card td{padding:7px 8px;border-bottom:1px solid #e2e8f0;text-align:left}
+      .ap-cms-item-card{padding:11px 12px;border-radius:12px;border:1px solid #cbd5e1;background:#f8fafc;color:#0f172a;margin-bottom:8px;display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
       .ap-cms-mini-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;width:100%}
-      body[data-theme="dark"] .ap-cms-box{background:#0b1424;color:#f1f5f9;border-color:rgba(148,163,184,.2)}
-      body[data-theme="dark"] .ap-cms-field label{color:#e2e8f0}
-      body[data-theme="dark"] .ap-cms-input,body[data-theme="dark"] .ap-logo-preview-row,body[data-theme="dark"] .ap-cms-item-card,body[data-theme="dark"] .ap-cms-tabs{background:#111d33;color:#f1f5f9;border-color:rgba(148,163,184,.2)}
+      body[data-theme="dark"] .ap-cms-box{background:#0b1424 !important;color:#f1f5f9 !important;border-color:rgba(148,163,184,.28) !important}
+      body[data-theme="dark"] .ap-cms-field label,body[data-theme="dark"] .ap-cms-card label,body[data-theme="dark"] .ap-cms-card strong{color:#e2e8f0 !important}
+      body[data-theme="dark"] .ap-cms-card{background:#111d33 !important;color:#f1f5f9 !important;border-color:rgba(148,163,184,.26) !important}
+      body[data-theme="dark"] .ap-cms-card th{color:#93c5fd !important;border-bottom-color:rgba(148,163,184,.24) !important}
+      body[data-theme="dark"] .ap-cms-card td{color:#e2e8f0 !important;border-bottom-color:rgba(148,163,184,.16) !important}
+      body[data-theme="dark"] .ap-cms-card span{color:#cbd5e1}
+      body[data-theme="dark"] .ap-cms-input,body[data-theme="dark"] .ap-logo-preview-row,body[data-theme="dark"] .ap-cms-item-card,body[data-theme="dark"] .ap-cms-tabs{background:#111d33 !important;color:#f1f5f9 !important;border-color:rgba(148,163,184,.28) !important}
+      body[data-theme="dark"] .ap-cms-tab{color:#cbd5e1 !important}
+      body[data-theme="dark"] .ap-cms-tab.active{background:#c83228 !important;color:#fff !important}
+      body[data-theme="dark"] .ap-cms-box .ap-auth-sec-btn{background:#162544 !important;color:#f8fafc !important;border-color:rgba(148,163,184,.3) !important}
       @media(max-width:600px){.ap-cms-grid,.ap-cms-item-card{grid-template-columns:1fr}}
     `;
     document.head.appendChild(style);
@@ -732,7 +743,7 @@
 
         <!-- TAB 7: SMTP, WHATSAPP API & TELEGRAM SETUP (SUPER ADMIN) -->
         <div class="ap-cms-pane" data-cms-pane="integrations">
-          <div style="padding:13px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:12px">
+          <div class="ap-cms-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
               <strong style="font-size:14px">✉️ SMTP Email Configuration</strong>
               <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -753,7 +764,7 @@
             </div>
           </div>
 
-          <div style="padding:13px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:12px">
+          <div class="ap-cms-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
               <strong style="font-size:14px">💬 WhatsApp API Configuration</strong>
               <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -778,7 +789,7 @@
             </div>
           </div>
 
-          <div style="padding:13px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:10px">
+          <div class="ap-cms-card">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:8px;flex-wrap:wrap">
               <strong style="font-size:14px">✈️ Telegram Bot Configuration</strong>
               <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer">
@@ -799,7 +810,7 @@
 
         <!-- TAB 8: DOMAIN, DNS & HTTPS SETUP (SUPER ADMIN) -->
         <div class="ap-cms-pane" data-cms-pane="domain">
-          <div style="padding:14px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:12px">
+          <div class="ap-cms-card">
             <strong style="font-size:14px;display:block;margin-bottom:10px">🌐 Custom Domain, HTTPS &amp; CORS Setup</strong>
             <div class="ap-cms-grid">
               <div class="ap-cms-field"><label>Primary Domain</label><input class="ap-cms-input" id="dnsPrimaryDomain" placeholder="apenterprises.in"></div>
@@ -824,16 +835,16 @@
             </div>
           </div>
 
-          <div style="padding:14px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:10px">
+          <div class="ap-cms-card">
             <strong style="font-size:13.5px;display:block;margin-bottom:8px">📋 DNS Records to Add at GoDaddy / Hostinger / Cloudflare</strong>
             <div id="dnsRecordsTableWrap" style="overflow-x:auto"></div>
-            <div style="margin-top:10px;font-size:12px;color:var(--gray,#64748b)">
+            <div style="margin-top:10px;font-size:12px">
               Issue/refresh HTTPS certificate on your server:
-              <code id="dnsTlsCmd" style="display:block;margin-top:4px;padding:8px 10px;border-radius:8px;background:rgba(15,23,42,.85);color:#38bdf8;font-size:11.5px;word-break:break-all"></code>
+              <code id="dnsTlsCmd" style="display:block;margin-top:4px;padding:8px 10px;border-radius:8px;background:rgba(2,6,23,.85);color:#38bdf8;font-size:11.5px;word-break:break-all"></code>
             </div>
           </div>
 
-          <div style="padding:14px;border-radius:12px;border:1px solid var(--border,#e2e8f0);background:var(--panel-soft,#f8fafc);margin-bottom:10px">
+          <div class="ap-cms-card">
             <strong style="font-size:14px;display:block;margin-bottom:10px">🔎 Search Engine Optimization (SEO) &amp; Social Link Preview</strong>
             <div class="ap-cms-grid">
               <div class="ap-cms-field ap-cms-full"><label>SEO Title (Google &amp; WhatsApp Share Title)</label><input class="ap-cms-input" id="cmsSeoTitle" placeholder="A.P. Enterprises — Enterprise IT Solutions..."></div>
@@ -842,7 +853,7 @@
             </div>
             <div style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
               <button type="button" id="purgeCacheBtn" class="ap-auth-sec-btn" style="padding:8px 14px;font-size:12.5px">🔄 Purge Cache &amp; Force Refresh</button>
-              <span style="font-size:11.5px;color:var(--gray,#64748b)">Clears browser cache storage &amp; server response cache immediately.</span>
+              <span style="font-size:11.5px">Clears browser cache storage &amp; server response cache immediately.</span>
             </div>
           </div>
           <div id="apDomainMsg" class="ap-auth-msg"></div>
@@ -1394,16 +1405,16 @@
       const recs = buildDnsRecordsList(d);
       const wrap = document.getElementById('dnsRecordsTableWrap');
       if (wrap) {
-        wrap.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12px">
-          <thead><tr style="text-align:left;border-bottom:1px solid var(--border,#e2e8f0)">
-            <th style="padding:6px">Type</th><th style="padding:6px">Host</th><th style="padding:6px">Value</th><th style="padding:6px">Purpose</th>
+        wrap.innerHTML = `<table style="width:100%;border-collapse:collapse;font-size:12.5px">
+          <thead><tr>
+            <th>Type</th><th>Host</th><th>Value</th><th>Purpose</th>
           </tr></thead>
           <tbody>${recs.map((r) => `
-            <tr style="border-bottom:1px solid rgba(148,163,184,.14)">
-              <td style="padding:6px;font-weight:800;color:#38bdf8">${esc(r.type)}</td>
-              <td style="padding:6px;font-weight:700">${esc(r.host)}</td>
-              <td style="padding:6px;font-family:monospace">${esc(r.value)}</td>
-              <td style="padding:6px;color:var(--gray,#64748b)">${esc(r.purpose)}</td>
+            <tr>
+              <td style="font-weight:800;color:#0284c7">${esc(r.type)}</td>
+              <td style="font-weight:700">${esc(r.host)}</td>
+              <td style="font-family:monospace">${esc(r.value)}</td>
+              <td>${esc(r.purpose)}</td>
             </tr>`).join('')}</tbody>
         </table>`;
       }

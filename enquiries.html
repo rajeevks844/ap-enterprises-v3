@@ -49,11 +49,11 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v15" defer></script>
-  <script src="./site-data.js?v=20261225v12" defer></script>
+  <script src="./auth.js?v=20261225v16" defer></script>
+  <script src="./site-data.js?v=20261225v16" defer></script>
   <script src="./tech-fx.js?v=20261225v12" defer></script>
   <script src="./page-common.js?v=20261225v15" defer></script>
-  <script src="./quick-nav.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261225v16" defer></script>
   <script src="./festive-fx.js?v=20261225v15" defer></script>
   <script src="./pwa-install.js?v=20261225v15" defer></script>
   <script>
@@ -93,6 +93,7 @@
             ${c.email && c.email !== 'N/A' ? `<a class="pg-btn pg-btn-primary pg-btn-sm" href="mailto:${P.esc(c.email)}?subject=${encodeURIComponent('Re: ' + (c.service||'Service Request') + ' — A.P. Enterprises')}">✉️ Mail</a>` : ''}
             ${canEdit && c.status !== 'contacted' ? `<button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" data-cid="${c.id}" data-st="contacted">Contacted</button>` : ''}
             ${canEdit && c.status !== 'resolved' ? `<button type="button" class="pg-btn pg-btn-green pg-btn-sm" data-cid="${c.id}" data-st="resolved">✓ Resolve</button>` : ''}
+            ${window.__eqIsSuper ? `<button type="button" class="pg-btn pg-btn-red pg-btn-sm" data-del-cid="${c.id}">🗑️</button>` : ''}
           </div>
         </div>`;
       }).join('');
@@ -115,6 +116,13 @@
       renderList();
     });
     document.getElementById('eqList').addEventListener('click', async (e) => {
+      const del = e.target.closest('[data-del-cid]');
+      if (del) {
+        if (!confirm('Delete this enquiry permanently?')) return;
+        const r = await fetch(`${P.baseUrl()}/api/contacts/${del.getAttribute('data-del-cid')}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        if (r.ok) load();
+        return;
+      }
       const b = e.target.closest('[data-cid]');
       if (!b) return;
       const res = await fetch(`${P.baseUrl()}/api/contacts/${b.getAttribute('data-cid')}`, {
@@ -132,6 +140,7 @@
         return;
       }
       canEdit = sess.role === 'superadmin' || sess.role === 'subadmin';
+      window.__eqIsSuper = sess.role === 'superadmin';
       document.getElementById('eqGate').style.display = 'none';
       document.getElementById('eqMain').style.display = 'block';
       load();

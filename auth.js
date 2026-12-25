@@ -1469,13 +1469,41 @@
         return;
       }
       triggerAuthFx('pw-success', '✅');
-      msg.className = 'ap-auth-msg success';
-      msg.textContent = `Verified & Created! User ID: ${res.user.userId}`;
       document.getElementById('apModalSignupForm').reset();
       document.getElementById('ap-m-reg-pw').dispatchEvent(new Event('input'));
       document.getElementById('apModalSignupStep2').style.display = 'none';
       document.getElementById('apModalSignupStep1').style.display = 'block';
-      setTimeout(() => closeAuthModal(), 800);
+      document.getElementById('apModalSignupForm').style.display = 'none';
+      let mfaPrompt = document.getElementById('apModalMfaSetupPrompt');
+      if (!mfaPrompt) {
+        mfaPrompt = document.createElement('div');
+        mfaPrompt.id = 'apModalMfaSetupPrompt';
+        mfaPrompt.style.cssText = 'animation:apFormSlideIn .3s cubic-bezier(.16,1,.3,1);padding:4px 0';
+        mfaPrompt.innerHTML = `
+          <div style="text-align:center;margin-bottom:12px">
+            <div style="font-size:36px;margin-bottom:4px">🎉</div>
+            <h4 style="margin:0;font-family:Rajdhani,sans-serif;font-size:22px">Account Created! Protect It With 2FA?</h4>
+            <p style="font-size:12.5px;color:#94a3b8;margin:4px 0 0">Welcome email sent! Turn on Authenticator 2FA in 3 quick steps — or skip for now.</p>
+          </div>
+          <div style="display:grid;gap:7px;margin-bottom:14px;font-size:12.5px;line-height:1.45">
+            <div style="padding:8px 11px;border-radius:10px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28)"><strong>Step 1:</strong> Install <em>Google Authenticator</em> or <em>Authy</em> on your phone.</div>
+            <div style="padding:8px 11px;border-radius:10px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28)"><strong>Step 2:</strong> Scan the QR code shown on our Security page.</div>
+            <div style="padding:8px 11px;border-radius:10px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.28)"><strong>Step 3:</strong> Enter the 6-digit code &amp; save your backup codes.</div>
+          </div>
+          <div style="display:grid;gap:8px">
+            <a href="./security.html?setup=totp" class="ap-auth-submit" style="text-align:center;text-decoration:none;display:block">🛡️ Set Up 2FA Authenticator Now</a>
+            <button type="button" id="apSkipMfaSetupBtn" class="ap-auth-sec-btn" style="width:100%;padding:10px">Skip for Now →</button>
+          </div>
+        `;
+        document.getElementById('apAuthLoggedOutView').appendChild(mfaPrompt);
+        document.getElementById('apSkipMfaSetupBtn').addEventListener('click', () => {
+          mfaPrompt.style.display = 'none';
+          closeAuthModal();
+        });
+      }
+      mfaPrompt.style.display = 'block';
+      msg.className = 'ap-auth-msg success';
+      msg.textContent = `✅ Account ID: ${res.user.userId} — Welcome mail sent!`;
     });
 
     async function sendModalResetOtp() {

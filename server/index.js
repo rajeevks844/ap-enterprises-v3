@@ -529,6 +529,80 @@ async function handleApi(req, res, urlObj) {
     });
   }
 
+  // ── ADMIN LIVE HEALTH + PENDING QUEUE OVERVIEW ──
+  if (m === 'GET' && p === '/api/admin/overview') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const dbOk = pgStore.isEnabled() ? await pgStore.healthCheck() : true;
+    const cacheStatus = cache.getStatus();
+    const ints = getStore('integrations', {});
+    const smtpConfigured = Boolean(resolveSmtpConfig(ints.smtp, config.smtp));
+    const rmaRows = db.prepare('SELECT status, COUNT(*) as cnt FROM rmas GROUP BY status').all();
+    const byStatus = { received: 0, diagnosed: 0, repairing: 0, quality: 0, ready: 0, delivered: 0 };
+    let rmaTotal = 0;
+    for (const r of rmaRows) {
+      byStatus[r.status] = Number(r.cnt || 0);
+      rmaTotal += Number(r.cnt || 0);
+    }
+    const rmaPending = byStatus.received + byStatus.diagnosed + byStatus.repairing + byStatus.quality;
+    const enquiriesTotal = Number((db.prepare('SELECT COUNT(*) as c FROM contacts').get() || {}).c || 0);
+    const enquiriesNew = Number((db.prepare("SELECT COUNT(*) as c FROM contacts WHERE status = 'new'").get() || {}).c || 0);
+    const clientsTotal = Number((db.prepare('SELECT COUNT(*) as c FROM clients').get() || {}).c || 0);
+    const usersTotal = Number((db.prepare('SELECT COUNT(*) as c FROM users').get() || {}).c || 0);
+    const adminsTotal = Number((db.prepare('SELECT COUNT(*) as c FROM admins').get() || {}).c || 0);
+    const auditLogsTotal = Number((db.prepare('SELECT COUNT(*) as c FROM security_audit_logs').get() || {}).c || 0);
+    const mem = process.memoryUsage();
+    return sendJson(res, 200, {
+      ok: true,
+      health: {
+        status: dbOk && !isDraining ? 'healthy' : 'degraded',
+        db: pgStore.isEnabled() ? (dbOk ? 'postgresql:ok' : 'postgresql:down') : 'sqlite:ok',
+        cache: cacheStatus,
+        smtpConfigured,
+        uptimeSec: Math.round(process.uptime()),
+        memoryRssMb: Math.round((mem.rss || 0) / 1048576),
+        nodeVersion: process.version,
+        timestamp: new Date().toISOString()
+      },
+      queue: {
+        rmaTotal,
+        rmaPending,
+        rmaByStatus: byStatus,
+        enquiriesTotal,
+        enquiriesNew,
+        clientsTotal,
+        usersTotal,
+        adminsTotal,
+        auditLogsTotal
+      },
+      role: auth.role
+    });
+  }
+
+  if (m === 'DELETE' && p === '/api/admin/data/purge') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to purge data.' });
+    }
+    const body = await readJsonBody(req);
+    const target = String(body.target || '').trim();
+    let deleted = 0;
+    if (target === 'audit_logs') {
+      const info = db.prepare('DELETE FROM security_audit_logs').run();
+      deleted = Number(info.changes || 0);
+    } else if (target === 'resolved_enquiries') {
+      const info = db.prepare("DELETE FROM contacts WHERE status = 'resolved'").run();
+      deleted = Number(info.changes || 0);
+    } else if (target === 'delivered_rmas') {
+      const info = db.prepare("DELETE FROM rmas WHERE status = 'delivered'").run();
+      deleted = Number(info.changes || 0);
+    } else {
+      return sendJson(res, 400, { error: 'Invalid purge target.' });
+    }
+    logSecurityEvent(db, { event: 'admin_data_purge', actorId: auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Purged ${deleted} rows from ${target}` });
+    return sendJson(res, 200, { ok: true, target, deleted, message: `Deleted ${deleted} record(s) from ${target.replace('_', ' ')}.` });
+  }
+
   // ── SITE PUBLIC & CMS (Cached in Redis Cluster w/ Stampede Guard) ──
   if (m === 'GET' && p === '/api/site') {
     const payload = await cache.getOrSet(cache.tagKey('site', 'bundle'), 120, async () => {
@@ -895,6 +969,14 @@ async function handleApi(req, res, urlObj) {
     }
     db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, Number(contactPatch[1]));
     return sendJson(res, 200, { ok: true });
+  }
+  if (m === 'DELETE' && contactPatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to delete enquiries.' });
+    }
+    db.prepare('DELETE FROM contacts WHERE id = ?').run(Number(contactPatch[1]));
+    return sendJson(res, 200, { ok: true, message: 'Enquiry deleted.' });
   }
 
   // ── SHARE TEMPLATES (114 Offer / Festival / Welcome / Service Templates) ──
@@ -1482,7 +1564,36 @@ async function handleApi(req, res, urlObj) {
     `).run(userId, row.name, row.email, row.phone || '', row.phone_norm || '', row.password_hash);
     const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
     const sess = issueSession(user, 'user');
-    return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
+
+    // Non-blocking Welcome / Thank-You email after signup
+    const intsSignup = getStore('integrations', {});
+    const smtpSignup = resolveSmtpConfig(intsSignup.smtp, config.smtp);
+    if (smtpSignup && isValidEmail(user.email)) {
+      const welcomeHtml = renderBrandedEmailHtml({
+        badge: 'WELCOME ABOARD',
+        headline: `Thank You for Joining, ${user.name}!`,
+        highlight: `ACCOUNT ID: ${user.user_id} • 24H RMA SUPPORT`,
+        accent: '#0284c7',
+        accent2: '#0f172a',
+        gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
+        greeting: `Hello ${user.name},`,
+        paragraphs: [
+          'Thank you for signing up with A.P. Enterprises! Your account is now verified and active.',
+          `Your Portal User ID is ${user.user_id}. You can now register repairs, track live RMA status, download GST invoices, and manage your profile anytime.`,
+          'Recommended security step: Turn on 2-Factor Authentication (Authenticator App) from the Security page to keep your account extra safe.'
+        ],
+        ctaLabel: 'Open RMA & Security Portal',
+        ctaUrl: `${SITE_URL}/security.html?setup=totp`
+      });
+      sendSmtpMail(smtpSignup, {
+        to: user.email,
+        subject: `Welcome to A.P. Enterprises — Thank You for Signing Up (${user.user_id})`,
+        text: `Hello ${user.name},\n\nThank you for signing up with A.P. Enterprises!\nYour User ID: ${user.user_id}\n\nTrack RMAs & manage security: ${SITE_URL}/security.html\nHelpline: ${PHONE}\n`,
+        html: welcomeHtml
+      }).catch((err) => console.error('[mail] Signup welcome failed:', err.message));
+    }
+
+    return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token, mfaPrompt: true }, sess.cookies);
   }
 
   if (m === 'POST' && p === '/api/auth/signup') {
@@ -1560,6 +1671,36 @@ async function handleApi(req, res, urlObj) {
     }
     logSecurityEvent(db, { event: 'login_success', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: 'Password login' });
     const sess = issueSession(user, 'user');
+
+    // Non-blocking Thank-You / Sign-In Notification email
+    const intsLogin = getStore('integrations', {});
+    const smtpLogin = resolveSmtpConfig(intsLogin.smtp, config.smtp);
+    if (smtpLogin && isValidEmail(user.email)) {
+      const istTime = new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' });
+      const loginHtml = renderBrandedEmailHtml({
+        badge: 'LOGIN CONFIRMATION',
+        headline: `Welcome Back, ${user.name}!`,
+        highlight: `THANK YOU FOR USING A.P. ENTERPRISES • ${istTime} IST`,
+        accent: '#16a34a',
+        accent2: '#0f172a',
+        gradCss: 'linear-gradient(135deg,#064e3b 0%,#0284c7 100%)',
+        greeting: `Hello ${user.name},`,
+        paragraphs: [
+          'Thank you for signing in to your A.P. Enterprises account!',
+          `Sign-in Time: ${istTime} IST • Account ID: ${user.user_id} • IP: ${ip}`,
+          'If this was you, no action is needed. If you do not recognize this sign-in, please reset your password immediately or turn on 2FA in Security Settings.'
+        ],
+        ctaLabel: 'Open My Security & RMA',
+        ctaUrl: `${SITE_URL}/security.html`
+      });
+      sendSmtpMail(smtpLogin, {
+        to: user.email,
+        subject: `Thank You for Signing In — A.P. Enterprises (${user.user_id})`,
+        text: `Hello ${user.name},\n\nThank you for signing in to A.P. Enterprises.\nTime: ${istTime} IST\nAccount: ${user.user_id}\nIP: ${ip}\n\nIf this wasn't you, reset your password right away: ${SITE_URL}/rma.html\n`,
+        html: loginHtml
+      }).catch((err) => console.error('[mail] Login notice failed:', err.message));
+    }
+
     return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
   }
 
@@ -1665,6 +1806,62 @@ async function handleApi(req, res, urlObj) {
     const updated = db.prepare('SELECT * FROM users WHERE user_id = ?').get(usr.user_id);
     const sess = issueSession(updated, 'user');
     return sendJson(res, 200, { ok: true, token: sess.token, user: sess.user, message: 'Profile updated successfully!' }, sess.cookies);
+  }
+
+  // ── CUSTOMER SELF-SERVICE: DELETE MY SAVED DATA ──
+  if (m === 'DELETE' && p === '/api/auth/me/data') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { ok: false, error: 'Not authenticated.' });
+    if (auth.type !== 'user') return sendJson(res, 403, { error: 'Use Super Admin Setup page to purge system data.' });
+    const body = await readJsonBody(req);
+    if (String(body.confirm || '').trim().toUpperCase() !== 'DELETE DATA') {
+      return sendJson(res, 400, { error: 'Type DELETE DATA to confirm removing your saved RMA records.' });
+    }
+    const rmaInfo = db.prepare('DELETE FROM rmas WHERE user_id = ?').run(auth.sub);
+    const usr = db.prepare('SELECT email FROM users WHERE user_id = ?').get(auth.sub);
+    let contactDeleted = 0;
+    if (usr && usr.email) {
+      contactDeleted = Number((db.prepare('DELETE FROM contacts WHERE LOWER(email) = LOWER(?)').run(usr.email) || {}).changes || 0);
+    }
+    logSecurityEvent(db, { event: 'user_data_deleted', actorId: auth.sub, actorType: 'user', ip, userAgent: uaOf(req), detail: `Deleted ${rmaInfo.changes} RMAs and ${contactDeleted} enquiries` });
+    return sendJson(res, 200, {
+      ok: true,
+      deletedRmas: Number(rmaInfo.changes || 0),
+      deletedEnquiries: contactDeleted,
+      message: `Deleted ${rmaInfo.changes || 0} RMA record(s) and ${contactDeleted} enquiry record(s).`
+    });
+  }
+
+  // ── CUSTOMER SELF-SERVICE: PERMANENTLY DELETE ACCOUNT ──
+  if (m === 'DELETE' && p === '/api/auth/me') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { ok: false, error: 'Not authenticated.' });
+    if (auth.type !== 'user') {
+      return sendJson(res, 403, { error: 'Admin accounts can only be removed by Super Admin from Setup.' });
+    }
+    const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(auth.sub);
+    if (!usr) return sendJson(res, 404, { error: 'Account not found.' });
+    const body = await readJsonBody(req);
+    const pw = String(body.password || '');
+    if (!pw || !verifyPassword(pw, usr.password_hash)) {
+      return sendJson(res, 401, { error: 'Enter your current password to permanently delete your account.' });
+    }
+    const deleteData = body.deleteData !== false;
+    db.prepare('DELETE FROM refresh_tokens WHERE subject_id = ? AND subject_type = ?').run(usr.user_id, 'user');
+    db.prepare('DELETE FROM mfa_totp WHERE subject_id = ? AND subject_type = ?').run(usr.user_id, 'user');
+    db.prepare('DELETE FROM webauthn_credentials WHERE subject_id = ? AND subject_type = ?').run(usr.user_id, 'user');
+    db.prepare('DELETE FROM password_reset_otps WHERE user_id = ?').run(usr.user_id);
+    if (deleteData) {
+      db.prepare('DELETE FROM rmas WHERE user_id = ?').run(usr.user_id);
+      if (usr.email) db.prepare('DELETE FROM contacts WHERE LOWER(email) = LOWER(?)').run(usr.email);
+    }
+    db.prepare('DELETE FROM users WHERE user_id = ?').run(usr.user_id);
+    logSecurityEvent(db, { event: 'account_deleted', actorId: usr.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Self-deleted account (deleteData=${deleteData})` });
+    const clearCookies = [
+      `ap_access=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`,
+      `ap_refresh=; HttpOnly; Path=/api/auth; Max-Age=0; SameSite=Lax`
+    ];
+    return sendJson(res, 200, { ok: true, message: 'Your account and selected data have been permanently deleted.' }, clearCookies);
   }
 
   if (m === 'POST' && p === '/api/auth/logout') {

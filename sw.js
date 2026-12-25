@@ -1,9 +1,10 @@
-const CACHE_NAME = 'ap-enterprises-v20261225v15';
+const CACHE_NAME = 'ap-enterprises-v20261225v16';
 const APP_SHELL = [
   '/',
   '/index.html',
   '/rma.html',
   '/app.html',
+  '/setup.html',
   '/clients-details.html',
   '/glass-ui.css?v=20261225v12',
   '/manifest.webmanifest',

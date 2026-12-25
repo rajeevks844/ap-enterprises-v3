@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Super Admin Setup &amp; Health Center | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .su-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 16px; }
+    .su-tile {
+      padding: 16px; border-radius: 16px; border: 1px solid var(--pg-border);
+      background: var(--pg-panel); color: var(--pg-text); text-decoration: none;
+      display: block; text-align: left; cursor: pointer; font-family: inherit;
+      box-shadow: var(--pg-shadow);
+      transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease;
+    }
+    .su-tile:hover { transform: translateY(-3px); border-color: var(--pg-blue); box-shadow: 0 14px 32px rgba(2,132,199,.18); }
+    .su-tile h4 { margin: 0 0 4px; font-family: 'Rajdhani', sans-serif; font-size: 20px; color: var(--pg-text); }
+    .su-tile p { margin: 0; font-size: 12.5px; color: var(--pg-muted); line-height: 1.45; }
+    .su-health-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+    .su-pill {
+      padding: 12px 14px; border-radius: 14px; border: 1px solid var(--pg-border);
+      background: var(--pg-soft); color: var(--pg-text);
+    }
+    .su-pill span { display: block; font-size: 10.5px; font-weight: 800; color: var(--pg-muted); text-transform: uppercase; letter-spacing: .6px; }
+    .su-pill strong { display: block; font-family: 'Rajdhani', sans-serif; font-size: 22px; margin-top: 2px; color: var(--pg-blue); }
+    .su-pill.ok strong { color: var(--pg-green); }
+    .su-pill.warn strong { color: #f59e0b; }
+    .su-danger-card { border-color: rgba(220,38,38,.42) !important; background: rgba(220,38,38,.06) !important; }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="suGate" style="display:none"></div>
+    <div id="suMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Super Admin Only — Hidden From Operators</span>
+          <h1>🛠️ System Setup, Health &amp; Configuration</h1>
+          <p>All technical setup lives here — Domain/DNS/SSL, SMTP, WhatsApp, Telegram, Admin Accounts, Live Health Monitoring, Pending Queue &amp; Safe Data Cleanup. Operators only see RMA work.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button type="button" class="pg-btn pg-btn-primary" id="suRefreshBtn">↻ Refresh Live Health</button>
+          <a href="./rma.html#account" class="pg-btn pg-btn-ghost" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">📦 Back to RMA</a>
+        </div>
+      </div>
+
+      <!-- Live System Health -->
+      <section class="pg-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+          <h3 style="margin:0">🩺 Live System Health</h3>
+          <span class="pg-badge ok" id="suStatusBadge">Checking…</span>
+        </div>
+        <div class="su-health-row" id="suHealthGrid"></div>
+      </section>
+
+      <!-- Pending Queue Overview -->
+      <section class="pg-card">
+        <h3>📊 Pending Work &amp; Data Overview</h3>
+        <p class="pg-sub">Real-time counts across RMAs, enquiries, clients, users, and security logs.</p>
+        <div class="su-health-row" id="suQueueGrid"></div>
+      </section>
+
+      <!-- Configuration Launchers -->
+      <h3 style="font-family:'Rajdhani',sans-serif;font-size:22px;margin:18px 0 10px">⚙️ Setup &amp; Configuration Tools</h3>
+      <div class="su-grid">
+        <button type="button" class="su-tile" onclick="window.APSite && window.APSite.openCMS('brand')">
+          <h4>🎨 Brand &amp; Site Studio</h4>
+          <p>Edit homepage logo, hero text, services, brands, stats, and footer details.</p>
+        </button>
+        <button type="button" class="su-tile" onclick="window.APSite && window.APSite.openCMS('domain')">
+          <h4>🌐 Domain, DNS &amp; SSL</h4>
+          <p>Configure primary domain, DNS records, HTTPS Certbot command, SEO &amp; cache purge.</p>
+        </button>
+        <a class="su-tile" href="./admin-settings.html">
+          <h4>✉️ SMTP, Alerts &amp; Festivals</h4>
+          <p>Gmail App Password SMTP, WhatsApp/Telegram webhooks, and festival snow/cracker settings.</p>
+        </a>
+        <button type="button" class="su-tile" onclick="window.APAuth && window.APAuth.openAdminManagerModal && window.APAuth.openAdminManagerModal()">
+          <h4>👥 Admin &amp; Operator Accounts</h4>
+          <p>Create or remove Sub-Admin operators and Viewer accounts safely.</p>
+        </button>
+        <a class="su-tile" href="./security.html">
+          <h4>🛡️ 2FA, Passkeys &amp; Audit Logs</h4>
+          <p>Manage Authenticator 2FA, FIDO2 Passkeys, backup codes, and login audit trail.</p>
+        </a>
+        <a class="su-tile" href="./app.html">
+          <h4>📲 Android &amp; iOS App Guide</h4>
+          <p>Direct HTTP/HTTPS mobile install center and Windows/HTML launcher downloads.</p>
+        </a>
+      </div>
+
+      <!-- Data Cleanup / Delete Controls -->
+      <section class="pg-card su-danger-card">
+        <h3>🗑️ Data Cleanup &amp; Purge (Super Admin)</h3>
+        <p class="pg-sub">Safely delete old logs, resolved enquiries, or delivered RMAs to keep your server fast and clean.</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap">
+          <button type="button" class="pg-btn pg-btn-red" data-purge="resolved_enquiries">🗑️ Delete Resolved Enquiries</button>
+          <button type="button" class="pg-btn pg-btn-red" data-purge="delivered_rmas">🗑️ Delete Delivered RMAs</button>
+          <button type="button" class="pg-btn pg-btn-red" data-purge="audit_logs">🗑️ Clear Security Audit Logs</button>
+        </div>
+        <div class="pg-msg" id="suPurgeMsg"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v16" defer></script>
+  <script src="./site-data.js?v=20261225v16" defer></script>
+  <script src="./tech-fx.js?v=20261225v12" defer></script>
+  <script src="./page-common.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261225v16" defer></script>
+  <script src="./festive-fx.js?v=20261225v15" defer></script>
+  <script src="./pwa-install.js?v=20261225v15" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('setup.html');
+
+    const fmtUptime = (sec) => {
+      const s = Number(sec || 0);
+      if (s < 60) return `${s}s`;
+      if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
+      return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+    };
+
+    const loadOverview = async () => {
+      const badge = document.getElementById('suStatusBadge');
+      try {
+        const res = await fetch(`${P.baseUrl()}/api/admin/overview`, { credentials: 'include', headers: P.headers() });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) throw new Error(d.error || 'Failed to load health');
+        const h = d.health || {};
+        const q = d.queue || {};
+        badge.className = `pg-badge ${h.status === 'healthy' ? 'ok' : 'warn'}`;
+        badge.textContent = h.status === 'healthy' ? '● System Healthy' : '● Degraded';
+        document.getElementById('suHealthGrid').innerHTML = [
+          ['API Status', h.status === 'healthy' ? 'Online ✓' : 'Check', h.status === 'healthy' ? 'ok' : 'warn'],
+          ['Database', h.db || 'sqlite', String(h.db).includes('ok') ? 'ok' : 'warn'],
+          ['Redis / Cache', h.cache?.ready ? `${h.cache.mode} ✓` : (h.cache?.mode || 'memory'), h.cache?.ready ? 'ok' : ''],
+          ['SMTP Email', h.smtpConfigured ? 'Configured ✓' : 'Not Set', h.smtpConfigured ? 'ok' : 'warn'],
+          ['Uptime', fmtUptime(h.uptimeSec), ''],
+          ['RAM (Node)', `${h.memoryRssMb || 0} MB`, '']
+        ].map(([k, v, cls]) => `<div class="su-pill ${cls}"><span>${P.esc(k)}</span><strong>${P.esc(v)}</strong></div>`).join('');
+
+        const st = q.rmaByStatus || {};
+        document.getElementById('suQueueGrid').innerHTML = [
+          ['Pending RMAs', q.rmaPending || 0, (q.rmaPending || 0) > 0 ? 'warn' : 'ok'],
+          ['Received', st.received || 0, ''],
+          ['In Repair / QC', (st.diagnosed || 0) + (st.repairing || 0) + (st.quality || 0), ''],
+          ['Ready Pickup', st.ready || 0, 'ok'],
+          ['New Enquiries', q.enquiriesNew || 0, (q.enquiriesNew || 0) > 0 ? 'warn' : 'ok'],
+          ['Total Clients', q.clientsTotal || 0, ''],
+          ['Registered Users', q.usersTotal || 0, ''],
+          ['Audit Logs', q.auditLogsTotal || 0, '']
+        ].map(([k, v, cls]) => `<div class="su-pill ${cls}"><span>${P.esc(k)}</span><strong>${P.esc(v)}</strong></div>`).join('');
+      } catch (err) {
+        badge.className = 'pg-badge warn';
+        badge.textContent = 'Offline / Error';
+      }
+    };
+
+    document.getElementById('suRefreshBtn').addEventListener('click', loadOverview);
+
+    document.querySelectorAll('[data-purge]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const target = btn.getAttribute('data-purge');
+        const label = btn.textContent.trim();
+        if (!confirm(`Confirm: ${label}?\nThis action cannot be undone.`)) return;
+        const msg = document.getElementById('suPurgeMsg');
+        msg.className = 'pg-msg'; msg.textContent = 'Deleting…';
+        try {
+          const res = await fetch(`${P.baseUrl()}/api/admin/data/purge`, {
+            method: 'DELETE', credentials: 'include',
+            headers: P.headers({ 'Content-Type': 'application/json' }),
+            body: JSON.stringify({ target })
+          });
+          const d = await res.json().catch(() => ({}));
+          if (!res.ok) { msg.className = 'pg-msg err'; msg.textContent = `❌ ${d.error || 'Delete failed'}`; return; }
+          msg.className = 'pg-msg ok'; msg.textContent = `✅ ${d.message}`;
+          loadOverview();
+        } catch (err) {
+          msg.className = 'pg-msg err'; msg.textContent = `❌ ${err.message}`;
+        }
+      });
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin || sess.role !== 'superadmin') {
+        document.getElementById('suMain').style.display = 'none';
+        P.showGate('suGate', 'Super Admin Access Only', 'Configuration, Domain/DNS, SMTP, and Data Cleanup are strictly hidden from Operator/Viewer accounts.');
+        return;
+      }
+      document.getElementById('suGate').style.display = 'none';
+      document.getElementById('suMain').style.display = 'block';
+      loadOverview();
+    });
+  });
+  </script>
+</body>
+</html>
