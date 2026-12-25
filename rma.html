@@ -502,6 +502,7 @@ footer span{color:#e74c3c}
             <p id="portalUserMeta"></p>
           </div>
           <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="btn-sm btn-edit" style="padding:10px 14px;font-size:13px" onclick="window.APProfile && window.APProfile.open()">✏️ Edit Profile</button>
             <button type="button" class="rma-submit" style="margin-top:0" id="portalNewRMABtn">+ Register New RMA</button>
             <button type="button" class="btn-cancel" id="portalLogoutBtn">Logout</button>
           </div>
@@ -677,10 +678,11 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v4" defer></script>
+<script src="./auth.js?v=20261225v6" defer></script>
 <script src="./site-data.js?v=20261225v5" defer></script>
-<script src="./tech-fx.js?v=20261225v5" defer></script>
-<script src="./admin-clients.js?v=20261225v5" defer></script>
+<script src="./tech-fx.js?v=20261225v6" defer></script>
+<script src="./admin-clients.js?v=20261225v6" defer></script>
+<script src="./quick-nav.js?v=20261225v6" defer></script>
 <script src="./pwa-install.js?v=20261225v4" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');

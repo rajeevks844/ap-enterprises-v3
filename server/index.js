@@ -18,7 +18,7 @@ const cache = require('./cache');
 const metrics = require('./metrics');
 const pgStore = require('./pg-store');
 const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } = require('./mailer');
-const { SHARE_TEMPLATES, applyTemplateTokens, SITE_URL, PHONE, ADDRESS } = require('./templates');
+const { SHARE_TEMPLATES, applyTemplateTokens, renderBrandedEmailHtml, renderRichEmailHtml, SITE_URL, PHONE, ADDRESS } = require('./templates');
 const { generateAiReply } = require('./ai-agent');
 
 let appStarted = false;
@@ -838,7 +838,11 @@ async function handleApi(req, res, urlObj) {
   if (m === 'GET' && p === '/api/share-templates') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
-    return sendJson(res, 200, { ok: true, templates: SHARE_TEMPLATES, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
+    const enriched = SHARE_TEMPLATES.map((t) => ({
+      ...t,
+      previewHtml: renderRichEmailHtml(t, { name: 'Valued Client', company: 'Your Company' })
+    }));
+    return sendJson(res, 200, { ok: true, templates: enriched, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
   }
 
   // ── CLIENTS GROUP & TEAM MANAGEMENT ──
@@ -893,22 +897,7 @@ async function handleApi(req, res, urlObj) {
         const tpl = SHARE_TEMPLATES[0];
         const subj = applyTemplateTokens(tpl.subject, { name, company });
         const text = applyTemplateTokens(tpl.body, { name, company });
-        const html = `
-          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;background:#ffffff;">
-            <div style="display:flex;align-items:center;gap:12px;border-bottom:3px solid #c83228;padding-bottom:14px;margin-bottom:18px;">
-              <div>
-                <h2 style="margin:0;color:#0f172a;font-size:21px;">Thank You for Visiting <span style="color:#c83228;">A.P. Enterprises</span>!</h2>
-                <p style="margin:4px 0 0;font-size:12.5px;color:#64748b;">Enterprise IT Solutions, Networking, CCTV &amp; RMA Portal (Est. 2016)</p>
-              </div>
-            </div>
-            <p style="font-size:14.5px;line-height:1.65;white-space:pre-wrap;margin:0 0 18px;">${escapeHtml(text)}</p>
-            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
-              <a href="${SITE_URL}/rma.html" style="display:inline-block;padding:10px 16px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px;">Open RMA Portal</a>
-              <a href="https://wa.me/919891375767" style="display:inline-block;padding:10px 16px;background:#16a34a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px;">WhatsApp Us</a>
-            </div>
-            <p style="font-size:12px;color:#64748b;margin:0;">${escapeHtml(ADDRESS)} &bull; Mon–Sat 9 AM – 7 PM</p>
-          </div>
-        `;
+        const html = renderRichEmailHtml(tpl, { name, company });
         try {
           await sendSmtpMail(smtpCfg, {
             to: email,
@@ -989,6 +978,8 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const subjectTpl = String(body.subject || '').trim();
     const bodyTpl = String(body.body || '').trim();
+    const templateId = String(body.templateId || '').trim();
+    const selectedTpl = SHARE_TEMPLATES.find((t) => t.id === templateId) || SHARE_TEMPLATES[0];
     const group = String(body.group || 'all').trim().toLowerCase();
     const clientIds = Array.isArray(body.clientIds) ? body.clientIds.map(Number).filter(Number.isFinite) : [];
 
@@ -1032,20 +1023,7 @@ async function handleApi(req, res, urlObj) {
     for (const c of batch) {
       const subj = applyTemplateTokens(subjectTpl, c);
       const text = applyTemplateTokens(bodyTpl, c);
-      const html = `
-        <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;background:#ffffff;">
-          <div style="border-bottom:3px solid #c83228;padding-bottom:12px;margin-bottom:16px;">
-            <h2 style="margin:0;color:#0f172a;font-size:19px;">A.P. <span style="color:#c83228;">Enterprises</span></h2>
-            <p style="margin:3px 0 0;font-size:12px;color:#64748b;">Enterprise IT, Networking, CCTV &amp; RMA Portal</p>
-          </div>
-          <div style="font-size:14px;line-height:1.65;white-space:pre-wrap;margin-bottom:18px;">${escapeHtml(text)}</div>
-          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
-            <a href="${SITE_URL}" style="display:inline-block;padding:9px 15px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:12.5px;">Visit Website</a>
-            <a href="https://wa.me/919891375767" style="display:inline-block;padding:9px 15px;background:#16a34a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:12.5px;">WhatsApp Us</a>
-          </div>
-          <p style="font-size:11.5px;color:#64748b;margin:0;">${escapeHtml(ADDRESS)} &bull; ${escapeHtml(PHONE)}</p>
-        </div>
-      `;
+      const html = renderRichEmailHtml(selectedTpl, c, subjectTpl, bodyTpl);
       try {
         await sendSmtpMail(smtpCfg, {
           to: c.email,
@@ -1102,11 +1080,24 @@ async function handleApi(req, res, urlObj) {
       `Track live & download GST invoice: ${SITE_URL}/rma.html`,
       `Call / WhatsApp: ${PHONE}`
     ].join('\n');
+    const html = renderBrandedEmailHtml({
+      badge: `RMA ${String(rma.status || '').toUpperCase()}`,
+      headline: `Update: ${rma.rmaId}`,
+      highlight: `STATUS: ${String(rma.status || '').toUpperCase()} • ${rma.deviceType}`,
+      accent: rma.status === 'ready' || rma.status === 'delivered' ? '#059669' : '#0284c7',
+      gradCss: rma.status === 'ready' || rma.status === 'delivered'
+        ? 'linear-gradient(135deg,#064e3b 0%,#059669 100%)'
+        : 'linear-gradient(135deg,#0f172a 0%,#0284c7 100%)',
+      bodyText: text,
+      ctaLabel: 'Track Live & Download Bill',
+      ctaUrl: `${SITE_URL}/rma.html`
+    });
     try {
       await sendSmtpMail(smtpCfg, {
         to: rma.email,
         subject: `RMA Update: ${rma.rmaId} — ${String(rma.status || '').toUpperCase()} | A.P. Enterprises`,
-        text
+        text,
+        html
       });
       return sendJson(res, 200, { ok: true, message: `Update email sent to ${rma.email}!` });
     } catch (err) {
@@ -1342,6 +1333,51 @@ async function handleApi(req, res, urlObj) {
       token,
       user: { userId: usr.user_id, name: usr.name, email: usr.email, phone: usr.phone, phoneVerified: Boolean(usr.phone_verified), isAdmin: false }
     });
+  }
+
+  if (m === 'PATCH' && p === '/api/auth/me') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { ok: false, error: 'Not authenticated.' });
+    if (auth.type !== 'user') {
+      return sendJson(res, 403, { ok: false, error: 'Admin profiles are managed under Admin Accounts.' });
+    }
+    const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(auth.sub);
+    if (!usr) return sendJson(res, 404, { ok: false, error: 'User not found.' });
+
+    const body = await readJsonBody(req);
+    const nextName = body.name !== undefined ? String(body.name).trim() : usr.name;
+    const nextPhone = body.phone !== undefined ? String(body.phone).trim() : usr.phone;
+    const nextPhoneNorm = normalizePhone(nextPhone);
+
+    if (nextName.length < 2) return sendJson(res, 400, { error: 'Full name must be at least 2 characters.' });
+    if (nextPhone && nextPhoneNorm.length < 10) {
+      return sendJson(res, 400, { error: 'Enter a valid 10-digit phone number or leave it blank.' });
+    }
+    if (nextPhoneNorm.length >= 10 && nextPhoneNorm !== usr.phone_norm) {
+      const dupPhone = db.prepare('SELECT user_id FROM users WHERE phone_norm = ? AND user_id != ?').get(nextPhoneNorm, usr.user_id);
+      if (dupPhone) return sendJson(res, 409, { error: 'This phone number is already linked to another account.' });
+    }
+
+    let nextPwHash = usr.password_hash;
+    if (body.newPassword) {
+      const curPw = String(body.currentPassword || '');
+      if (!curPw || !verifyPassword(curPw, usr.password_hash)) {
+        return sendJson(res, 400, { error: 'Current password is incorrect.' });
+      }
+      const pwErr = validatePassword(String(body.newPassword));
+      if (pwErr) return sendJson(res, 400, { error: pwErr });
+      nextPwHash = hashPassword(String(body.newPassword));
+    }
+
+    db.prepare(`
+      UPDATE users
+      SET name = ?, phone = ?, phone_norm = ?, password_hash = ?, updated_at = datetime('now')
+      WHERE user_id = ?
+    `).run(nextName, nextPhone, nextPhoneNorm, nextPwHash, usr.user_id);
+
+    const updated = db.prepare('SELECT * FROM users WHERE user_id = ?').get(usr.user_id);
+    const sess = issueSession(updated, 'user');
+    return sendJson(res, 200, { ok: true, token: sess.token, user: sess.user, message: 'Profile updated successfully!' }, sess.cookies);
   }
 
   if (m === 'POST' && p === '/api/auth/logout') {

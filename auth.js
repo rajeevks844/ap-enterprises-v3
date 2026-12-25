@@ -1612,6 +1612,7 @@
     deleteAdminAccount,
     openAdminManagerModal,
     getSession,
+    setSession,
     getCsrfHeaders,
     trySilentRefresh,
     apiRequest,

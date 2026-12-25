@@ -1083,36 +1083,56 @@
     const wrap = document.createElement('div');
     wrap.id = 'apTechBotWrap';
     wrap.innerHTML = `
-      <div class="ap-bot-panel" id="apBotPanel" role="dialog" aria-label="A.P. Enterprises AI Assistant">
-        <div class="ap-bot-head">
-          <div class="ap-bot-head-title">${botSvg(30)}<span>A.P. AI Agent <small style="font-size:10px;opacity:.75;font-weight:700">हिंदी / EN</small></span></div>
-          <button type="button" class="ap-bot-close" id="apBotCloseBtn" aria-label="Close AI Agent">✕</button>
+      <div class="ap-bot-panel" id="apBotPanel" role="dialog" aria-label="A.P. Enterprises AI Assistant" style="padding:0;overflow:hidden;border-radius:22px;width:min(420px,calc(100vw - 24px));border:1px solid rgba(56,189,248,.35)">
+        <div style="background:linear-gradient(135deg,#04070e 0%,#0c2648 60%,#0284c7 100%);padding:13px 15px;color:#fff;display:flex;align-items:center;justify-content:space-between;gap:10px">
+          <div style="display:flex;align-items:center;gap:10px">
+            <div style="position:relative;flex-shrink:0">
+              <img src="./assets/ap-logo.png" alt="AP" width="38" height="38" style="display:block;border-radius:50%;background:#fff;padding:2px;border:2px solid #ef4444">
+              <span style="position:absolute;bottom:0;right:0;width:10px;height:10px;border-radius:50%;background:#22c55e;border:2px solid #04070e"></span>
+            </div>
+            <div style="line-height:1.18">
+              <div style="font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:800;letter-spacing:.3px">A.P. AI Advisor</div>
+              <div style="font-size:10.5px;color:#bae6fd;font-weight:700">● Online 24×7 &bull; हिंदी / Hinglish / EN</div>
+            </div>
+          </div>
+          <button type="button" class="ap-bot-close" id="apBotCloseBtn" aria-label="Close AI Agent" style="color:#fff;border-color:rgba(255,255,255,.32);background:rgba(255,255,255,.1)">✕</button>
         </div>
-        <div class="ap-bot-chips" id="apBotChips">
-          <button type="button" class="ap-bot-chip active" data-bot-topic="why">⭐ Why A.P.</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="poe">🌐 Cisco</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="cctv">📷 CCTV</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="amc">🛡️ AMC &amp; RMA</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="ram">💾 RAM</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="ssd">💿 SSD</button>
-          <button type="button" class="ap-bot-chip" data-bot-topic="netcmd">🖥️ NetCmd</button>
-        </div>
-        <div class="ap-bot-reply" id="apBotReply" style="display:flex;flex-direction:column;gap:8px;max-height:240px;overflow-y:auto">
-          <div>${TOPICS.why.html}</div>
-        </div>
-        <form id="apBotChatForm" style="display:flex;gap:6px;align-items:center">
-          <input id="apBotChatInput" type="text" maxlength="500" placeholder="हिंदी या English में पूछें… (e.g. Cisco repair rate?)" autocomplete="off" style="flex:1;padding:9px 11px;border-radius:12px;border:1px solid rgba(2,132,199,.35);background:rgba(255,255,255,.92);color:#0f172a;font-size:12.5px;font-weight:700;font-family:inherit;outline:none" />
-          <button type="submit" id="apBotSendBtn" style="padding:9px 13px;border-radius:12px;border:none;background:#0284c7;color:#fff;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit;white-space:nowrap">Ask ➤</button>
-        </form>
-        <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;opacity:.85;gap:8px">
-          <span>24h SLA • GST Bill</span>
-          <a href="https://wa.me/919891375767?text=${encodeURIComponent('Hello A.P. Enterprises, I need help with IT / CCTV / Repair service.')}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:800;text-decoration:none">💬 WhatsApp Expert →</a>
+        <div style="padding:11px 13px 12px;display:flex;flex-direction:column;gap:9px">
+          <div class="ap-bot-chips" id="apBotChips" style="gap:5px">
+            <button type="button" class="ap-bot-chip active" data-bot-topic="why">⭐ Why A.P.</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="poe">🌐 Cisco</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="cctv">📷 CCTV</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="amc">🛡️ AMC</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="ram">💾 RAM</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="ssd">💿 SSD</button>
+            <button type="button" class="ap-bot-chip" data-bot-topic="netcmd">🖥️ NetCmd</button>
+          </div>
+          <div class="ap-bot-reply" id="apBotReply" style="display:flex;flex-direction:column;gap:9px;max-height:255px;min-height:155px;overflow-y:auto;padding:11px">
+            <div style="background:linear-gradient(135deg,rgba(2,132,199,.12),rgba(200,50,40,.08));border:1px solid rgba(2,132,199,.22);border-radius:14px;padding:10px 12px">
+              <div style="font-size:12px;font-weight:800;margin-bottom:4px">🙏 Namaste! Main A.P. Enterprises AI hoon</div>
+              <div style="font-size:12px;line-height:1.48">${TOPICS.why.html}</div>
+              <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:10px;font-weight:800">
+                <span style="padding:2px 7px;border-radius:999px;background:rgba(2,132,199,.16)">Est. 2016</span>
+                <span style="padding:2px 7px;border-radius:999px;background:rgba(22,163,74,.16)">24h SLA</span>
+                <span style="padding:2px 7px;border-radius:999px;background:rgba(220,38,38,.14)">GST Bill</span>
+              </div>
+            </div>
+          </div>
+          <form id="apBotChatForm" style="display:flex;gap:6px;align-items:center;background:var(--panel-soft,rgba(241,245,249,.95));border:1.5px solid rgba(2,132,199,.38);border-radius:999px;padding:4px 4px 4px 12px">
+            <input id="apBotChatInput" type="text" maxlength="500" placeholder="हिंदी या English में पूछें… (e.g. Cisco rate?)" autocomplete="off" style="flex:1;border:none;background:transparent;color:inherit;font-size:12.5px;font-weight:700;font-family:inherit;outline:none;min-width:0" />
+            <button type="submit" id="apBotSendBtn" style="padding:8px 14px;border-radius:999px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:800;font-size:12px;cursor:pointer;font-family:inherit;white-space:nowrap">Send ➤</button>
+          </form>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;gap:8px;padding:0 2px">
+            <a href="./rma.html" style="color:#0284c7;font-weight:800;text-decoration:none">📦 Track RMA</a>
+            <a href="tel:+919891375767" style="color:#c83228;font-weight:800;text-decoration:none">📞 Call Now</a>
+            <a href="https://wa.me/919891375767?text=${encodeURIComponent('Hello A.P. Enterprises, I need help with IT / CCTV / Repair service.')}" target="_blank" rel="noopener noreferrer" style="color:#16a34a;font-weight:800;text-decoration:none">💬 WhatsApp →</a>
+          </div>
         </div>
       </div>
-      <button type="button" class="ap-bot-trigger" id="apBotToggleBtn" aria-expanded="false" aria-label="Open A.P. Enterprises AI Agent">
-        ${botSvg(38)}
+      <button type="button" class="ap-bot-trigger" id="apBotToggleBtn" aria-expanded="false" aria-label="Open A.P. Enterprises AI Advisor">
+        <img src="./assets/ap-logo.png" alt="AP" width="36" height="36" style="border-radius:50%;background:#fff;padding:2px;border:1.5px solid #ef4444">
         <div class="ap-bot-trigger-txt">
-          <strong>A.P. AI Agent 🤖</strong>
+          <strong>A.P. AI Advisor ✨</strong>
           <span>Ask in हिंदी / English</span>
         </div>
       </button>
@@ -1129,15 +1149,43 @@
     const chatHistory = [];
 
     const escBot = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const timeNow = () => new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
     const appendBubble = (role, text) => {
+      const holder = document.createElement('div');
+      holder.style.cssText = role === 'user'
+        ? 'align-self:flex-end;max-width:86%;display:flex;flex-direction:column;align-items:flex-end;gap:2px'
+        : 'align-self:flex-start;max-width:95%;display:flex;flex-direction:column;align-items:flex-start;gap:3px';
       const b = document.createElement('div');
       b.style.cssText = role === 'user'
-        ? 'align-self:flex-end;max-width:86%;background:#0284c7;color:#fff;padding:7px 10px;border-radius:12px 12px 2px 12px;font-size:12.5px;line-height:1.45;white-space:pre-wrap'
-        : 'align-self:flex-start;max-width:94%;background:rgba(2,132,199,.10);border:1px solid rgba(2,132,199,.22);padding:8px 10px;border-radius:12px 12px 12px 2px;font-size:12.5px;line-height:1.5;white-space:pre-wrap';
+        ? 'background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;padding:8px 11px;border-radius:14px 14px 3px 14px;font-size:12.5px;line-height:1.46;white-space:pre-wrap;box-shadow:0 4px 12px rgba(2,132,199,.25)'
+        : 'background:rgba(2,132,199,.09);border:1px solid rgba(2,132,199,.22);padding:9px 11px;border-radius:14px 14px 14px 3px;font-size:12.5px;line-height:1.52;white-space:pre-wrap';
       b.textContent = text;
-      replyEl.appendChild(b);
+      holder.appendChild(b);
+      if (role === 'assistant') {
+        const meta = document.createElement('div');
+        meta.style.cssText = 'display:flex;gap:8px;align-items:center;font-size:10px;opacity:.78;padding-left:4px';
+        meta.innerHTML = `<span>${timeNow()}</span>`;
+        const waA = document.createElement('a');
+        waA.target = '_blank';
+        waA.rel = 'noopener noreferrer';
+        waA.style.cssText = 'color:#16a34a;font-weight:800;text-decoration:none';
+        waA.textContent = '💬 Share WP';
+        waA.href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+        const copyB = document.createElement('button');
+        copyB.type = 'button';
+        copyB.textContent = '📋 Copy';
+        copyB.style.cssText = 'background:none;border:none;color:#0284c7;font-weight:800;font-size:10px;cursor:pointer;padding:0;font-family:inherit';
+        copyB.addEventListener('click', () => {
+          navigator.clipboard?.writeText(b.textContent).then(() => { copyB.textContent = '✓ Copied'; }).catch(() => {});
+        });
+        meta.appendChild(waA);
+        meta.appendChild(copyB);
+        holder.appendChild(meta);
+        holder._wa = waA;
+      }
+      replyEl.appendChild(holder);
       replyEl.scrollTop = replyEl.scrollHeight;
-      return b;
+      return { holder, bubble: b, waLink: holder._wa };
     };
 
     const openBot = (topicKey) => {
@@ -1145,7 +1193,7 @@
       toggleBtn.setAttribute('aria-expanded', 'true');
       if (topicKey && TOPICS[topicKey]) {
         chipsEl.querySelectorAll('.ap-bot-chip').forEach((c) => c.classList.toggle('active', c.getAttribute('data-bot-topic') === topicKey));
-        replyEl.innerHTML = `<div>${TOPICS[topicKey].html}</div>`;
+        replyEl.innerHTML = `<div style="background:rgba(2,132,199,.09);border:1px solid rgba(2,132,199,.22);border-radius:14px;padding:10px 12px;font-size:12.5px;line-height:1.5">${TOPICS[topicKey].html}</div>`;
       }
       setTimeout(() => chatInput && chatInput.focus(), 120);
     };
@@ -1172,7 +1220,7 @@
       if (!msg) return;
       chatInput.value = '';
       appendBubble('user', msg);
-      const pending = appendBubble('assistant', 'Typing…');
+      const pending = appendBubble('assistant', 'Thinking ●●●');
       const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
       try {
         const res = await fetch(`${base}/api/ai/chat`, {
@@ -1182,10 +1230,11 @@
         });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data.reply) throw new Error(data.error || 'Please try again.');
-        pending.textContent = data.reply;
+        pending.bubble.textContent = data.reply;
+        if (pending.waLink) pending.waLink.href = `https://wa.me/?text=${encodeURIComponent(data.reply)}`;
         chatHistory.push({ role: 'user', text: msg }, { role: 'assistant', text: data.reply });
       } catch (err) {
-        pending.textContent = `A.P. Enterprises (Est. 2016, Nehru Place) is ready to help! Call/WhatsApp +91 98913 75767 or visit /rma.html. (${escBot(err.message)})`;
+        pending.bubble.textContent = `A.P. Enterprises (Est. 2016, Nehru Place) is ready to help! Call/WhatsApp +91 98913 75767 or visit /rma.html. (${escBot(err.message)})`;
       }
       replyEl.scrollTop = replyEl.scrollHeight;
     });
