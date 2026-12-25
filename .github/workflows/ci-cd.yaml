@@ -6,10 +6,9 @@ on:
   pull_request:
     branches: [main]
 
+# Strict least-privilege default (reduces blast radius of supply-chain compromises)
 permissions:
-  id-token: write # Required for keyless AWS OIDC auth (no static IAM keys!)
-  contents: write
-  security-events: write
+  contents: read
 
 env:
   AWS_REGION: ap-south-1
@@ -19,50 +18,59 @@ env:
 jobs:
   test-and-lint:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: "22"
       - name: JS Syntax Checks
         run: npm run check
       - name: Helm Lint
-        uses: azure/setup-helm@v4
+        uses: azure/setup-helm@1a275c3b69536ee54be43f2070a358922e12c8d4 # v4
       - run: helm lint helm/ap-enterprises
 
   build-scan-push:
     needs: test-and-lint
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    # Runs only on main AND once AWS_ECR_ROLE_ARN secret is configured (prevents noisy failures on Rocky VM deploys)
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.ENABLE_AWS_ECR_DEPLOY == 'true'
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write # Keyless AWS OIDC auth (no static IAM keys)
+      contents: write # Bump Helm tag for Argo CD
+      security-events: write
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: Configure AWS Credentials (OIDC)
-        uses: aws-actions/configure-aws-credentials@v4
+        uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4
         with:
           role-to-assume: ${{ secrets.AWS_ECR_ROLE_ARN }}
           aws-region: ${{ env.AWS_REGION }}
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v2
+        uses: aws-actions/amazon-ecr-login@4e2d8e39d7a39068ab482ed3757ebcfbe06f5e47 # v2
       - name: Set up QEMU & Buildx (ARM64 Graviton + AMD64)
-        uses: docker/setup-qemu-action@v3
-      - uses: docker/setup-buildx-action@v3
+        uses: docker/setup-qemu-action@c7c53464625b32c7a7e944ae62b3e17d2b600130 # v3
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
       - name: Build local image for Trivy scan
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           load: true
           tags: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
           build-args: INSTALL_PROD_DEPS=true
+      # Hardened post-CVE-2026-33634 (GHSA-69fq-xp46-6x23): pinned to immutable v0.36.0 commit SHA
       - name: Trivy Vulnerability Scan (Fail on CRITICAL/HIGH)
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: ${{ steps.login-ecr.outputs.registry }}/${{ env.ECR_REPOSITORY }}:${{ env.IMAGE_TAG }}
+          version: v0.77.0
           severity: CRITICAL,HIGH
           exit-code: "1"
           ignore-unfixed: true
       - name: Push Multi-Arch Image to ECR
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6
         with:
           context: .
           platforms: linux/amd64,linux/arm64
