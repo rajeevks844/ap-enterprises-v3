@@ -1,0 +1,32 @@
+services:
+  ap-enterprises:
+    build: .
+    container_name: ap-enterprises-portal
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      - DATA_DIR=/app/data
+      - DB_PATH=/app/data/ap-enterprises.db
+    ports:
+      - "127.0.0.1:8080:8080"
+    volumes:
+      - ap_data:/app/data
+    mem_limit: 256m
+
+  nginx:
+    image: nginx:1.27-alpine
+    container_name: ap-enterprises-nginx
+    restart: unless-stopped
+    profiles: ["proxy"]
+    depends_on:
+      - ap-enterprises
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - /etc/letsencrypt:/etc/letsencrypt:ro
+
+volumes:
+  ap_data:

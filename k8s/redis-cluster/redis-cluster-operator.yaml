@@ -1,0 +1,45 @@
+# Alternative Operator-based Redis Cluster (OT-Container-Kit Redis Operator)
+# Useful if you prefer Kubernetes CRD-managed automated failover & slot resharding.
+apiVersion: redis.redis.opstreelabs.in/v1beta2
+kind: RedisCluster
+metadata:
+  name: ap-redis-cluster
+  namespace: ap-data
+spec:
+  clusterSize: 3 # 3 primary shards (auto-provisions 3 leaders + 3 followers = 6 pods)
+  clusterVersion: v7
+  persistenceEnabled: true
+  kubernetesConfig:
+    image: quay.io/opstree/redis:v7.2.4
+    imagePullPolicy: IfNotPresent
+    resources:
+      requests:
+        cpu: 250m
+        memory: 1Gi
+      limits:
+        cpu: 1000m
+        memory: 2Gi
+    redisSecret:
+      name: redis-cluster-auth
+      key: redis-password
+  redisLeader:
+    replicas: 3
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+  redisFollower:
+    replicas: 3
+    pdb:
+      enabled: true
+      maxUnavailable: 1
+  storage:
+    volumeClaimTemplate:
+      spec:
+        storageClassName: gp3-encrypted
+        accessModes: ["ReadWriteOnce"]
+        resources:
+          requests:
+            storage: 16Gi
+  redisExporter:
+    enabled: true
+    image: quay.io/opstree/redis-exporter:v1.58.0

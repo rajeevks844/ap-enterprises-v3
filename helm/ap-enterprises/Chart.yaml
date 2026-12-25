@@ -1,0 +1,6 @@
+apiVersion: v2
+name: ap-enterprises
+description: Production-grade Kubernetes Helm chart for A.P. Enterprises High-Load Website, API & Worker Stack
+type: application
+version: 3.0.0
+appVersion: "3.0.0"

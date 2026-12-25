@@ -1,0 +1,141 @@
+# Default-deny ALL ingress & egress inside ap-enterprises and ap-data, then allow only explicit flows.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: ap-enterprises
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: ap-web-allow
+  namespace: ap-enterprises
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: ap-web
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # Allow Ingress Controller -> ap-web:8080
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 8080
+    # Allow Prometheus scraper -> ap-web:8080/metrics
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 8080
+  egress:
+    # DNS (CoreDNS)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Redis Cluster (client 6379) & PgBouncer (6432) in ap-data
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ap-data
+      ports:
+        - protocol: TCP
+          port: 6379
+        - protocol: TCP
+          port: 6432
+    # OpenTelemetry Collector
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 4318
+    # HTTPS egress for external alerts (Telegram / Meta WhatsApp API / SES)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32 # Block EC2 IMDS SSRF!
+      ports:
+        - protocol: TCP
+          port: 443
+---
+# Lock down ap-data so Redis Cluster & PostgreSQL are NEVER publicly reachable
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: default-deny-all
+  namespace: ap-data
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: allow-data-internal
+  namespace: ap-data
+spec:
+  podSelector: {}
+  policyTypes: ["Ingress", "Egress"]
+  ingress:
+    # Allow ap-enterprises apps to reach Redis (6379) & PgBouncer (6432) ONLY (not direct PG 5432!)
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ap-enterprises
+      ports:
+        - protocol: TCP
+          port: 6379
+        - protocol: TCP
+          port: 6432
+    # Allow intra-namespace traffic (Redis Cluster bus 16379, PG replication 5432, PgBouncer -> PG)
+    - from:
+        - podSelector: {}
+    # Allow Prometheus exporters scrape
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: observability
+      ports:
+        - protocol: TCP
+          port: 9121 # redis_exporter
+        - protocol: TCP
+          port: 9187 # postgres_exporter
+        - protocol: TCP
+          port: 9127 # pgbouncer_exporter
+  egress:
+    - to:
+        - podSelector: {}
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # S3 backups (WAL archiving / pg_dump)
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+            except:
+              - 169.254.169.254/32
+      ports:
+        - protocol: TCP
+          port: 443

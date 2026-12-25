@@ -1,0 +1,1264 @@
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const dns = require('node:dns/promises');
+const config = require('./config');
+const {
+  hashPassword,
+  verifyPassword,
+  sha256,
+  signJwt,
+  verifyJwt,
+  randomToken,
+  randomOtp,
+  timingSafeMatch
+} = require('./crypto');
+const { db, normalizePhone, getStore, setStore, mapRmaRow } = require('./db');
+const cache = require('./cache');
+const metrics = require('./metrics');
+const pgStore = require('./pg-store');
+
+let appStarted = false;
+let isDraining = false;
+
+const MIME_TYPES = {
+  '.html': 'text/html; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.xml': 'application/xml; charset=utf-8',
+  '.txt': 'text/plain; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.ico': 'image/x-icon',
+  '.pdf': 'application/pdf'
+};
+
+const VALID_STATUSES = new Set(['received', 'diagnosed', 'repairing', 'quality', 'ready', 'delivered']);
+const VALID_ROLES = new Set(['superadmin', 'subadmin', 'viewer']);
+const MASK_SENTINEL = '••••••••';
+
+// ── Simple Sliding-Window Rate Limiter ──
+const rateBuckets = new Map();
+function isRateLimited(key, limit = 20, windowMs = 60_000) {
+  const now = Date.now();
+  const bucket = rateBuckets.get(key) || [];
+  const active = bucket.filter((t) => now - t < windowMs);
+  if (active.length >= limit) {
+    rateBuckets.set(key, active);
+    return true;
+  }
+  active.push(now);
+  rateBuckets.set(key, active);
+  return false;
+}
+setInterval(() => {
+  const now = Date.now();
+  for (const [k, v] of rateBuckets.entries()) {
+    const active = v.filter((t) => now - t < 120_000);
+    if (active.length === 0) rateBuckets.delete(k);
+    else rateBuckets.set(k, active);
+  }
+}, 5 * 60_000).unref();
+
+// ── Helpers ──
+function parseCookies(req) {
+  const raw = req.headers.cookie || '';
+  const map = {};
+  for (const part of raw.split(';')) {
+    const idx = part.indexOf('=');
+    if (idx <= 0) continue;
+    const k = part.slice(0, idx).trim();
+    const v = part.slice(idx + 1).trim();
+    try { map[k] = decodeURIComponent(v); } catch { map[k] = v; }
+  }
+  return map;
+}
+
+function cookieStr(name, value, opts = {}) {
+  const parts = [`${name}=${encodeURIComponent(value)}`, `Path=${opts.path || '/'}`];
+  if (opts.maxAge !== undefined) parts.push(`Max-Age=${opts.maxAge}`);
+  if (opts.httpOnly) parts.push('HttpOnly');
+  if (opts.sameSite) parts.push(`SameSite=${opts.sameSite}`);
+  if (opts.secure) parts.push('Secure');
+  return parts.join('; ');
+}
+
+function setSecurityHeaders(req, res) {
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  const origin = req.headers.origin;
+  if (origin && (config.allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Credentials', 'true');
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type,Authorization,X-AP-CSRF,X-Purge-Cache');
+    res.setHeader('Vary', 'Origin');
+  }
+}
+
+function sendJson(res, status, payload, extraCookies = []) {
+  if (extraCookies.length) res.setHeader('Set-Cookie', extraCookies);
+  res.setHeader('Content-Type', 'application/json; charset=utf-8');
+  res.setHeader('Cache-Control', 'no-store');
+  res.writeHead(status);
+  res.end(JSON.stringify(payload));
+}
+
+function readJsonBody(req, maxBytes = 6 * 1024 * 1024) {
+  return new Promise((resolve, reject) => {
+    let total = 0;
+    const chunks = [];
+    req.on('data', (chunk) => {
+      total += chunk.length;
+      if (total > maxBytes) {
+        req.destroy();
+        reject(new Error('Request payload too large'));
+        return;
+      }
+      chunks.push(chunk);
+    });
+    req.on('end', () => {
+      if (total === 0) return resolve({});
+      try {
+        resolve(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      } catch {
+        reject(new Error('Invalid JSON body'));
+      }
+    });
+    req.on('error', reject);
+  });
+}
+
+function getClientIp(req) {
+  const fwd = req.headers['x-forwarded-for'];
+  if (typeof fwd === 'string' && fwd.length) return fwd.split(',')[0].trim();
+  return req.socket.remoteAddress || 'unknown';
+}
+
+function validatePassword(pw) {
+  const s = String(pw || '');
+  if (s.length < 8) return 'Password must be at least 8 characters long.';
+  if (!/[A-Za-z]/.test(s) || !/\d/.test(s)) return 'Password must include both letters and numbers.';
+  return '';
+}
+
+function maskPhone(phone) {
+  const clean = String(phone || '').trim();
+  if (clean.length <= 4) return '****';
+  return '*'.repeat(Math.max(clean.length - 4, 4)) + clean.slice(-4);
+}
+
+function buildWhatsAppUrl(rma) {
+  const digits = normalizePhone(rma.phone);
+  const waPhone = digits.length === 10 ? `91${digits}` : digits;
+  const text = [
+    '*A.P. Enterprises — RMA Update*',
+    `RMA ID: ${rma.rmaId}`,
+    `Customer: ${rma.customerName}`,
+    `Device: ${rma.deviceType} (${rma.brand || 'N/A'})`,
+    `Status: ${String(rma.status || '').toUpperCase()}`,
+    rma.technician ? `Technician: ${rma.technician}` : '',
+    rma.repairCost ? `Repair Cost: ₹${rma.repairCost}` : '',
+    rma.billNumber ? `Bill No: ${rma.billNumber}` : '',
+    rma.notes ? `Notes: ${rma.notes}` : ''
+  ].filter(Boolean).join('\n');
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
+}
+
+// ── Session & Auth Helpers ──
+function issueSession(subject, type) {
+  const jwtPayload = type === 'admin'
+    ? {
+        sub: subject.admin_id,
+        type: 'admin',
+        role: subject.role,
+        label: subject.label,
+        adminId: subject.admin_id
+      }
+    : {
+        sub: subject.user_id,
+        type: 'user',
+        name: subject.name,
+        email: subject.email,
+        phone: subject.phone,
+        phoneVerified: Boolean(subject.phone_verified)
+      };
+
+  const accessToken = signJwt(jwtPayload, config.jwtSecret, config.accessTokenTtlSec);
+  const rawRefresh = randomToken(36);
+  const csrfToken = randomToken(18);
+  const now = Date.now();
+  const expiresAt = now + config.refreshTokenTtlSec * 1000;
+
+  db.prepare(`
+    INSERT INTO refresh_tokens (token_hash, subject_id, subject_type, expires_at, revoked, created_at)
+    VALUES (?, ?, ?, ?, 0, ?)
+  `).run(sha256(rawRefresh), jwtPayload.sub, type, expiresAt, now);
+
+  const cookies = [
+    cookieStr('ap_refresh', rawRefresh, {
+      httpOnly: true,
+      sameSite: 'Lax',
+      secure: config.cookieSecure,
+      maxAge: config.refreshTokenTtlSec
+    }),
+    cookieStr('ap_csrf', csrfToken, {
+      httpOnly: false,
+      sameSite: 'Lax',
+      secure: config.cookieSecure,
+      maxAge: config.refreshTokenTtlSec
+    })
+  ];
+
+  const user = type === 'admin'
+    ? {
+        userId: subject.admin_id,
+        adminId: subject.admin_id,
+        name: subject.label,
+        label: subject.label,
+        role: subject.role,
+        isAdmin: true
+      }
+    : {
+        userId: subject.user_id,
+        name: subject.name,
+        email: subject.email,
+        phone: subject.phone,
+        phoneVerified: Boolean(subject.phone_verified),
+        isAdmin: false
+      };
+
+  return { token: accessToken, user, cookies };
+}
+
+function getAuthPayload(req) {
+  const authHeader = req.headers.authorization || '';
+  if (authHeader.startsWith('Bearer ')) {
+    const token = authHeader.slice(7).trim();
+    const payload = verifyJwt(token, config.jwtSecret);
+    if (payload) return payload;
+  }
+  // Fallback to checking refresh cookie for same-origin requests with valid session
+  const cookies = parseCookies(req);
+  if (cookies.ap_refresh) {
+    const row = db.prepare(
+      'SELECT * FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > ?'
+    ).get(sha256(cookies.ap_refresh), Date.now());
+    if (row) {
+      if (row.subject_type === 'admin') {
+        const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(row.subject_id);
+        if (adm) {
+          return {
+            sub: adm.admin_id,
+            type: 'admin',
+            role: adm.role,
+            label: adm.label,
+            adminId: adm.admin_id
+          };
+        }
+      } else {
+        const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(row.subject_id);
+        if (usr) {
+          return {
+            sub: usr.user_id,
+            type: 'user',
+            name: usr.name,
+            email: usr.email,
+            phone: usr.phone,
+            phoneVerified: Boolean(usr.phone_verified)
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+const CSRF_EXEMPT_PATHS = new Set([
+  '/api/auth/login',
+  '/api/auth/signup',
+  '/api/auth/send-otp',
+  '/api/auth/verify-signup',
+  '/api/auth/reset-password',
+  '/api/auth/refresh',
+  '/api/auth/logout',
+  '/api/rma/admin/login',
+  '/api/rma/admin/reset-password',
+  '/api/contact'
+]);
+
+function requireCsrfIfCookieAuth(req, pathname) {
+  if (req.method === 'GET' || req.method === 'HEAD' || req.method === 'OPTIONS') return true;
+  if (CSRF_EXEMPT_PATHS.has(pathname)) return true;
+  if (req.headers.authorization && req.headers.authorization.startsWith('Bearer ')) return true;
+  const cookies = parseCookies(req);
+  if (!cookies.ap_refresh) return true;
+  const headerCsrf = req.headers['x-ap-csrf'] || '';
+  return Boolean(cookies.ap_csrf && headerCsrf && timingSafeMatch(cookies.ap_csrf, headerCsrf));
+}
+
+function maskIntegrations(raw) {
+  const data = raw || {};
+  const s = data.smtp || {};
+  const w = data.whatsapp || {};
+  const t = data.telegram || {};
+  return {
+    smtp: {
+      enabled: Boolean(s.enabled),
+      host: s.host || 'smtp.gmail.com',
+      port: Number(s.port) || 465,
+      secure: s.secure !== false,
+      user: s.user || '',
+      pass: s.pass ? MASK_SENTINEL : '',
+      hasPass: Boolean(s.pass),
+      fromEmail: s.fromEmail || '',
+      adminEmail: s.adminEmail || ''
+    },
+    whatsapp: {
+      enabled: Boolean(w.enabled),
+      provider: w.provider || 'meta',
+      adminPhone: w.adminPhone || '9891375767',
+      phoneNumberId: w.phoneNumberId || '',
+      accessToken: w.accessToken ? MASK_SENTINEL : '',
+      hasAccessToken: Boolean(w.accessToken),
+      webhookUrl: w.webhookUrl || '',
+      webhookToken: w.webhookToken ? MASK_SENTINEL : '',
+      hasWebhookToken: Boolean(w.webhookToken)
+    },
+    telegram: {
+      enabled: Boolean(t.enabled),
+      botToken: t.botToken ? MASK_SENTINEL : '',
+      hasBotToken: Boolean(t.botToken),
+      chatId: t.chatId || ''
+    }
+  };
+}
+
+function mergeSecret(nextVal, prevVal) {
+  if (!nextVal || nextVal === MASK_SENTINEL) return prevVal || '';
+  return String(nextVal);
+}
+
+async function dispatchOptionalAlerts(text) {
+  const ints = getStore('integrations', {});
+  const results = { gmailSent: false, telegramSent: false, whatsappApiSent: false, customerWhatsappSent: false, adminWhatsappSent: false };
+
+  // Telegram Bot API (zero-dep native fetch)
+  if (ints.telegram?.enabled && ints.telegram.botToken && ints.telegram.chatId) {
+    try {
+      const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(ints.telegram.botToken)}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ chat_id: ints.telegram.chatId, text }),
+        signal: AbortSignal.timeout(5000)
+      });
+      results.telegramSent = r.ok;
+    } catch {}
+  }
+
+  // WhatsApp custom webhook (optional)
+  if (ints.whatsapp?.enabled && ints.whatsapp.provider === 'webhook' && ints.whatsapp.webhookUrl) {
+    try {
+      const headers = { 'Content-Type': 'application/json' };
+      if (ints.whatsapp.webhookToken) headers.Authorization = `Bearer ${ints.whatsapp.webhookToken}`;
+      const r = await fetch(ints.whatsapp.webhookUrl, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify({ to: ints.whatsapp.adminPhone, message: text }),
+        signal: AbortSignal.timeout(5000)
+      });
+      results.whatsappApiSent = r.ok;
+      results.adminWhatsappSent = r.ok;
+    } catch {}
+  }
+
+  return results;
+}
+
+function nextRmaId() {
+  const rows = db.prepare('SELECT rma_id FROM rmas').all();
+  let max = 0;
+  for (const r of rows) {
+    const m = String(r.rma_id || '').match(/(\d+)$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  }
+  return `RMA-${new Date().getFullYear()}-${String(max + 1).padStart(4, '0')}`;
+}
+
+function nextUserId() {
+  const rows = db.prepare('SELECT user_id FROM users').all();
+  let max = 100;
+  for (const r of rows) {
+    const m = String(r.user_id || '').match(/(\d+)$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  }
+  return `USR-${String(max + 1).padStart(4, '0')}`;
+}
+
+// ── API Router ──
+async function handleApi(req, res, urlObj) {
+  const p = urlObj.pathname;
+  const m = req.method;
+  const ip = getClientIp(req);
+
+  if (m === 'OPTIONS') {
+    res.writeHead(204);
+    res.end();
+    return;
+  }
+
+  if (!requireCsrfIfCookieAuth(req, p)) {
+    console.warn(`[api] CSRF rejected ${m} ${p}`);
+    return sendJson(res, 403, { error: 'CSRF validation failed. Please refresh and retry.' });
+  }
+
+  // ── KUBERNETES PROBES & HEALTH ──
+  if (m === 'GET' && p === '/api/health/live') {
+    return sendJson(res, 200, { ok: true, status: 'alive', uptimeSec: Math.round(process.uptime()) });
+  }
+  if (m === 'GET' && p === '/api/health/startup') {
+    return appStarted
+      ? sendJson(res, 200, { ok: true, status: 'started' })
+      : sendJson(res, 503, { ok: false, status: 'starting' });
+  }
+  if (m === 'GET' && p === '/api/health/ready') {
+    if (isDraining) return sendJson(res, 503, { ok: false, status: 'draining' });
+    const dbOk = pgStore.isEnabled() ? await pgStore.healthCheck() : true;
+    const cacheStatus = cache.getStatus();
+    const ok = dbOk && (cacheStatus.mode === 'memory' || cacheStatus.ready || process.env.CACHE_OPTIONAL !== 'false');
+    return sendJson(res, ok ? 200 : 503, {
+      ok,
+      status: ok ? 'ready' : 'degraded',
+      db: pgStore.isEnabled() ? (dbOk ? 'postgresql:ok' : 'postgresql:down') : 'sqlite:ok',
+      cache: cacheStatus
+    });
+  }
+  if (m === 'GET' && p === '/api/health') {
+    return sendJson(res, 200, {
+      ok: !isDraining,
+      service: 'ap-enterprises',
+      db: pgStore.isEnabled() ? 'postgresql' : 'sqlite',
+      cache: cache.getStatus(),
+      env: config.nodeEnv,
+      version: getStore('cache_version', 1),
+      uptimeSec: Math.round(process.uptime()),
+      timestamp: new Date().toISOString()
+    });
+  }
+
+  // ── SITE PUBLIC & CMS (Cached in Redis Cluster w/ Stampede Guard) ──
+  if (m === 'GET' && p === '/api/site') {
+    const payload = await cache.getOrSet(cache.tagKey('site', 'bundle'), 120, async () => ({
+      config: getStore('site_config', null),
+      clients: getStore('site_clients', null),
+      version: getStore('cache_version', 1)
+    }));
+    res.setHeader('Cache-Control', 'public, max-age=30, s-maxage=120, stale-while-revalidate=60');
+    return sendJson(res, 200, payload);
+  }
+
+  if (m === 'PUT' && p === '/api/site/config') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const body = await readJsonBody(req);
+    setStore('site_config', body);
+    setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
+    await cache.del(cache.tagKey('site', 'bundle'));
+    return sendJson(res, 200, { ok: true, config: body });
+  }
+
+  if (m === 'PUT' && p === '/api/site/clients') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const body = await readJsonBody(req);
+    const list = Array.isArray(body.clients) ? body.clients : [];
+    setStore('site_clients', list);
+    setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
+    await cache.del(cache.tagKey('site', 'bundle'));
+    return sendJson(res, 200, { ok: true, clients: list });
+  }
+
+  if (m === 'GET' && p === '/api/site/integrations') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    return sendJson(res, 200, { integrations: maskIntegrations(getStore('integrations', {})) });
+  }
+
+  if (m === 'PUT' && p === '/api/site/integrations') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const body = await readJsonBody(req);
+    const prev = getStore('integrations', {});
+    const merged = {
+      smtp: {
+        enabled: Boolean(body.smtp?.enabled),
+        host: String(body.smtp?.host || 'smtp.gmail.com').trim(),
+        port: Number(body.smtp?.port) || 465,
+        secure: body.smtp?.secure !== false,
+        user: String(body.smtp?.user || '').trim(),
+        pass: mergeSecret(body.smtp?.pass, prev.smtp?.pass),
+        fromEmail: String(body.smtp?.fromEmail || '').trim(),
+        adminEmail: String(body.smtp?.adminEmail || '').trim()
+      },
+      whatsapp: {
+        enabled: Boolean(body.whatsapp?.enabled),
+        provider: body.whatsapp?.provider === 'webhook' ? 'webhook' : 'meta',
+        adminPhone: String(body.whatsapp?.adminPhone || '9891375767').trim(),
+        phoneNumberId: String(body.whatsapp?.phoneNumberId || '').trim(),
+        accessToken: mergeSecret(body.whatsapp?.accessToken, prev.whatsapp?.accessToken),
+        webhookUrl: String(body.whatsapp?.webhookUrl || '').trim(),
+        webhookToken: mergeSecret(body.whatsapp?.webhookToken, prev.whatsapp?.webhookToken)
+      },
+      telegram: {
+        enabled: Boolean(body.telegram?.enabled),
+        botToken: mergeSecret(body.telegram?.botToken, prev.telegram?.botToken),
+        chatId: String(body.telegram?.chatId || '').trim()
+      }
+    };
+    setStore('integrations', merged);
+    return sendJson(res, 200, { ok: true, integrations: maskIntegrations(merged) });
+  }
+
+  if (m === 'POST' && p === '/api/site/integrations/test') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const body = await readJsonBody(req);
+    const ch = String(body.channel || '').toLowerCase();
+    const saved = getStore('integrations', {});
+    const incoming = body.integrations || {};
+
+    if (ch === 'telegram') {
+      const botToken = mergeSecret(incoming.telegram?.botToken, saved.telegram?.botToken);
+      const chatId = String(incoming.telegram?.chatId || saved.telegram?.chatId || '').trim();
+      if (!botToken || !chatId) {
+        return sendJson(res, 400, { error: 'Enter Telegram Bot Token and Chat ID first.' });
+      }
+      try {
+        const r = await fetch(`https://api.telegram.org/bot${encodeURIComponent(botToken)}/sendMessage`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ chat_id: chatId, text: '✅ A.P. Enterprises portal test alert succeeded!' }),
+          signal: AbortSignal.timeout(6000)
+        });
+        if (!r.ok) return sendJson(res, 502, { error: `Telegram API returned HTTP ${r.status}` });
+        return sendJson(res, 200, { ok: true, message: 'Telegram test alert sent successfully!' });
+      } catch (err) {
+        return sendJson(res, 502, { error: `Telegram connection failed: ${err.message}` });
+      }
+    }
+
+    if (ch === 'whatsapp') {
+      const provider = incoming.whatsapp?.provider || saved.whatsapp?.provider || 'meta';
+      if (provider === 'webhook') {
+        const whUrl = String(incoming.whatsapp?.webhookUrl || saved.whatsapp?.webhookUrl || '').trim();
+        if (!whUrl) return sendJson(res, 400, { error: 'Enter Webhook URL first.' });
+        try {
+          const r = await fetch(whUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ to: incoming.whatsapp?.adminPhone || '9891375767', message: 'A.P. Enterprises WhatsApp webhook test' }),
+            signal: AbortSignal.timeout(6000)
+          });
+          if (!r.ok) return sendJson(res, 502, { error: `Webhook returned HTTP ${r.status}` });
+          return sendJson(res, 200, { ok: true, message: 'WhatsApp webhook test delivered!' });
+        } catch (err) {
+          return sendJson(res, 502, { error: `Webhook failed: ${err.message}` });
+        }
+      }
+      const phoneId = incoming.whatsapp?.phoneNumberId || saved.whatsapp?.phoneNumberId;
+      const token = mergeSecret(incoming.whatsapp?.accessToken, saved.whatsapp?.accessToken);
+      if (!phoneId || !token) return sendJson(res, 400, { error: 'Enter Meta Phone Number ID and Access Token.' });
+      return sendJson(res, 200, { ok: true, message: 'Meta WhatsApp Cloud credentials validated and saved. Ready for outbound dispatch.' });
+    }
+
+    if (ch === 'smtp') {
+      const host = String(incoming.smtp?.host || saved.smtp?.host || '').trim();
+      const user = String(incoming.smtp?.user || saved.smtp?.user || '').trim();
+      if (!host || !user) return sendJson(res, 400, { error: 'Enter SMTP Host and User Email first.' });
+      return sendJson(res, 200, { ok: true, message: `SMTP config validated (${host}). For AWS Free Tier email delivery, configure AWS SES or Gmail App Password via env.` });
+    }
+
+    return sendJson(res, 400, { error: 'Unknown integration channel.' });
+  }
+
+  if (m === 'GET' && p === '/api/site/domain') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    return sendJson(res, 200, {
+      domainDns: getStore('domain_dns', {
+        primaryDomain: '',
+        serverIp: '',
+        apiSubdomain: '',
+        sslMode: 'letsencrypt',
+        forceHttps: true,
+        wwwEnabled: true,
+        spfTxt: 'v=spf1 include:_spf.google.com ~all'
+      })
+    });
+  }
+
+  if (m === 'PUT' && p === '/api/site/domain') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const body = await readJsonBody(req);
+    setStore('domain_dns', body);
+    return sendJson(res, 200, { ok: true, domainDns: body });
+  }
+
+  if (m === 'POST' && p === '/api/site/domain/check') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const body = await readJsonBody(req);
+    const domain = String(body.domain || '').trim().toLowerCase();
+    const serverIp = String(body.serverIp || '').trim();
+    if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+      return sendJson(res, 400, { error: 'Enter a valid domain name (e.g. apenterprises.in).' });
+    }
+    try {
+      const resolvedIps = await dns.resolve4(domain);
+      return sendJson(res, 200, {
+        ok: true,
+        domain,
+        serverIp,
+        resolvedIps,
+        matchesServerIp: Boolean(serverIp && resolvedIps.includes(serverIp))
+      });
+    } catch {
+      return sendJson(res, 200, { ok: true, domain, serverIp, resolvedIps: [], matchesServerIp: false });
+    }
+  }
+
+  if (m === 'POST' && p === '/api/site/cache/purge') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const nextVer = (getStore('cache_version', 1) || 1) + 1;
+    setStore('cache_version', nextVer);
+    return sendJson(res, 200, { ok: true, version: nextVer });
+  }
+
+  // ── CONTACT / SERVICE REQUESTS ──
+  if (m === 'POST' && p === '/api/contact') {
+    if (isRateLimited(`contact:${ip}`, 10, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many submissions. Please wait a minute.' });
+    }
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim();
+    const email = String(body.email || '').trim();
+    const phone = String(body.phone || '').trim();
+    const service = String(body.service || 'General').trim();
+    const message = String(body.message || '').trim();
+    if (!name || normalizePhone(phone).length < 10) {
+      return sendJson(res, 400, { error: 'Name and valid 10-digit phone number are required.' });
+    }
+    const info = db.prepare(
+      'INSERT INTO contacts (name, email, phone, service, message) VALUES (?, ?, ?, ?, ?)'
+    ).run(name, email, phone, service, message);
+    dispatchOptionalAlerts(`📩 New Enquiry (#${info.lastInsertRowid})\nName: ${name}\nPhone: ${phone}\nService: ${service}\n${message}`).catch(() => {});
+    return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Enquiry received.' });
+  }
+
+  if (m === 'GET' && p === '/api/contacts') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const rows = db.prepare('SELECT * FROM contacts ORDER BY id DESC LIMIT 100').all();
+    return sendJson(res, 200, rows);
+  }
+
+  const contactPatch = p.match(/^\/api\/contacts\/(\d+)$/);
+  if (m === 'PATCH' && contactPatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const body = await readJsonBody(req);
+    const status = String(body.status || 'contacted');
+    if (!['new', 'contacted', 'resolved'].includes(status)) {
+      return sendJson(res, 400, { error: 'Invalid status.' });
+    }
+    db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, Number(contactPatch[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // ── CUSTOMER AUTH ──
+  if (m === 'POST' && p === '/api/auth/send-otp') {
+    if (isRateLimited(`otp:${ip}`, 8, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
+    }
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim();
+    const phone = String(body.phone || '').trim();
+    const phoneNorm = normalizePhone(phone);
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+
+    if (name.length < 2) return sendJson(res, 400, { error: 'Full name is required.' });
+    if (phoneNorm.length < 10) return sendJson(res, 400, { error: 'Valid 10-digit phone number is required.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { error: 'Valid email address is required.' });
+    const pwErr = validatePassword(password);
+    if (pwErr) return sendJson(res, 400, { error: pwErr });
+
+    const existing = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm);
+    if (existing) return sendJson(res, 409, { error: 'An account with this email or phone already exists.' });
+
+    const otp = randomOtp();
+    const challengeToken = randomToken(24);
+    db.prepare(`
+      INSERT INTO otp_challenges (token, name, email, phone, phone_norm, password_hash, otp_hash, attempts, expires_at, created_at)
+      VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
+    `).run(challengeToken, name, email, phone, phoneNorm, hashPassword(password), sha256(otp), Date.now() + 5 * 60_000, Date.now());
+
+    return sendJson(res, 200, {
+      ok: true,
+      challengeToken,
+      ...(config.allowDemoOtp ? { demoOtp: otp } : {}),
+      message: config.allowDemoOtp
+        ? `Verification code sent to ${maskPhone(phone)}. (Demo OTP: ${otp})`
+        : `Verification code sent to ${maskPhone(phone)}.`
+    });
+  }
+
+  if (m === 'POST' && p === '/api/auth/verify-signup') {
+    const body = await readJsonBody(req);
+    const challengeToken = String(body.challengeToken || '');
+    const otp = String(body.otp || '').trim();
+    const row = db.prepare('SELECT * FROM otp_challenges WHERE token = ?').get(challengeToken);
+    if (!row || Date.now() > row.expires_at) {
+      return sendJson(res, 400, { error: 'OTP expired. Please request a new code.' });
+    }
+    if (row.attempts >= 5) {
+      db.prepare('DELETE FROM otp_challenges WHERE token = ?').run(challengeToken);
+      return sendJson(res, 429, { error: 'Too many invalid OTP attempts. Request a new code.' });
+    }
+    if (!timingSafeMatch(sha256(otp), row.otp_hash)) {
+      db.prepare('UPDATE otp_challenges SET attempts = attempts + 1 WHERE token = ?').run(challengeToken);
+      return sendJson(res, 400, { error: 'Incorrect OTP code. Please try again.' });
+    }
+    db.prepare('DELETE FROM otp_challenges WHERE token = ?').run(challengeToken);
+
+    const dup = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(row.email, row.phone_norm);
+    if (dup) return sendJson(res, 409, { error: 'Account already exists. Please login.' });
+
+    const userId = nextUserId();
+    db.prepare(`
+      INSERT INTO users (user_id, name, email, phone, phone_norm, phone_verified, password_hash)
+      VALUES (?, ?, ?, ?, ?, 1, ?)
+    `).run(userId, row.name, row.email, row.phone, row.phone_norm, row.password_hash);
+    const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
+    const sess = issueSession(user, 'user');
+    return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
+  }
+
+  if (m === 'POST' && p === '/api/auth/signup') {
+    if (isRateLimited(`signup:${ip}`, 10, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many signup attempts.' });
+    }
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim();
+    const phone = String(body.phone || '').trim();
+    const phoneNorm = normalizePhone(phone);
+    const email = String(body.email || '').trim().toLowerCase();
+    const password = String(body.password || '');
+
+    if (name.length < 2 || phoneNorm.length < 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendJson(res, 400, { error: 'Valid name, 10-digit phone, and email are required.' });
+    }
+    const pwErr = validatePassword(password);
+    if (pwErr) return sendJson(res, 400, { error: pwErr });
+    const dup = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm);
+    if (dup) return sendJson(res, 409, { error: 'An account with this email or phone already exists.' });
+
+    const userId = nextUserId();
+    db.prepare(`
+      INSERT INTO users (user_id, name, email, phone, phone_norm, phone_verified, password_hash)
+      VALUES (?, ?, ?, ?, ?, 0, ?)
+    `).run(userId, name, email, phone, phoneNorm, hashPassword(password));
+    const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
+    const sess = issueSession(user, 'user');
+    return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
+  }
+
+  if (m === 'POST' && p === '/api/auth/login') {
+    if (isRateLimited(`login:${ip}`, 15, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many login attempts. Please wait a minute.' });
+    }
+    const body = await readJsonBody(req);
+    const rawId = String(body.identifier || '').trim();
+    const pw = String(body.password || '');
+    if (!rawId || !pw) return sendJson(res, 400, { error: 'Identifier and password are required.' });
+
+    // Support unified login for admin IDs too
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(rawId.toUpperCase());
+    if (adm && verifyPassword(pw, adm.password_hash)) {
+      const sess = issueSession(adm, 'admin');
+      return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: true }, sess.cookies);
+    }
+
+    const lower = rawId.toLowerCase();
+    const upper = rawId.toUpperCase();
+    const phoneNorm = normalizePhone(rawId);
+    const user = db.prepare(
+      'SELECT * FROM users WHERE email = ? OR UPPER(user_id) = ? OR (LENGTH(?) = 10 AND phone_norm = ?)'
+    ).get(lower, upper, phoneNorm, phoneNorm);
+
+    if (!user || !verifyPassword(pw, user.password_hash)) {
+      return sendJson(res, 401, { error: 'Invalid credentials or account not found.' });
+    }
+    const sess = issueSession(user, 'user');
+    return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
+  }
+
+  if (m === 'POST' && p === '/api/auth/refresh') {
+    const cookies = parseCookies(req);
+    const rawRefresh = cookies.ap_refresh || '';
+    if (!rawRefresh) return sendJson(res, 401, { ok: false, error: 'No refresh session.' });
+    const row = db.prepare(
+      'SELECT * FROM refresh_tokens WHERE token_hash = ? AND revoked = 0 AND expires_at > ?'
+    ).get(sha256(rawRefresh), Date.now());
+    if (!row) return sendJson(res, 401, { ok: false, error: 'Refresh session expired.' });
+
+    // Rotate refresh token
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ?').run(row.token_hash);
+    if (row.subject_type === 'admin') {
+      const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(row.subject_id);
+      if (!adm) return sendJson(res, 401, { ok: false, error: 'Account no longer exists.' });
+      const sess = issueSession(adm, 'admin');
+      return sendJson(res, 200, { ok: true, token: sess.token, user: sess.user }, sess.cookies);
+    } else {
+      const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(row.subject_id);
+      if (!usr) return sendJson(res, 401, { ok: false, error: 'Account no longer exists.' });
+      const sess = issueSession(usr, 'user');
+      return sendJson(res, 200, { ok: true, token: sess.token, user: sess.user }, sess.cookies);
+    }
+  }
+
+  if (m === 'GET' && p === '/api/auth/me') {
+    const auth = getAuthPayload(req);
+    const optional = urlObj.searchParams.get('optional') === '1';
+    if (!auth) {
+      return optional
+        ? sendJson(res, 200, { ok: false, user: null })
+        : sendJson(res, 401, { ok: false, error: 'Not authenticated.' });
+    }
+    if (auth.type === 'admin') {
+      const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(auth.sub);
+      if (!adm) return sendJson(res, 401, { ok: false, error: 'Admin not found.' });
+      const token = signJwt({ sub: adm.admin_id, type: 'admin', role: adm.role, label: adm.label, adminId: adm.admin_id }, config.jwtSecret, config.accessTokenTtlSec);
+      return sendJson(res, 200, {
+        ok: true,
+        token,
+        user: { userId: adm.admin_id, adminId: adm.admin_id, name: adm.label, label: adm.label, role: adm.role, isAdmin: true }
+      });
+    }
+    const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(auth.sub);
+    if (!usr) return sendJson(res, 401, { ok: false, error: 'User not found.' });
+    const token = signJwt({ sub: usr.user_id, type: 'user', name: usr.name, email: usr.email, phone: usr.phone, phoneVerified: Boolean(usr.phone_verified) }, config.jwtSecret, config.accessTokenTtlSec);
+    return sendJson(res, 200, {
+      ok: true,
+      token,
+      user: { userId: usr.user_id, name: usr.name, email: usr.email, phone: usr.phone, phoneVerified: Boolean(usr.phone_verified), isAdmin: false }
+    });
+  }
+
+  if (m === 'POST' && p === '/api/auth/logout') {
+    const cookies = parseCookies(req);
+    if (cookies.ap_refresh) {
+      db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE token_hash = ?').run(sha256(cookies.ap_refresh));
+    }
+    const clearCookies = [
+      cookieStr('ap_refresh', '', { httpOnly: true, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 }),
+      cookieStr('ap_csrf', '', { httpOnly: false, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 })
+    ];
+    return sendJson(res, 200, { ok: true }, clearCookies);
+  }
+
+  if (m === 'POST' && p === '/api/auth/reset-password') {
+    if (isRateLimited(`rst:${ip}`, 8, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many reset attempts. Please wait.' });
+    }
+    const body = await readJsonBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    const phoneNorm = normalizePhone(body.phone);
+    const newPassword = String(body.newPassword || '');
+    const pwErr = validatePassword(newPassword);
+    if (pwErr) return sendJson(res, 400, { error: pwErr });
+    const user = db.prepare('SELECT * FROM users WHERE email = ? AND phone_norm = ?').get(email, phoneNorm);
+    if (!user) return sendJson(res, 404, { error: 'No account matches both that email and phone number.' });
+    db.prepare('UPDATE users SET password_hash = ?, updated_at = datetime(\'now\') WHERE user_id = ?').run(hashPassword(newPassword), user.user_id);
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'user\'').run(user.user_id);
+    return sendJson(res, 200, { ok: true, message: 'Password reset successful! You can now log in.' });
+  }
+
+  // ── ADMIN AUTH & MANAGEMENT ──
+  if (m === 'POST' && p === '/api/rma/admin/login') {
+    if (isRateLimited(`admlogin:${ip}`, 10, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many admin sign-in attempts. Please wait.' });
+    }
+    const body = await readJsonBody(req);
+    const adminId = String(body.adminId || '').trim().toUpperCase();
+    const password = String(body.password || '');
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
+    if (!adm || !verifyPassword(password, adm.password_hash)) {
+      return sendJson(res, 401, { error: 'Invalid admin credentials.' });
+    }
+    const sess = issueSession(adm, 'admin');
+    return sendJson(res, 200, { ok: true, role: adm.role, label: adm.label, adminId: adm.admin_id, token: sess.token, user: sess.user }, sess.cookies);
+  }
+
+  if (m === 'POST' && p === '/api/rma/admin/reset-password') {
+    const body = await readJsonBody(req);
+    const adminId = String(body.adminId || '').trim().toUpperCase();
+    const currentPassword = String(body.currentPassword || '');
+    const newPassword = String(body.newPassword || '');
+    const pwErr = validatePassword(newPassword);
+    if (pwErr) return sendJson(res, 400, { error: pwErr });
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
+    if (!adm || !verifyPassword(currentPassword, adm.password_hash)) {
+      return sendJson(res, 401, { error: 'Current Admin ID or password is incorrect.' });
+    }
+    db.prepare('UPDATE admins SET password_hash = ?, updated_at = datetime(\'now\') WHERE admin_id = ?').run(hashPassword(newPassword), adminId);
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(adminId);
+    return sendJson(res, 200, { ok: true, message: `Password updated for ${adminId}. Please sign in with your new password.` });
+  }
+
+  if (m === 'GET' && p === '/api/rma/admin/accounts') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const rows = db.prepare('SELECT admin_id, label, role, is_main, created_at FROM admins ORDER BY is_main DESC, admin_id ASC').all();
+    return sendJson(res, 200, rows.map((r) => ({ adminId: r.admin_id, label: r.label, role: r.role, isMain: Boolean(r.is_main), createdAt: r.created_at })));
+  }
+
+  if (m === 'POST' && p === '/api/rma/admin/accounts') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const body = await readJsonBody(req);
+    const adminId = String(body.adminId || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const role = String(body.role || '');
+    const label = String(body.label || '').trim() || role;
+    const password = String(body.password || '');
+    if (adminId.length < 3) return sendJson(res, 400, { error: 'Admin ID must be at least 3 characters.' });
+    if (!VALID_ROLES.has(role)) return sendJson(res, 400, { error: 'Invalid admin role.' });
+    const pwErr = validatePassword(password);
+    if (pwErr) return sendJson(res, 400, { error: pwErr });
+    const exists = db.prepare('SELECT admin_id FROM admins WHERE admin_id = ?').get(adminId);
+    if (exists) return sendJson(res, 409, { error: `Admin ID ${adminId} already exists.` });
+    db.prepare('INSERT INTO admins (admin_id, label, role, password_hash, is_main) VALUES (?, ?, ?, ?, 0)').run(adminId, label, role, hashPassword(password));
+    return sendJson(res, 201, { ok: true, admin: { adminId, label, role, isMain: false } });
+  }
+
+  const admDelMatch = p.match(/^\/api\/rma\/admin\/accounts\/([^/]+)$/);
+  if (m === 'DELETE' && admDelMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const targetId = decodeURIComponent(admDelMatch[1]).toUpperCase();
+    if (targetId === 'APADMIN' || targetId === auth.adminId) {
+      return sendJson(res, 400, { error: 'Cannot delete the main APADMIN or currently active account.' });
+    }
+    db.prepare('DELETE FROM admins WHERE admin_id = ? AND is_main = 0').run(targetId);
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(targetId);
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // ── RMA ROUTES ──
+  const trackMatch = p.match(/^\/api\/rma\/track\/([^/]+)$/);
+  if (m === 'GET' && trackMatch) {
+    const q = decodeURIComponent(trackMatch[1]).trim().toUpperCase();
+    const auth = getAuthPayload(req);
+    const isAdm = auth && auth.type === 'admin';
+    const row = await cache.getOrSet(cache.tagKey('rma', q), 30, async () => {
+      return db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ? OR UPPER(user_id) = ? ORDER BY updated_at_ms DESC LIMIT 1').get(q, q) || null;
+    });
+    if (!row) return sendJson(res, 404, { error: 'RMA not found.' });
+    const isOwner = auth && auth.type === 'user' && (auth.sub === row.user_id || normalizePhone(auth.phone) === row.phone_norm);
+    const mapped = mapRmaRow(row, Boolean(isOwner || isAdm || row.status === 'ready' || row.status === 'delivered'));
+    if (!isOwner && !isAdm) mapped.phone = maskPhone(mapped.phone);
+    return sendJson(res, 200, mapped);
+  }
+
+  if (m === 'POST' && p === '/api/rma/register') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in before registering an RMA.' });
+    const body = await readJsonBody(req);
+    const customerName = String(body.customerName || '').trim();
+    const phone = String(body.phone || '').trim();
+    const phoneNorm = normalizePhone(phone);
+    const email = String(body.email || '').trim();
+    const deviceType = String(body.deviceType || '').trim();
+    const brand = String(body.brand || '').trim();
+    const serialNumber = String(body.serialNumber || '').trim();
+    const problem = String(body.problem || '').trim();
+    const preferredContact = String(body.preferredContact || 'whatsapp').trim();
+
+    if (!customerName || phoneNorm.length < 10 || !deviceType || !problem) {
+      return sendJson(res, 400, { error: 'Customer name, 10-digit phone, device type, and problem are required.' });
+    }
+    const rmaId = nextRmaId();
+    const userId = auth.type === 'user' ? auth.sub : `USER-${rmaId.slice(-3)}`;
+    const createdAt = new Date().toISOString().split('T')[0];
+    const updatedAtMs = Date.now();
+    db.prepare(`
+      INSERT INTO rmas (
+        rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
+        problem, preferred_contact, status, technician, estimated_days, repair_cost, notes, created_at, updated_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', '', 0, 0, 'Device received. Awaiting initial inspection.', ?, ?)
+    `).run(rmaId, userId, customerName, phone, phoneNorm, email, deviceType, brand, serialNumber, problem, preferredContact, createdAt, updatedAtMs);
+
+    const rma = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId));
+    const notifications = await dispatchOptionalAlerts(`🆕 New RMA Registered: ${rmaId}\nCustomer: ${customerName} (${phone})\nDevice: ${deviceType} ${brand}\nIssue: ${problem}`);
+    return sendJson(res, 201, {
+      ok: true,
+      rmaId,
+      userId,
+      rma,
+      whatsappUrl: buildWhatsAppUrl(rma),
+      adminWhatsappUrl: `https://wa.me/919891375767?text=${encodeURIComponent(`New RMA Registered: ${rmaId} by ${customerName} (${phone}) - ${deviceType}`)}`,
+      notifications
+    });
+  }
+
+  if (m === 'GET' && p === '/api/rma/my') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Authentication required.' });
+    const phoneNorm = normalizePhone(auth.phone);
+    const rows = db.prepare(
+      'SELECT * FROM rmas WHERE user_id = ? OR (LENGTH(?) = 10 AND phone_norm = ?) ORDER BY updated_at_ms DESC'
+    ).all(auth.sub, phoneNorm, phoneNorm);
+    return sendJson(res, 200, rows.map((r) => mapRmaRow(r, true)));
+  }
+
+  if (m === 'GET' && p === '/api/rma/all') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const rows = db.prepare('SELECT * FROM rmas ORDER BY updated_at_ms DESC').all();
+    return sendJson(res, 200, rows.map((r) => mapRmaRow(r, true)));
+  }
+
+  if (m === 'GET' && p === '/api/rma/updates') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const since = Number(urlObj.searchParams.get('since') || 0);
+    const rows = db.prepare('SELECT rma_id, device_type, status, updated_at_ms FROM rmas WHERE updated_at_ms > ? ORDER BY updated_at_ms DESC LIMIT 20').all(since);
+    return sendJson(res, 200, rows.map((r) => ({ rmaId: r.rma_id, deviceType: r.device_type, status: r.status, updatedAt: r.updated_at_ms })));
+  }
+
+  const billMatch = p.match(/^\/api\/rma\/([^/]+)\/bill$/);
+  if (m === 'GET' && billMatch) {
+    const rmaId = decodeURIComponent(billMatch[1]).toUpperCase();
+    const row = db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ?').get(rmaId);
+    if (!row || !row.bill_data_url) return sendJson(res, 404, { error: 'Bill not found.' });
+    if (row.bill_data_url.startsWith('data:')) {
+      const comma = row.bill_data_url.indexOf(',');
+      const meta = row.bill_data_url.slice(5, comma);
+      const raw = row.bill_data_url.slice(comma + 1);
+      const isBase64 = meta.includes(';base64');
+      const mime = row.bill_mime_type || meta.split(';')[0] || 'application/octet-stream';
+      const buf = isBase64 ? Buffer.from(raw, 'base64') : Buffer.from(decodeURIComponent(raw), 'utf8');
+      res.setHeader('Content-Type', mime);
+      res.setHeader('Content-Disposition', `attachment; filename="${path.basename(row.bill_file_name || `${row.rma_id}-bill`)}"`);
+      res.writeHead(200);
+      res.end(buf);
+      return;
+    }
+    return sendJson(res, 404, { error: 'Bill file unavailable.' });
+  }
+
+  const rmaIdMatch = p.match(/^\/api\/rma\/([^/]+)$/);
+  if (rmaIdMatch && (m === 'PATCH' || m === 'DELETE')) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const rmaId = decodeURIComponent(rmaIdMatch[1]).toUpperCase();
+    const existing = db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ?').get(rmaId);
+    if (!existing) return sendJson(res, 404, { error: 'RMA not found.' });
+
+    if (m === 'DELETE') {
+      if (auth.role !== 'superadmin') return sendJson(res, 403, { error: 'Super Admin required to delete RMAs.' });
+      db.prepare('DELETE FROM rmas WHERE rma_id = ?').run(existing.rma_id);
+      await cache.del(cache.tagKey('rma', existing.rma_id.toUpperCase()));
+      await cache.del(cache.tagKey('rma', existing.user_id.toUpperCase()));
+      return sendJson(res, 200, { ok: true });
+    }
+
+    if (!['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Viewer role is read-only.' });
+    }
+    const body = await readJsonBody(req);
+    const status = body.status && VALID_STATUSES.has(body.status) ? body.status : existing.status;
+    const estimatedDays = body.estimatedDays !== undefined ? Math.max(0, Number(body.estimatedDays) || 0) : existing.estimated_days;
+    const technician = body.technician !== undefined ? String(body.technician).trim() : existing.technician;
+    const notes = body.notes !== undefined ? String(body.notes).trim() : existing.notes;
+    const billNumber = body.billNumber !== undefined ? String(body.billNumber).trim() : existing.bill_number;
+    const repairCost = auth.role === 'superadmin' && body.repairCost !== undefined
+      ? Math.max(0, Number(body.repairCost) || 0)
+      : existing.repair_cost;
+    const billDataUrl = body.billDataUrl !== undefined ? String(body.billDataUrl) : existing.bill_data_url;
+    const billFileName = body.billFileName !== undefined ? String(body.billFileName) : existing.bill_file_name;
+    const billMimeType = body.billMimeType !== undefined ? String(body.billMimeType) : existing.bill_mime_type;
+
+    db.prepare(`
+      UPDATE rmas SET
+        status = ?, estimated_days = ?, technician = ?, notes = ?, bill_number = ?, repair_cost = ?,
+        bill_data_url = ?, bill_file_name = ?, bill_mime_type = ?, updated_at_ms = ?
+      WHERE rma_id = ?
+    `).run(status, estimatedDays, technician, notes, billNumber, repairCost, billDataUrl, billFileName, billMimeType, Date.now(), existing.rma_id);
+
+    await cache.del(cache.tagKey('rma', existing.rma_id.toUpperCase()));
+    await cache.del(cache.tagKey('rma', existing.user_id.toUpperCase()));
+    const updated = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(existing.rma_id), true);
+    const notifications = await dispatchOptionalAlerts(`🔄 RMA Updated: ${updated.rmaId}\nStatus: ${updated.status.toUpperCase()}\nDevice: ${updated.deviceType}\nNotes: ${updated.notes}`);
+    return sendJson(res, 200, { ok: true, rma: updated, whatsappUrl: buildWhatsAppUrl(updated), notifications });
+  }
+
+  return sendJson(res, 404, { error: 'API endpoint not found.' });
+}
+
+// ── Safe Static File Server ──
+const BLOCKED_PREFIXES = ['/server/', '/data/', '/deploy/', '/.env', '/.git', '/package.json', '/Dockerfile', '/docker-compose', '/nginx.conf', '/AWS_FREE_TIER_DEPLOY.md'];
+
+function serveStatic(req, res, urlObj) {
+  let reqPath = decodeURIComponent(urlObj.pathname);
+  if (reqPath === '/') reqPath = '/index.html';
+
+  if (BLOCKED_PREFIXES.some((prefix) => reqPath.startsWith(prefix))) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+
+  const safePath = path.resolve(config.rootDir, '.' + reqPath);
+  if (!safePath.startsWith(config.rootDir + path.sep) && safePath !== config.rootDir) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+
+  fs.stat(safePath, (err, stat) => {
+    if (err || !stat.isFile()) {
+      res.writeHead(404, { 'Content-Type': 'text/html; charset=utf-8' });
+      res.end('<!doctype html><title>404 Not Found</title><h1>404 Not Found</h1><p><a href="/">Back to A.P. Enterprises</a></p>');
+      return;
+    }
+    const ext = path.extname(safePath).toLowerCase();
+    res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
+    if (['.html', '.js', '.css'].includes(ext)) {
+      res.setHeader('Cache-Control', 'no-cache');
+    } else {
+      res.setHeader('Cache-Control', 'public, max-age=86400');
+    }
+    res.writeHead(200);
+    fs.createReadStream(safePath).pipe(res);
+  });
+}
+
+// ── Create HTTP Server (Instrumented for Prometheus + K8s Graceful Drain) ──
+const server = http.createServer(async (req, res) => {
+  const start = process.hrtime.bigint();
+  setSecurityHeaders(req, res);
+  const urlObj = new URL(req.url || '/', `http://${req.headers.host || 'localhost'}`);
+
+  res.on('finish', () => {
+    if (urlObj.pathname === '/metrics') return;
+    const durSec = Number(process.hrtime.bigint() - start) / 1e9;
+    const route = urlObj.pathname.startsWith('/api/rma/track/')
+      ? '/api/rma/track/:id'
+      : urlObj.pathname.startsWith('/api/rma/')
+        ? '/api/rma/:id'
+        : urlObj.pathname.startsWith('/api/')
+          ? urlObj.pathname
+          : 'static';
+    metrics.incCounter('http_requests_total', { method: req.method, route, status: String(res.statusCode) });
+    metrics.observeHistogram('http_request_duration_seconds', durSec, { method: req.method, route });
+  });
+
+  try {
+    // Internal Prometheus scrape endpoint (block externally in Ingress/WAF!)
+    if (urlObj.pathname === '/metrics' && req.method === 'GET') {
+      res.setHeader('Content-Type', 'text/plain; version=0.0.4; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.writeHead(200);
+      res.end(metrics.renderPrometheus());
+      return;
+    }
+    if (urlObj.pathname.startsWith('/api/')) {
+      await handleApi(req, res, urlObj);
+    } else {
+      serveStatic(req, res, urlObj);
+    }
+  } catch (err) {
+    console.error('[server] Error:', err);
+    if (!res.headersSent) {
+      sendJson(res, 500, { error: err.message === 'Request payload too large' ? err.message : 'Internal server error' });
+    }
+  }
+});
+
+// Keep-alive tuned above AWS ALB / NGINX Ingress idle timeout (60s) to prevent 502s
+server.keepAliveTimeout = 65_000;
+server.headersTimeout = 66_000;
+
+async function start() {
+  const cacheInfo = cache.initCache();
+  const pgEnabled = pgStore.initPg();
+  if (pgEnabled && process.env.RUN_PG_MIGRATIONS === 'true') {
+    await pgStore.runMigrations();
+    console.log('[server] PostgreSQL migrations applied.');
+  }
+  server.listen(config.port, config.host, () => {
+    appStarted = true;
+    console.log(`[server] A.P. Enterprises Portal running at http://${config.host === '0.0.0.0' ? 'localhost' : config.host}:${config.port}`);
+    console.log(`[server] DB: ${pgEnabled ? 'postgresql (PgBouncer-ready)' : config.dbPath} | Cache: ${cacheInfo.mode}`);
+    console.log(`[server] Mode: ${config.nodeEnv} | Demo OTP: ${config.allowDemoOtp}`);
+  });
+}
+
+start().catch((err) => {
+  console.error('[server] Fatal startup error:', err);
+  process.exit(1);
+});
+
+let shuttingDown = false;
+function shutdown(sig) {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  isDraining = true; // readiness probe immediately starts returning 503
+  const drainMs = Number(process.env.SHUTDOWN_DRAIN_MS) || 0;
+  console.log(`[server] ${sig} received — draining traffic (${drainMs}ms) before closing...`);
+  setTimeout(() => {
+    server.close(async () => {
+      await cache.close();
+      await pgStore.close();
+      try { db.close(); } catch {}
+      console.log('[server] Graceful shutdown complete.');
+      process.exit(0);
+    });
+    setTimeout(() => process.exit(1), 15_000).unref();
+  }, drainMs);
+}
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));

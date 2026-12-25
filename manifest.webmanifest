@@ -1,0 +1,16 @@
+{
+  "name": "A.P. Enterprises — Enterprise IT Solutions & RMA Portal",
+  "short_name": "A.P. Enterprises",
+  "description": "Networking, CCTV Surveillance, Server & Hardware Repair, IT Rentals, AMC/CAMC & Live RMA Tracking in New Delhi since 2016.",
+  "start_url": "/index.html#home",
+  "display": "standalone",
+  "background_color": "#030508",
+  "theme_color": "#030508",
+  "icons": [
+    {
+      "src": "/assets/og-banner.jpg",
+      "sizes": "1200x630",
+      "type": "image/jpeg"
+    }
+  ]
+}

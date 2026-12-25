@@ -1,0 +1,239 @@
+const { DatabaseSync } = require('node:sqlite');
+const config = require('./config');
+const { hashPassword, randomToken } = require('./crypto');
+
+const db = new DatabaseSync(config.dbPath);
+
+// Pragmas tuned for low-memory AWS Free Tier instances (safe WAL durability)
+db.exec(`
+  PRAGMA journal_mode = WAL;
+  PRAGMA synchronous = NORMAL;
+  PRAGMA foreign_keys = ON;
+  PRAGMA busy_timeout = 5000;
+`);
+
+db.exec(`
+  CREATE TABLE IF NOT EXISTS admins (
+    admin_id TEXT PRIMARY KEY,
+    label TEXT NOT NULL,
+    role TEXT NOT NULL CHECK(role IN ('superadmin', 'subadmin', 'viewer')),
+    password_hash TEXT NOT NULL,
+    is_main INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS users (
+    user_id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL UNIQUE,
+    phone TEXT NOT NULL,
+    phone_norm TEXT NOT NULL UNIQUE,
+    phone_verified INTEGER NOT NULL DEFAULT 0,
+    password_hash TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS refresh_tokens (
+    token_hash TEXT PRIMARY KEY,
+    subject_id TEXT NOT NULL,
+    subject_type TEXT NOT NULL CHECK(subject_type IN ('user', 'admin')),
+    expires_at INTEGER NOT NULL,
+    revoked INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_refresh_subject ON refresh_tokens(subject_id, subject_type);
+
+  CREATE TABLE IF NOT EXISTS otp_challenges (
+    token TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    phone_norm TEXT NOT NULL,
+    password_hash TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS rmas (
+    rma_id TEXT PRIMARY KEY,
+    user_id TEXT NOT NULL,
+    customer_name TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    phone_norm TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    device_type TEXT NOT NULL,
+    brand TEXT NOT NULL DEFAULT '',
+    serial_number TEXT NOT NULL DEFAULT '',
+    problem TEXT NOT NULL,
+    preferred_contact TEXT NOT NULL DEFAULT 'whatsapp',
+    status TEXT NOT NULL DEFAULT 'received' CHECK(status IN ('received','diagnosed','repairing','quality','ready','delivered')),
+    technician TEXT NOT NULL DEFAULT '',
+    estimated_days INTEGER NOT NULL DEFAULT 0,
+    repair_cost INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    bill_number TEXT NOT NULL DEFAULT '',
+    bill_file_name TEXT NOT NULL DEFAULT '',
+    bill_mime_type TEXT NOT NULL DEFAULT '',
+    bill_data_url TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL,
+    updated_at_ms INTEGER NOT NULL
+  );
+
+  CREATE INDEX IF NOT EXISTS idx_rmas_user ON rmas(user_id);
+  CREATE INDEX IF NOT EXISTS idx_rmas_phone ON rmas(phone_norm);
+  CREATE INDEX IF NOT EXISTS idx_rmas_updated ON rmas(updated_at_ms);
+
+  CREATE TABLE IF NOT EXISTS contacts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    email TEXT NOT NULL,
+    phone TEXT NOT NULL,
+    service TEXT NOT NULL DEFAULT 'General',
+    message TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'new' CHECK(status IN ('new','contacted','resolved')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS site_store (
+    key TEXT PRIMARY KEY,
+    value_json TEXT NOT NULL,
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
+function normalizePhone(phone) {
+  return String(phone || '').replace(/[^\d]/g, '').slice(-10);
+}
+
+function createSampleInvoiceSvgUrl(rmaId, customer, device, cost) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
+    <rect width="680" height="420" fill="#ffffff"/>
+    <rect width="680" height="84" fill="#0a1628"/>
+    <text x="32" y="42" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff">A.P. ENTERPRISES — SERVICE INVOICE</text>
+    <text x="32" y="66" font-family="Arial,sans-serif" font-size="13" fill="#00b4d8">208 Raja House, Nehru Place, New Delhi | GSTIN: 07BXNPS063Q12ZR</text>
+    <text x="32" y="130" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#0a1628">RMA ID: ${rmaId}</text>
+    <text x="32" y="160" font-family="Arial,sans-serif" font-size="15" fill="#333333">Customer: ${customer}</text>
+    <text x="32" y="188" font-family="Arial,sans-serif" font-size="15" fill="#333333">Device: ${device}</text>
+    <line x1="32" y1="220" x2="648" y2="220" stroke="#d0e4f7" stroke-width="2"/>
+    <text x="32" y="260" font-family="Arial,sans-serif" font-size="18" font-weight="bold" fill="#c0392b">Total Repair Amount: Rs. ${cost}</text>
+    <text x="32" y="300" font-family="Arial,sans-serif" font-size="14" fill="#27ae60">Status: COMPLETED — THANK YOU FOR CHOOSING A.P. ENTERPRISES</text>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+function seedDefaults() {
+  const adminCount = db.prepare('SELECT COUNT(*) AS cnt FROM admins').get().cnt;
+  if (adminCount === 0) {
+    const insertAdmin = db.prepare(
+      'INSERT INTO admins (admin_id, label, role, password_hash, is_main) VALUES (?, ?, ?, ?, ?)'
+    );
+    const defs = [
+      { id: 'APADMIN', label: 'Super Admin', role: 'superadmin', isMain: 1 },
+      { id: 'APSTAFF', label: 'Sub Admin', role: 'subadmin', isMain: 0 },
+      { id: 'APVIEW', label: 'Viewer', role: 'viewer', isMain: 0 }
+    ];
+    for (const d of defs) {
+      const pw = config.adminSeed[d.id] || randomToken(12);
+      if (!config.adminSeed[d.id]) {
+        console.log(`[db] Generated initial password for ${d.id} (set env var to customize): ${pw}`);
+      }
+      insertAdmin.run(d.id, d.label, d.role, hashPassword(pw), d.isMain);
+    }
+    if (!config.isProd) {
+      console.log('[db] Seeded dev admin accounts: APADMIN / APSTAFF / APVIEW (override via .env before deploying!)');
+    }
+  }
+
+  const rmaCount = db.prepare('SELECT COUNT(*) AS cnt FROM rmas').get().cnt;
+  if (rmaCount === 0) {
+    const insertRma = db.prepare(`
+      INSERT INTO rmas (
+        rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
+        problem, preferred_contact, status, technician, estimated_days, repair_cost, notes,
+        bill_number, bill_file_name, bill_mime_type, bill_data_url, created_at, updated_at_ms
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const now = Date.now();
+    const samples = [
+      ['RMA-2024-0001', 'USER-001', 'Rajesh Kumar', '9812345678', '9812345678', 'rajesh@example.com', 'Cisco Switch', 'Cisco SG200-26P', 'FOC1234X5YZ', 'Ports 1-4 not working after power surge', 'whatsapp', 'repairing', 'Lalan Singh', 3, 2500, 'Power module replaced. Testing in progress.', '', '', '', '', '2024-12-10', now - 40000],
+      ['RMA-2024-0002', 'USER-002', 'Priya Sharma', '9876543210', '9876543210', 'priya@school.org', 'DVR', 'Hikvision DS-7208HQHI', 'HIK2024001', 'No video feed on channels 3,4,5', 'whatsapp', 'quality', 'Rahul Verma', 1, 1800, 'Video decoder chip replaced. Final QC running.', '', '', '', '', '2024-12-12', now - 30000],
+      ['RMA-2024-0003', 'USER-003', 'Amit Verma', '8765432109', '8765432109', 'amit@tns.com', 'Laptop', 'Dell Inspiron 15', 'DL2024003XY', 'Screen flickering and keyboard not responding', 'whatsapp', 'ready', 'Suresh Tiwari', 0, 3200, 'Display cable and keyboard replaced. Ready for pickup!', 'INV-2024-003', 'Invoice-RMA-2024-0003.svg', 'image/svg+xml', createSampleInvoiceSvgUrl('RMA-2024-0003', 'Amit Verma', 'Dell Inspiron 15', 3200), '2024-12-11', now - 20000],
+      ['RMA-2024-0004', 'USER-004', 'Deepak Singh', '7654321098', '7654321098', 'deepak@bsystems.in', 'Router', 'Cisco RV340', 'CRV340001', 'WAN failover not working, frequent disconnections', 'whatsapp', 'diagnosed', 'Lalan Singh', 2, 0, 'Firmware corruption detected. Reflashing in progress.', '', '', '', '', '2024-12-13', now - 10000],
+      ['RMA-2024-0005', 'USER-005', 'Suresh Gupta', '6543210987', '6543210987', 'suresh@hotelsamrat.com', 'NVR', 'Hikvision DS-7616NI-I2', 'HIK2024NVR5', 'Hard disk not detected, recordings missing', 'whatsapp', 'received', '', 4, 0, 'Device received. Initial inspection pending.', '', '', '', '', '2024-12-14', now]
+    ];
+    for (const s of samples) insertRma.run(...s);
+  }
+}
+
+seedDefaults();
+
+function getStore(key, fallback = null) {
+  const row = db.prepare('SELECT value_json FROM site_store WHERE key = ?').get(key);
+  if (!row) return fallback;
+  try {
+    return JSON.parse(row.value_json);
+  } catch {
+    return fallback;
+  }
+}
+
+function setStore(key, value) {
+  db.prepare(`
+    INSERT INTO site_store (key, value_json, updated_at)
+    VALUES (?, ?, datetime('now'))
+    ON CONFLICT(key) DO UPDATE SET value_json = excluded.value_json, updated_at = datetime('now')
+  `).run(key, JSON.stringify(value));
+}
+
+function mapRmaRow(row, includeBillData = true) {
+  if (!row) return null;
+  const hasBill = Boolean(row.bill_data_url);
+  const out = {
+    rmaId: row.rma_id,
+    userId: row.user_id,
+    customerName: row.customer_name,
+    phone: row.phone,
+    email: row.email,
+    deviceType: row.device_type,
+    brand: row.brand,
+    serialNumber: row.serial_number,
+    problem: row.problem,
+    preferredContact: row.preferred_contact,
+    status: row.status,
+    technician: row.technician,
+    estimatedDays: row.estimated_days,
+    repairCost: row.repair_cost,
+    notes: row.notes,
+    billNumber: row.bill_number,
+    billFileName: row.bill_file_name,
+    billMimeType: row.bill_mime_type,
+    hasBill,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at_ms
+  };
+  if (includeBillData && hasBill) out.billDataUrl = row.bill_data_url;
+  return out;
+}
+
+function cleanupExpiredTokens() {
+  const now = Date.now();
+  try {
+    db.prepare('DELETE FROM refresh_tokens WHERE expires_at < ? OR revoked = 1').run(now);
+    db.prepare('DELETE FROM otp_challenges WHERE expires_at < ?').run(now);
+  } catch {}
+}
+
+setInterval(cleanupExpiredTokens, 60 * 60 * 1000).unref();
+
+module.exports = {
+  db,
+  normalizePhone,
+  getStore,
+  setStore,
+  mapRmaRow
+};

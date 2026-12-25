@@ -1,0 +1,29 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ap-enterprises
+  labels:
+    app.kubernetes.io/part-of: ap-enterprises
+    # Enforce Kubernetes Pod Security Standards (PSS)
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/enforce-version: latest
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: ap-data
+  labels:
+    app.kubernetes.io/part-of: ap-enterprises
+    # Redis/PostgreSQL charts may run fsGroup/init sysctls; keep baseline enforced and audit restricted
+    pod-security.kubernetes.io/enforce: baseline
+    pod-security.kubernetes.io/audit: restricted
+    pod-security.kubernetes.io/warn: restricted
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: observability
+  labels:
+    pod-security.kubernetes.io/enforce: baseline

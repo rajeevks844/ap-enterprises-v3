@@ -1,0 +1,40 @@
+# KEDA Queue-based autoscaling for async notification worker (SMTP / WhatsApp / Telegram)
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: ap-worker-scaledobject
+  namespace: ap-enterprises
+spec:
+  scaleTargetRef:
+    name: ap-worker
+  pollingInterval: 15
+  cooldownPeriod: 180
+  minReplicaCount: 1
+  maxReplicaCount: 15
+  triggers:
+    - type: redis-streams
+      metadata:
+        address: redis-cluster-headless.ap-data.svc.cluster.local:6379
+        stream: ap:jobs:notifications
+        consumerGroup: ap-workers
+        pendingEntriesCount: "25" # Scale up when >25 pending jobs per worker
+      authenticationRef:
+        name: keda-redis-auth
+---
+# Alternative trigger when using RabbitMQ:
+# triggers:
+#   - type: rabbitmq
+#     metadata:
+#       queueName: ap.notifications
+#       mode: QueueLength
+#       value: "50"
+apiVersion: keda.sh/v1alpha1
+kind: TriggerAuthentication
+metadata:
+  name: keda-redis-auth
+  namespace: ap-enterprises
+spec:
+  secretTargetRef:
+    - parameter: password
+      name: ap-web-secrets
+      key: REDIS_PASSWORD

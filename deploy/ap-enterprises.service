@@ -1,0 +1,18 @@
+[Unit]
+Description=A.P. Enterprises Portal (Node.js 22 + SQLite)
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+WorkingDirectory=/opt/ap-enterprises
+EnvironmentFile=/opt/ap-enterprises/.env
+ExecStart=/usr/bin/node /opt/ap-enterprises/server/index.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+PrivateTmp=true
+MemoryMax=256M
+
+[Install]
+WantedBy=multi-user.target

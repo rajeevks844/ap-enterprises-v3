@@ -1,0 +1,143 @@
+# Production Redis Cluster Helm Values (Bitnami: oci://registry-1.docker.io/bitnamicharts/redis-cluster)
+# Topology: 3 Primary Shards x 1 Replica each = 6 Pods covering all 16,384 hash slots
+#   Shard 1: slots 0 - 5460      (Primary + Replica in different AZ)
+#   Shard 2: slots 5461 - 10922  (Primary + Replica in different AZ)
+#   Shard 3: slots 10923 - 16383 (Primary + Replica in different AZ)
+#
+# Scale formula: Increase `cluster.nodes` to 8 (4 shards) or 10 (5 shards) when memory > 65%
+# OR single-shard CPU > 70% during k6 load tests. Rebalance slots with `redis-cli --cluster rebalance`.
+
+cluster:
+  init: true
+  nodes: 6          # Total pods (3 primaries + 3 replicas)
+  replicas: 1       # 1 replica per primary shard for automatic failover
+
+usePassword: true
+existingSecret: "redis-cluster-auth"
+existingSecretPasswordKey: "redis-password"
+
+redis:
+  configmap: |
+    # ── Memory & Eviction ──
+    maxmemory 1536mb                 # ~75% of 2Gi container limit (leaves headroom for fragmentation + BGSAVE/AOF COW)
+    maxmemory-policy allkeys-lru     # Ideal for distributed API/page caching
+    # Note: Switch to `noeviction` on a SEPARATE Redis instance if storing critical queues/locks!
+
+    # ── Cluster Health & Failover ──
+    cluster-enabled yes
+    cluster-node-timeout 5000        # 5s failure detection before replica promotes
+    cluster-require-full-coverage no # Stay partially available if a shard briefly loses quorum
+    cluster-migration-barrier 1
+
+    # ── Persistence (Balanced durability vs tail latency) ──
+    appendonly yes
+    appendfsync everysec
+    no-appendfsync-on-rewrite yes
+    auto-aof-rewrite-percentage 100
+    auto-aof-rewrite-min-size 64mb
+    save 900 1
+    save 300 10
+
+    # ── Performance & Connection Tuning ──
+    tcp-backlog 511
+    timeout 300
+    tcp-keepalive 60
+    maxclients 10000
+    hz 10
+    dynamic-hz yes
+    lazyfree-lazy-eviction yes
+    lazyfree-lazy-expire yes
+    lazyfree-lazy-server-del yes
+    replica-lazy-flush yes
+
+    # ── Slowlog for SRE Troubleshooting ──
+    slowlog-log-slower-than 10000    # Log commands > 10ms
+    slowlog-max-len 256
+
+    # ── Disable Dangerous Commands in Production ──
+    rename-command FLUSHALL ""
+    rename-command FLUSHDB ""
+    rename-command DEBUG ""
+    rename-command CONFIG "AP_INTERNAL_CONFIG"
+
+  nodeSelector:
+    workload: stateful-data
+  tolerations:
+    - key: dedicated
+      value: data
+      operator: Equal
+      effect: NoSchedule
+
+  topologySpreadConstraints:
+    - maxSkew: 1
+      topologyKey: topology.kubernetes.io/zone
+      whenUnsatisfiable: ScheduleAnyway
+      labelSelector:
+        matchLabels:
+          app.kubernetes.io/name: redis-cluster
+
+  podAntiAffinityPreset: hard # Spread shards across distinct worker nodes!
+
+  resources:
+    requests:
+      cpu: "250m"
+      memory: "1Gi"
+    limits:
+      cpu: "1000m"
+      memory: "2Gi"
+
+  podSecurityContext:
+    enabled: true
+    fsGroup: 1001
+  containerSecurityContext:
+    enabled: true
+    runAsNonRoot: true
+    runAsUser: 1001
+    allowPrivilegeEscalation: false
+
+  livenessProbe:
+    enabled: true
+    initialDelaySeconds: 20
+    periodSeconds: 10
+    timeoutSeconds: 5
+    failureThreshold: 3
+  readinessProbe:
+    enabled: true
+    initialDelaySeconds: 5
+    periodSeconds: 5
+    timeoutSeconds: 3
+    failureThreshold: 2
+
+persistence:
+  enabled: true
+  storageClass: "gp3-encrypted"
+  size: 16Gi # >= 8x maxmemory for AOF + RDB rewrite headroom
+
+# Expose Prometheus metrics for Grafana dashboards & alerts
+metrics:
+  enabled: true
+  resources:
+    requests:
+      cpu: "50m"
+      memory: "64Mi"
+    limits:
+      cpu: "200m"
+      memory: "128Mi"
+  serviceMonitor:
+    enabled: true
+    namespace: observability
+    interval: 15s
+
+# Keep Redis strictly private (ClusterIP / Headless ONLY — NEVER LoadBalancer!)
+service:
+  type: ClusterIP
+
+networkPolicy:
+  enabled: true
+  allowExternal: false
+  ingressNSMatchLabels:
+    kubernetes.io/metadata.name: ap-enterprises
+
+podDisruptionBudget:
+  create: true
+  maxUnavailable: 1

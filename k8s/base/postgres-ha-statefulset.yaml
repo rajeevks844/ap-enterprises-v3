@@ -1,0 +1,75 @@
+# Production PostgreSQL HA using CloudNativePG Operator (recommended over raw StatefulSet for auto-failover!)
+# Creates:
+#   - 1 Primary + 2 Synchronous/Streaming Standby Replicas across 3 AZs
+#   - Services: ap-postgres-rw (primary), ap-postgres-ro (replicas), ap-postgres-r (all)
+#   - Continuous WAL archiving + scheduled backups to encrypted AWS S3 bucket
+apiVersion: postgresql.cnpg.io/v1
+kind: Cluster
+metadata:
+  name: ap-postgres
+  namespace: ap-data
+spec:
+  instances: 3
+  imageName: ghcr.io/cloudnative-pg/postgresql:16.4
+  primaryUpdateStrategy: unsupervised
+  storage:
+    size: 50Gi
+    storageClass: gp3-encrypted
+  walStorage:
+    size: 20Gi
+    storageClass: gp3-encrypted
+  resources:
+    requests:
+      cpu: "1000m"
+      memory: "2Gi"
+    limits:
+      cpu: "2000m"
+      memory: "4Gi"
+  affinity:
+    topologyKey: topology.kubernetes.io/zone
+    podAntiAffinityType: required
+  bootstrap:
+    initdb:
+      database: ap_enterprises
+      owner: ap_app
+      secret:
+        name: ap-postgres-app-secret
+  postgresql:
+    parameters:
+      max_connections: "150"         # Kept low because PgBouncer multiplexes 2,000+ client conns
+      shared_buffers: "1GB"          # ~25% of container RAM limit
+      effective_cache_size: "3GB"    # ~75% of container RAM limit
+      work_mem: "16MB"
+      maintenance_work_mem: "256MB"
+      wal_level: "replica"
+      max_wal_size: "2GB"
+      checkpoint_completion_target: "0.9"
+      random_page_cost: "1.1"        # SSD/gp3 tuned
+      effective_io_concurrency: "200"
+      log_min_duration_statement: "250" # Log slow queries >250ms for tuning
+      shared_preload_libraries: "pg_stat_statements"
+      pg_stat_statements.track: "all"
+  monitoring:
+    enablePodMonitor: true
+  backup:
+    barmanObjectStore:
+      destinationPath: s3://ap-enterprises-pg-backups/prod/
+      s3Credentials:
+        inheritFromIAMRole: true
+      wal:
+        compression: gzip
+        maxParallel: 2
+      data:
+        compression: gzip
+    retentionPolicy: "30d"
+---
+apiVersion: postgresql.cnpg.io/v1
+kind: ScheduledBackup
+metadata:
+  name: ap-postgres-daily-backup
+  namespace: ap-data
+spec:
+  schedule: "0 2 * * *" # Daily 02:00 UTC (07:30 IST)
+  backupOwnerReference: self
+  cluster:
+    name: ap-postgres

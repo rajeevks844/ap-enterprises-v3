@@ -1,0 +1,48 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: ap-worker
+  namespace: ap-enterprises
+  labels:
+    app.kubernetes.io/name: ap-worker
+    app.kubernetes.io/component: async-worker
+spec:
+  replicas: 1 # Scaled dynamically by KEDA ScaledObject
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ap-worker
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: ap-worker
+    spec:
+      serviceAccountName: ap-web-sa
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: worker
+          image: ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/ap-enterprises-web:3.0.0
+          command: ["node", "-e", "console.log('Worker ready (wire to Redis Streams / RabbitMQ consumer)'); setInterval(()=>{},60000)"]
+          envFrom:
+            - configMapRef:
+                name: ap-web-config
+            - secretRef:
+                name: ap-web-secrets
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+            limits:
+              cpu: "500m"
+              memory: "256Mi"
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]

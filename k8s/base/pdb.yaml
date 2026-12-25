@@ -1,0 +1,32 @@
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: ap-web-pdb
+  namespace: ap-enterprises
+spec:
+  minAvailable: 2 # Guarantees >=2 web pods stay live during node drains / upgrades
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: ap-web
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: pgbouncer-pdb
+  namespace: ap-data
+spec:
+  minAvailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: pgbouncer
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: redis-cluster-pdb
+  namespace: ap-data
+spec:
+  maxUnavailable: 1 # Never lose quorum across 3 primaries during maintenance
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: redis-cluster

@@ -1,0 +1,59 @@
+replicaCount: 3
+
+image:
+  repository: ACCOUNT_ID.dkr.ecr.ap-south-1.amazonaws.com/ap-enterprises-web
+  tag: "3.0.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 80
+  targetPort: 8080
+
+ingress:
+  enabled: true
+  className: nginx
+  hosts:
+    - apenterprises.in
+    - www.apenterprises.in
+  tlsSecretName: ap-enterprises-tls
+
+resources:
+  requests:
+    cpu: 250m
+    memory: 256Mi
+  limits:
+    cpu: 1000m
+    memory: 512Mi
+
+autoscaling:
+  enabled: true
+  minReplicas: 3
+  maxReplicas: 30
+  targetCPUUtilizationPercentage: 65
+  targetMemoryUtilizationPercentage: 75
+
+env:
+  NODE_ENV: production
+  COOKIE_SECURE: "true"
+  ALLOW_DEMO_OTP: "false"
+  SHUTDOWN_DRAIN_MS: "5000"
+  REDIS_CLUSTER_NODES: "redis-cluster-headless.ap-data.svc.cluster.local:6379"
+  REDIS_SCALE_READS: "slave"
+  CACHE_OPTIONAL: "true"
+  PG_SSL: "true"
+  PG_POOL_MAX: "15"
+  PG_READ_POOL_MAX: "25"
+
+existingSecret: ap-web-secrets
+
+# Deployment strategy switch: "rolling" | "canary" | "bluegreen" (with Argo Rollouts)
+deploymentStrategy: rolling
+canary:
+  steps:
+    - setWeight: 10
+    - pause: { duration: 2m }
+    - setWeight: 30
+    - pause: { duration: 3m }
+    - setWeight: 60
+    - pause: { duration: 3m }

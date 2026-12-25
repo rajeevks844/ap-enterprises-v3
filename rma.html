@@ -1,0 +1,1765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="Track IT repair tickets in real time, register hardware RMAs, download official GST invoices, and get instant WhatsApp &amp; Email updates at A.P. Enterprises, Nehru Place, New Delhi.">
+<meta name="keywords" content="A.P. Enterprises RMA Portal, RMA Tracking New Delhi, Cisco Repair Status, CCTV Repair Tracker, IT Service Invoice Download">
+<meta name="robots" content="index, follow">
+<meta name="theme-color" content="#030508">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="A.P. Enterprises">
+<meta property="og:title" content="RMA Tracking Portal | A.P. Enterprises New Delhi">
+<meta property="og:description" content="Register repairs, track progress in real time, and download completed service invoices from A.P. Enterprises.">
+<meta property="og:image" content="/assets/og-banner.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="RMA Tracking Portal | A.P. Enterprises">
+<meta name="twitter:description" content="Live IT repair status, hardware RMA registration &amp; digital bill vault by A.P. Enterprises.">
+<meta name="twitter:image" content="/assets/og-banner.jpg">
+<link rel="manifest" href="./manifest.webmanifest">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:;">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%230a1628' stroke='%23c83228' stroke-width='4'/><text x='18' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ffffff'>A</text><text x='50' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ef4444'>P</text></svg>">
+<title>RMA Tracking Portal | A.P. Enterprises — New Delhi</title>
+<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"A.P. Enterprises RMA Tracking Portal","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"/rma.html","provider":{"@type":"LocalBusiness","name":"A.P. Enterprises","telephone":"+91-9891375767","address":{"@type":"PostalAddress","streetAddress":"208 Raja House, Nehru Place","addressLocality":"New Delhi","postalCode":"110019","addressCountry":"IN"}}}</script>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--navy:#0f172a;--blue:#1d4ed8;--accent:#0284c7;--red:#c83228;--gold:#f59e0b;--light:#f8fafc;--white:#ffffff;--gray:#1e293b;--card-bg:#f1f5f9;--border:#cbd5e1;--green:#16a34a;--orange:#ea580c;--panel:#ffffff;--panel-soft:#f1f5f9;--heading:#090d16;--nav-bg:rgba(7,13,24,.94);--shadow:0 18px 42px rgba(15,23,42,.08)}
+body[data-theme="dark"]{--navy:#f8fafc;--blue:#60a5fa;--accent:#38bdf8;--red:#ef4444;--light:#030508;--white:#030508;--gray:#cbd5e1;--card-bg:#0c111c;--border:rgba(255,255,255,.12);--panel:#090d16;--panel-soft:#101624;--heading:#f8fafc;--nav-bg:rgba(2,4,8,.96);--shadow:0 24px 60px rgba(0,0,0,.7)}
+*{margin:0;padding:0;box-sizing:border-box}html{scroll-behavior:smooth}
+body{min-height:100vh;padding-top:64px;display:flex;flex-direction:column;font-family:'Nunito',sans-serif;font-size:15.5px;background:var(--light);color:var(--heading);overflow-x:hidden;transition:background .25s ease,color .25s ease}
+
+/* NAV */
+nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:var(--nav-bg);backdrop-filter:blur(10px);display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 4%;height:64px;box-shadow:0 2px 20px rgba(10,22,40,.45)}
+.nav-brand{display:flex;align-items:center;gap:10px;text-decoration:none;flex-shrink:0}
+.nav-logo{width:42px;height:42px;border-radius:50%;overflow:hidden;background:#fff;display:flex;align-items:center;justify-content:center;box-shadow:0 0 0 2px var(--red);flex-shrink:0}
+.nav-brand-text{font-family:'Rajdhani',sans-serif;font-size:18px;font-weight:700;color:#fff;letter-spacing:1px;line-height:1.15}
+.nav-brand-text span{color:var(--accent)}
+.nav-brand-sub{font-size:9px;color:rgba(255,255,255,.5);letter-spacing:1.4px;text-transform:uppercase;display:block}
+.nav-links{display:flex;align-items:center;gap:2px;list-style:none}
+.nav-links a{display:block;padding:6px 9px;color:rgba(255,255,255,.84);text-decoration:none;font-size:11px;font-weight:600;letter-spacing:.35px;border-radius:7px;transition:all .2s;text-transform:uppercase;white-space:nowrap}
+.nav-links a:hover{color:var(--accent);background:rgba(0,180,216,.12)}
+.nav-rma{background:rgba(192,57,43,.28)!important;color:#fff!important;border:1px solid rgba(192,57,43,.5)}
+.nav-cta{background:var(--red)!important;color:#fff!important;padding:6px 14px!important;border-radius:20px!important;font-weight:700!important}
+.nav-cta:hover{background:#e74c3c!important}
+.nav-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+.theme-toggle{display:flex;align-items:center;justify-content:center;width:36px;height:36px;border-radius:50%;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.04);color:#fff;cursor:pointer;transition:all .2s}
+.theme-toggle:hover{background:rgba(0,180,216,.12);border-color:rgba(0,180,216,.4)}
+.hamburger{display:none;flex-direction:column;gap:5px;cursor:pointer;padding:4px;background:none;border:none}
+.hamburger span{display:block;width:23px;height:2px;background:#fff;border-radius:2px;transition:all .3s}
+.hamburger.open span:nth-child(1){transform:translateY(7px) rotate(45deg)}
+.hamburger.open span:nth-child(2){opacity:0}
+.hamburger.open span:nth-child(3){transform:translateY(-7px) rotate(-45deg)}
+.mobile-menu{display:none;position:fixed;top:64px;left:0;right:0;background:var(--nav-bg);padding:14px 5% 20px;border-top:1px solid rgba(0,180,216,.2);z-index:999;flex-direction:column;gap:3px;max-height:calc(100vh - 64px);overflow-y:auto}
+.mobile-menu.open{display:flex}
+.mobile-menu a,.mobile-menu button.m-auth{color:rgba(255,255,255,.88);text-decoration:none;font-size:13.5px;font-weight:600;padding:10px 14px;border-radius:8px;text-transform:uppercase;letter-spacing:.5px;transition:all .2s;text-align:left}
+.mobile-menu a:hover{background:rgba(0,180,216,.12);color:var(--accent)}
+.mobile-menu .m-rma{background:rgba(192,57,43,.22);color:#ff9b93!important;border:1px solid rgba(192,57,43,.35)}
+.mobile-menu .m-cta{background:var(--red);color:#fff!important;text-align:center;margin-top:4px;border-radius:8px}
+
+/* RMA PORTAL */
+.rma-main{flex:1;width:100%;margin-top:0}
+.rma-header{position:relative;overflow:hidden;text-align:center;padding:38px 5% 30px;background:transparent}
+.rma-eyebrow,.rma-header h1,.rma-header p{position:relative;z-index:1}
+.rma-eyebrow{display:inline-block;padding:6px 15px;border-radius:999px;background:rgba(192,57,43,.2);border:1px solid rgba(192,57,43,.45);color:#ffb0a8;font-size:11.5px;font-weight:800;letter-spacing:1.5px;text-transform:uppercase;margin-bottom:10px}
+.rma-header h1{font-family:'Rajdhani',sans-serif;font-size:clamp(32px,4.8vw,48px);font-weight:700;color:#fff;margin-bottom:8px;line-height:1.1}
+.rma-header h1 span{color:#e74c3c}
+.rma-header p{color:rgba(241,245,249,.86);font-size:16px;max-width:680px;margin:0 auto;line-height:1.65}
+
+.rma-shell{max-width:1000px;margin:0 auto;padding:24px 4% 68px;border-radius:28px}
+.rma-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:24px}
+.rma-tab{background:var(--panel);border:1.5px solid var(--border);color:var(--heading);padding:13px 16px;border-radius:999px;font-family:inherit;font-weight:700;font-size:14.5px;cursor:pointer;transition:all .2s;text-align:center}
+.rma-tab.active{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 8px 22px rgba(192,57,43,.28)}
+.rma-tab:hover:not(.active){border-color:var(--red);color:var(--red)}
+.rma-panel{display:none}
+.rma-panel.active{display:block}
+
+.rma-card{background:var(--panel);border:1px solid var(--border);border-radius:26px;padding:30px;box-shadow:var(--shadow);transition:transform .28s ease,box-shadow .28s ease}
+.rma-card:hover{transform:translateY(-2px)}
+.rma-card h3{font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;color:var(--heading);margin-bottom:16px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.rma-form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.rma-form-group{display:flex;flex-direction:column;gap:6px}
+.rma-form-group.full{grid-column:1/-1}
+.rma-label{font-size:12.5px;font-weight:800;color:var(--heading);text-transform:uppercase;letter-spacing:.7px}
+.rma-input{background:var(--panel-soft);border:1.5px solid var(--border);border-radius:14px;padding:12px 15px;font-family:'Nunito',sans-serif;font-size:14.5px;outline:none;transition:border .2s;width:100%;color:var(--heading)}
+.rma-input::placeholder{color:var(--gray);opacity:.78}
+.rma-input:focus{border-color:var(--red)}
+.rma-input:disabled{opacity:.65;cursor:not-allowed}
+.rma-input option{background:var(--panel);color:var(--heading)}
+.rma-submit{background:var(--red);color:#fff;padding:13px 28px;border-radius:999px;font-family:inherit;font-weight:700;font-size:15px;border:none;cursor:pointer;transition:all .2s}
+.rma-submit:hover{background:#e74c3c;transform:translateY(-2px)}
+.rma-submit:disabled{opacity:.6;cursor:not-allowed;transform:none}
+.rma-msg{margin-top:14px;padding:12px 15px;border-radius:14px;font-size:14.5px;font-weight:600;display:none}
+.rma-msg.success{background:rgba(39,174,96,.12);border:1px solid rgba(39,174,96,.35);color:#27ae60;display:block}
+.rma-msg.error{background:rgba(231,76,60,.12);border:1px solid rgba(231,76,60,.35);color:#e74c3c;display:block}
+.rma-msg.info{background:rgba(0,180,216,.12);border:1px solid rgba(0,180,216,.35);color:var(--blue);display:block}
+
+/* TRACK RESULT */
+.track-hints{display:flex;flex-wrap:wrap;gap:9px;margin-top:14px;align-items:center}
+.track-hint-label{font-size:13.5px;color:var(--gray);font-weight:700}
+.hint-chip{background:var(--panel-soft);border:1px solid var(--border);color:var(--heading);padding:6px 12px;border-radius:999px;font-size:12.5px;font-weight:700;cursor:pointer;transition:all .2s}
+.hint-chip:hover{border-color:var(--red);color:var(--red)}
+.track-result{margin-top:22px;border:1px solid var(--border);border-radius:16px;overflow:hidden;display:none}
+.track-result.show{display:block}
+.tr-header{background:#0a1628;padding:18px 22px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}
+.tr-id{font-family:'Rajdhani',sans-serif;font-size:20px;font-weight:700;color:#fff}
+.tr-status{padding:5px 14px;border-radius:16px;font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.8px}
+.status-received{background:rgba(0,180,216,.2);color:#5cd9f5}
+.status-diagnosed{background:rgba(230,126,34,.2);color:#f39c12}
+.status-repairing{background:rgba(192,57,43,.22);color:#ff7b72}
+.status-quality{background:rgba(142,68,173,.22);color:#c38be0}
+.status-ready{background:rgba(39,174,96,.22);color:#3ddc84}
+.status-delivered{background:rgba(39,174,96,.3);color:#3ddc84}
+.tr-body{padding:22px;background:var(--panel)}
+.tr-info-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.tr-info-item{background:var(--panel-soft);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.tr-info-item label{font-size:10px;font-weight:700;color:var(--gray);text-transform:uppercase;letter-spacing:.8px;display:block;margin-bottom:2px}
+.tr-info-item span{font-size:13px;font-weight:700;color:var(--heading);word-break:break-word}
+.tr-notes{background:var(--panel-soft);border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:12px;font-size:13px;color:var(--gray);line-height:1.6}
+.tr-notes:last-child{margin-bottom:0}
+.tr-notes strong{color:var(--heading);font-size:11.5px;text-transform:uppercase;letter-spacing:.8px;display:block;margin-bottom:4px}
+
+/* BILL BANNER */
+.bill-banner{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;background:rgba(39,174,96,.1);border:1.5px solid rgba(39,174,96,.35);border-radius:12px;padding:14px 16px;margin-top:14px}
+.bill-dl-btn{display:inline-flex;align-items:center;gap:6px;background:var(--green);color:#fff;text-decoration:none;padding:9px 16px;border-radius:999px;font-size:12.5px;font-weight:700;transition:opacity .2s}
+.bill-dl-btn:hover{opacity:.9}
+.notify-action-bar{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.btn-wp{display:inline-flex;align-items:center;gap:6px;background:#16a34a;color:#fff;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:700}
+.btn-gmail{display:inline-flex;align-items:center;gap:6px;background:#c0392b;color:#fff;text-decoration:none;padding:8px 14px;border-radius:10px;font-size:12px;font-weight:700}
+
+/* PROGRESS STEPPER */
+.progress-stepper{display:flex;align-items:flex-start;gap:0;position:relative;margin:14px 0 20px}
+.progress-stepper::before{content:'';position:absolute;top:18px;left:calc(100% / 12);right:calc(100% / 12);height:2px;background:var(--border);z-index:0}
+.progress-line{position:absolute;top:18px;left:calc(100% / 12);height:2px;background:var(--green);z-index:1;transition:width .6s ease}
+.step-item{display:flex;flex-direction:column;align-items:center;gap:6px;flex:1;position:relative;z-index:2}
+.step-dot{width:36px;height:36px;border-radius:50%;background:var(--border);display:flex;align-items:center;justify-content:center;font-size:15px;transition:all .3s;border:2px solid var(--border)}
+.step-dot.done{background:var(--green);border-color:var(--green);color:#fff}
+.step-dot.current{background:var(--red);border-color:var(--red);color:#fff;box-shadow:0 0 0 4px rgba(192,57,43,.22)}
+.step-dot.pending{background:var(--panel);border-color:var(--border);color:var(--gray)}
+.step-lbl{font-size:10px;font-weight:700;color:var(--gray);text-align:center;letter-spacing:.4px;text-transform:uppercase;max-width:62px;line-height:1.25}
+.step-lbl.done{color:var(--green)}
+.step-lbl.current{color:var(--red)}
+
+/* ACCOUNT PORTAL */
+.auth-split{display:grid;grid-template-columns:1.15fr .85fr;gap:20px;align-items:stretch}
+.portal-side-card{background:linear-gradient(155deg,#071022 0%,#0b1a36 60%,#19080c 100%);border:1px solid rgba(56,189,248,.22);border-radius:20px;padding:26px;color:#f8fafc;display:flex;flex-direction:column;justify-content:space-between;gap:16px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.portal-side-card::before{content:'';position:absolute;top:-50px;right:-50px;width:190px;height:190px;border-radius:50%;background:radial-gradient(circle,rgba(56,189,248,.16),transparent 70%);pointer-events:none}
+.portal-sla-list{display:grid;gap:10px;position:relative;z-index:1}
+.portal-sla-item{display:flex;gap:11px;align-items:flex-start;padding:11px 13px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08)}
+.portal-sla-icon{width:34px;height:34px;border-radius:9px;background:rgba(200,50,40,.22);border:1px solid rgba(200,50,40,.4);display:flex;align-items:center;justify-content:center;font-size:16px;flex-shrink:0}
+.portal-sla-item strong{display:block;font-size:13px;color:#fff;margin-bottom:2px}
+.portal-sla-item span{display:block;font-size:12px;color:rgba(255,255,255,.68);line-height:1.45}
+.login-box{background:var(--panel);border-radius:20px;padding:28px;box-shadow:var(--shadow);border:1px solid var(--border)}
+.auth-toggle{display:grid;grid-template-columns:1fr 1fr;gap:8px;background:var(--panel-soft);padding:5px;border-radius:12px;margin-bottom:18px;border:1px solid var(--border)}
+.auth-toggle-btn{padding:9px 12px;border:none;border-radius:9px;background:transparent;color:var(--gray);font-family:inherit;font-size:13px;font-weight:700;cursor:pointer;transition:all .2s}
+.auth-toggle-btn.active{background:var(--red);color:#fff}
+.user-summary-card{background:linear-gradient(135deg,#0a1628,#10264a);color:#fff;border-radius:16px;padding:22px;margin-bottom:18px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:14px}
+.user-summary-card h4{font-family:'Rajdhani',sans-serif;font-size:24px;margin-bottom:2px}
+.user-summary-card p{color:rgba(255,255,255,.72);font-size:13px}
+.my-rma-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.my-rma-card{background:var(--panel-soft);border:1px solid var(--border);border-radius:14px;padding:16px;display:flex;flex-direction:column;gap:8px}
+
+/* ADMIN DASHBOARD */
+.admin-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px;flex-wrap:wrap;gap:10px}
+.admin-badge{background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:5px 12px;border-radius:8px;font-size:11.5px;font-weight:700}
+.admin-stats-row{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}
+.admin-stat-box{background:var(--panel-soft);border:1px solid var(--border);border-radius:12px;padding:14px;text-align:center}
+.admin-toolbar{display:grid;grid-template-columns:1fr 200px;gap:10px;margin-bottom:16px}
+.rma-list-item{background:var(--panel-soft);border:1px solid var(--border);border-radius:14px;padding:16px;margin-bottom:10px;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;transition:all .25s}
+.rma-list-item:hover{border-color:var(--red)}
+.rli-id{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;color:var(--heading)}
+.rli-customer{font-size:12.5px;color:var(--gray)}
+.rli-device{font-size:13px;font-weight:600;color:var(--heading);margin:3px 0}
+.rli-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn-sm{padding:7px 13px;border-radius:8px;font-size:12px;font-weight:700;border:none;cursor:pointer;transition:all .2s;font-family:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:4px}
+.btn-edit{background:var(--blue);color:#fff}
+.btn-edit:hover{opacity:.9}
+.btn-delete{background:rgba(192,57,43,.12);color:var(--red);border:1px solid rgba(192,57,43,.32)}
+.btn-delete:hover{background:var(--red);color:#fff}
+.btn-cms{background:rgba(0,180,216,.14);color:var(--blue);border:1px solid rgba(0,180,216,.35)}
+
+/* MODAL */
+.edit-modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:3000;display:flex;align-items:center;justify-content:center;padding:15px;opacity:0;pointer-events:none;transition:opacity .25s}
+.edit-modal-overlay.open{opacity:1;pointer-events:auto}
+.edit-modal{background:var(--panel);color:var(--heading);border:1px solid var(--border);border-radius:18px;max-width:580px;width:100%;padding:26px;max-height:90vh;overflow-y:auto}
+.edit-modal h3{font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;color:var(--heading);margin-bottom:14px}
+.bill-upload-box{background:var(--panel-soft);border:1.5px dashed rgba(39,174,96,.5);border-radius:12px;padding:13px;margin-top:4px}
+.modal-actions{display:flex;gap:10px;margin-top:16px;flex-wrap:wrap}
+.btn-save{background:var(--green);color:#fff;padding:11px 22px;border-radius:22px;font-weight:700;font-size:13px;border:none;cursor:pointer;font-family:inherit}
+.btn-cancel{background:var(--panel-soft);color:var(--heading);padding:11px 22px;border-radius:22px;font-weight:700;font-size:13px;border:1px solid var(--border);cursor:pointer;font-family:inherit}
+
+/* FOOTER (Merged with Tech Canvas Bridge) */
+footer{background:linear-gradient(180deg,#040914 0%,#020810 45%,#010308 100%);padding:0 5% 26px;text-align:center;border-top:none;margin-top:auto}
+.footer-links{display:flex;justify-content:center;flex-wrap:wrap;gap:14px 20px;margin-bottom:10px}
+.footer-links a,.footer-links button{color:rgba(255,255,255,.72);text-decoration:none;font-size:12px;font-weight:600;background:none;border:none;cursor:pointer;font-family:inherit;padding:0;transition:color .2s}
+.footer-links a:hover,.footer-links button:hover{color:var(--accent)}
+footer p{color:rgba(255,255,255,.46);font-size:12px}
+footer span{color:#e74c3c}
+
+@media(max-width:1024px){
+  .nav-links{display:none}
+  .hamburger{display:flex}
+}
+@media(max-width:900px){
+  .tr-info-grid{grid-template-columns:repeat(2,1fr)}
+  .auth-split,.my-rma-grid{grid-template-columns:1fr}
+}
+@media(max-width:768px){
+  .rma-tabs{grid-template-columns:1fr}
+  .rma-form-grid,.admin-toolbar{grid-template-columns:1fr}
+  .rma-card,.login-box{padding:22px 16px}
+}
+@media(max-width:600px){
+  .admin-stats-row{grid-template-columns:repeat(2,1fr)}
+  .rma-list-item{grid-template-columns:1fr}
+}
+@media(max-width:480px){
+  .nav-brand-sub{display:none}
+  .nav-brand-text{font-size:15.5px}
+  .tr-info-grid{grid-template-columns:1fr}
+  .step-dot{width:30px;height:30px;font-size:13px}
+  .progress-stepper::before,.progress-line{top:15px}
+  .step-lbl{font-size:9px;max-width:48px}
+}
+</style>
+<link rel="stylesheet" href="./glass-ui.css?v=20261225g">
+</head>
+<body data-theme="dark">
+
+<!-- NAV -->
+<nav id="navbar">
+  <a href="./index.html#home" class="nav-brand">
+    <div class="nav-logo">
+      <svg width="38" height="38" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+        <circle cx="50" cy="50" r="48" fill="white" stroke="#c0392b" stroke-width="3"/>
+        <path d="M 16 40 Q 50 6 84 40" fill="none" stroke="#c0392b" stroke-width="7" stroke-linecap="round"/>
+        <text x="9" y="74" font-family="Arial Black,sans-serif" font-weight="900" font-size="38" fill="#1a1a1a">A</text>
+        <text x="52" y="74" font-family="Arial Black,sans-serif" font-weight="900" font-size="38" fill="#c0392b">P</text>
+        <line x1="50" y1="28" x2="54" y2="82" stroke="#c0392b" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <div>
+      <div class="nav-brand-text">A.P.<span>ENTERPRISES</span></div>
+      <span class="nav-brand-sub">IT Solutions Since 2016</span>
+    </div>
+  </a>
+  <ul class="nav-links">
+    <li><a href="./index.html#home">Home</a></li>
+    <li><a href="./index.html#about">About</a></li>
+    <li><a href="./index.html#services">Services</a></li>
+    <li><a href="./clients-details.html">Clients</a></li>
+    <li><a href="./rma.html" class="nav-rma">🔧 RMA Portal</a></li>
+    <li><a href="./index.html#location">Location</a></li>
+    <li><a href="./index.html#contact" class="nav-cta">Contact</a></li>
+  </ul>
+  <div class="nav-actions">
+    <button class="ap-auth-btn" type="button" data-auth-trigger="login">🔐 Login / Sign Up</button>
+    <button class="theme-toggle" id="themeToggle" type="button" aria-label="Toggle light and dark mode">☀️</button>
+    <button class="hamburger" id="hamburger" type="button" aria-label="Toggle navigation menu" aria-expanded="false"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<div class="mobile-menu" id="mobileMenu">
+  <a href="./index.html#home">Home</a>
+  <a href="./index.html#about">About</a>
+  <a href="./index.html#services">Services</a>
+  <a href="./clients-details.html">Client Directory</a>
+  <a href="./rma.html" class="m-rma">🔧 RMA Portal</a>
+  <a href="./index.html#location">Location</a>
+  <a href="./index.html#contact" class="m-cta">Contact</a>
+  <button type="button" class="m-auth" data-auth-trigger="login" onclick="closeMobile()">🔐 Login / Sign Up</button>
+</div>
+
+<main class="rma-main">
+  <header class="rma-header">
+    <div class="rma-eyebrow">Service &amp; Repair Portal</div>
+    <h1>🔧 RMA <span>Tracking System</span></h1>
+    <p>Register repairs, track progress in real time, download completed service bills, and manage updates from one unified portal.</p>
+  </header>
+
+  <div class="rma-shell">
+    <div class="rma-tabs" role="tablist">
+      <button type="button" class="rma-tab active" data-tab="track">🔍 Track RMA</button>
+      <button type="button" class="rma-tab" data-tab="register">📝 Register RMA</button>
+      <button type="button" class="rma-tab" data-tab="account" id="portalMainTabBtn">👤 Login / Dashboard</button>
+    </div>
+
+    <!-- TRACK PANEL -->
+    <section class="rma-panel active" id="rma-track">
+      <div class="rma-card">
+        <h3>🔍 Track Your RMA</h3>
+        <div class="rma-form-grid">
+          <div class="rma-form-group">
+            <label class="rma-label" for="track-id">RMA ID or User ID</label>
+            <input class="rma-input" id="track-id" placeholder="e.g. RMA-2024-0001 or USER-001" type="text" maxlength="40">
+          </div>
+          <div class="rma-form-group" style="justify-content:flex-end">
+            <label class="rma-label">&nbsp;</label>
+            <button type="button" class="rma-submit" id="trackBtn">🔍 Track Now</button>
+          </div>
+        </div>
+        <div class="track-hints">
+          <span class="track-hint-label">Sample IDs:</span>
+          <button type="button" class="hint-chip" data-sample-id="RMA-2024-0001">RMA-2024-0001</button>
+          <button type="button" class="hint-chip" data-sample-id="RMA-2024-0002">RMA-2024-0002</button>
+          <button type="button" class="hint-chip" data-sample-id="RMA-2024-0003">RMA-2024-0003 (Ready + Bill)</button>
+        </div>
+        <div class="rma-msg" id="track-msg"></div>
+        <div class="track-result" id="trackResult"></div>
+      </div>
+    </section>
+
+    <!-- REGISTER PANEL -->
+    <section class="rma-panel" id="rma-register">
+      <div class="rma-card">
+        <h3>📝 Register New RMA</h3>
+        <div id="rmaRegisterAuthGate" style="background:rgba(200,50,40,.08);border:1.5px solid rgba(200,50,40,.28);border-radius:14px;padding:22px;text-align:center;margin-bottom:14px">
+          <div style="font-size:32px;margin-bottom:8px">🔒</div>
+          <h4 style="font-family:'Rajdhani',sans-serif;font-size:21px;margin-bottom:6px;color:var(--heading)">Account Verification Required</h4>
+          <p style="font-size:13.5px;color:var(--gray);max-width:480px;margin:0 auto 14px;line-height:1.6">To prevent fake entries and ensure you receive automatic <strong>WhatsApp &amp; Email updates</strong> on your registered number, please create an account or sign in first.</p>
+          <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap">
+            <button type="button" class="rma-submit" id="gateSignupBtn" style="margin-top:0">✨ Create Account (CAPTCHA + OTP)</button>
+            <button type="button" id="gateLoginBtn" style="padding:10px 18px;border-radius:10px;border:1.5px solid var(--border);background:var(--panel-soft);color:var(--heading);font-weight:700;font-size:13px;cursor:pointer;font-family:inherit">🔐 Already Have Account? Login</button>
+          </div>
+        </div>
+        <div id="rmaRegisterFormWrap" style="display:none">
+        <div class="rma-form-grid">
+          <div class="rma-form-group"><label class="rma-label" for="reg-name">Customer Name *</label><input class="rma-input" id="reg-name" placeholder="Full Name" type="text" maxlength="80"></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-phone">Phone Number (WhatsApp) *</label><input class="rma-input" id="reg-phone" placeholder="10-digit mobile number" type="tel" maxlength="20"></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-email">Email Address</label><input class="rma-input" id="reg-email" placeholder="email@example.com" type="email" maxlength="120"></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-device">Device Type *</label>
+            <select class="rma-input" id="reg-device">
+              <option value="" disabled selected>Select Device</option>
+              <option>Cisco Switch</option><option>Router</option><option>Access Point</option>
+              <option>CCTV Camera</option><option>DVR</option><option>NVR</option>
+              <option>Laptop</option><option>Desktop</option><option>Motherboard</option>
+              <option>UPS / SMPS</option><option>Printer</option><option>Other</option>
+            </select>
+          </div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-brand">Brand / Model</label><input class="rma-input" id="reg-brand" placeholder="e.g. Cisco SG200-26P" type="text" maxlength="80"></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-serial">Serial Number</label><input class="rma-input" id="reg-serial" placeholder="Device Serial No." type="text" maxlength="60"></div>
+          <div class="rma-form-group full"><label class="rma-label" for="reg-problem">Problem Description *</label><textarea class="rma-input" id="reg-problem" placeholder="Describe the issue in detail..." rows="3" maxlength="1000"></textarea></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-contact">Preferred Contact</label>
+            <select class="rma-input" id="reg-contact"><option>WhatsApp</option><option>Phone Call</option><option>Email</option></select>
+          </div>
+          <div class="rma-form-group" style="justify-content:flex-end">
+            <label class="rma-label">&nbsp;</label>
+            <button type="button" class="rma-submit" id="reg-btn"><span id="reg-btn-txt">Register RMA 📋</span></button>
+          </div>
+        </div>
+        </div>
+        <div class="rma-msg" id="reg-msg"></div>
+      </div>
+    </section>
+
+    <!-- UNIFIED ACCOUNT / LOGIN / CUSTOMER OR ADMIN DASHBOARD PANEL -->
+    <section class="rma-panel" id="rma-account">
+      <!-- Logged Out: Single Unified Login / Sign Up / Reset Password for both Customers & Admins -->
+      <div id="portalLoggedOutView">
+        <div class="auth-split">
+          <div class="login-box">
+            <div class="auth-toggle">
+              <button type="button" class="auth-toggle-btn active" data-portal-auth="login">🔐 Login</button>
+              <button type="button" class="auth-toggle-btn" data-portal-auth="signup">✨ Sign Up</button>
+            </div>
+            <form id="portalLoginForm">
+              <div class="rma-form-group" style="margin-bottom:12px">
+                <label class="rma-label" for="p-login-id">Email, Phone, or Account ID</label>
+                <input class="rma-input" id="p-login-id" type="text" placeholder="Enter registered email, mobile, or ID" autocomplete="username" required>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:10px">
+                <label class="rma-label" for="p-login-pw">Password</label>
+                <input class="rma-input" id="p-login-pw" type="password" placeholder="Enter password" autocomplete="current-password" required>
+              </div>
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:12.5px">
+                <span style="color:var(--gray)">Secure portal access</span>
+                <button type="button" id="portalOpenResetBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-family:inherit;font-size:12.5px">Reset Password →</button>
+              </div>
+              <button type="submit" class="rma-submit" style="width:100%">Sign In 🔓</button>
+            </form>
+            <form id="portalSignupForm" style="display:none">
+              <div id="pSignupStep1">
+                <div class="rma-form-group" style="margin-bottom:10px">
+                  <label class="rma-label" for="p-reg-name">Full Name *</label>
+                  <input class="rma-input" id="p-reg-name" type="text" placeholder="Full Name" autocomplete="name" required>
+                </div>
+                <div class="rma-form-group" style="margin-bottom:10px">
+                  <label class="rma-label" for="p-reg-phone">Phone Number (For SMS OTP) *</label>
+                  <input class="rma-input" id="p-reg-phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel" required>
+                </div>
+                <div class="rma-form-group" style="margin-bottom:10px">
+                  <label class="rma-label" for="p-reg-email">Email Address *</label>
+                  <input class="rma-input" id="p-reg-email" type="email" placeholder="you@example.com" autocomplete="email" required>
+                </div>
+                <div class="rma-form-group" style="margin-bottom:10px">
+                  <label class="rma-label" for="p-reg-pw">Password * (8+ chars, letters &amp; numbers)</label>
+                  <input class="rma-input" id="p-reg-pw" type="password" placeholder="Create password" autocomplete="new-password" required>
+                </div>
+                <div class="rma-form-group" style="margin-bottom:10px">
+                  <label class="rma-label" for="p-reg-pw2">Confirm Password *</label>
+                  <input class="rma-input" id="p-reg-pw2" type="password" placeholder="Re-enter password" autocomplete="new-password" required>
+                </div>
+                <div class="rma-form-group" style="margin-bottom:13px">
+                  <label class="rma-label" for="p-reg-captcha">Security Verification (CAPTCHA) *</label>
+                  <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap">
+                    <canvas id="pCaptchaCanvas" width="168" height="44" style="border-radius:8px;border:1px solid var(--border);background:#f1f5f9"></canvas>
+                    <button type="button" id="pRefreshCaptchaBtn" style="padding:8px 11px;border-radius:8px;border:1px solid var(--border);background:var(--panel-soft);color:var(--heading);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">🔄 Refresh</button>
+                  </div>
+                  <input class="rma-input" id="p-reg-captcha" type="text" placeholder="Enter 6-character code above" autocomplete="off" required>
+                </div>
+                <button type="submit" class="rma-submit" style="width:100%">Verify &amp; Send SMS OTP 📱</button>
+              </div>
+              <div id="pSignupStep2" style="display:none">
+                <div id="pOtpHintBox" style="background:rgba(2,132,199,.1);border:1px solid rgba(2,132,199,.28);border-radius:10px;padding:11px 13px;font-size:12.5px;color:var(--heading);margin-bottom:12px;line-height:1.55"></div>
+                <div class="rma-form-group" style="margin-bottom:13px">
+                  <label class="rma-label" for="p-reg-otp">Enter 6-Digit SMS OTP *</label>
+                  <input class="rma-input" id="p-reg-otp" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" autocomplete="one-time-code">
+                </div>
+                <div style="display:flex;gap:8px;flex-wrap:wrap">
+                  <button type="button" id="pVerifyOtpBtn" class="rma-submit" style="flex:1">Verify OTP &amp; Create Account ✨</button>
+                  <button type="button" id="pResendOtpBtn" style="padding:10px 13px;border-radius:10px;border:1px solid var(--border);background:var(--panel-soft);color:var(--heading);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Resend OTP</button>
+                  <button type="button" id="pBackStep1Btn" style="padding:10px 13px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--gray);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">← Back</button>
+                </div>
+              </div>
+            </form>
+            <form id="portalResetForm" style="display:none">
+              <div class="rma-form-group" style="margin-bottom:11px">
+                <label class="rma-label" for="p-rst-type">Account Type</label>
+                <select class="rma-input" id="p-rst-type">
+                  <option value="customer">Customer Account</option>
+                  <option value="admin">Admin Account</option>
+                </select>
+              </div>
+              <div id="pRstCustomerFields">
+                <div class="rma-form-group" style="margin-bottom:11px">
+                  <label class="rma-label" for="p-rst-email">Registered Email *</label>
+                  <input class="rma-input" id="p-rst-email" type="email" placeholder="you@example.com">
+                </div>
+                <div class="rma-form-group" style="margin-bottom:11px">
+                  <label class="rma-label" for="p-rst-phone">Registered Phone *</label>
+                  <input class="rma-input" id="p-rst-phone" type="tel" placeholder="10-digit mobile number">
+                </div>
+              </div>
+              <div id="pRstAdminFields" style="display:none">
+                <div class="ap-auth-field" style="margin-bottom:11px">
+                  <label class="rma-label" for="p-rst-admid">Authorized ID *</label>
+                  <input class="rma-input" id="p-rst-admid" type="text" placeholder="Enter Account ID">
+                </div>
+                <div class="rma-form-group" style="margin-bottom:11px">
+                  <label class="rma-label" for="p-rst-admcur">Current Password *</label>
+                  <input class="rma-input" id="p-rst-admcur" type="password" placeholder="Current password">
+                </div>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:11px">
+                <label class="rma-label" for="p-rst-pw">New Password * (8+ chars, letters &amp; numbers)</label>
+                <input class="rma-input" id="p-rst-pw" type="password" placeholder="New password" autocomplete="new-password" required>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:14px">
+                <label class="rma-label" for="p-rst-pw2">Confirm New Password *</label>
+                <input class="rma-input" id="p-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password" required>
+              </div>
+              <button type="submit" class="rma-submit" style="width:100%">Update Password 🔑</button>
+              <div style="text-align:center;margin-top:10px">
+                <button type="button" id="portalBackLoginBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-family:inherit;font-size:12.5px">← Back to Login</button>
+              </div>
+            </form>
+            <div class="rma-msg" id="portal-auth-msg"></div>
+          </div>
+
+          <aside class="portal-side-card" aria-label="Service Assurance">
+            <div>
+              <div style="display:inline-flex;align-items:center;gap:7px;padding:4px 11px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.35);color:#86efac;font-size:10.5px;font-weight:800;letter-spacing:.9px;text-transform:uppercase;margin-bottom:10px">
+                <span style="width:7px;height:7px;border-radius:50%;background:#22c55e;display:inline-block"></span>
+                Nehru Place Service Desk
+              </div>
+              <h3 style="font-family:'Rajdhani',sans-serif;font-size:25px;color:#fff;margin-bottom:4px;line-height:1.15">Transparent Repair &amp; Service Desk</h3>
+              <p style="font-size:12.5px;color:rgba(255,255,255,.68);line-height:1.55">Manage all your hardware repairs, AMC tickets, and completed invoices in one place.</p>
+            </div>
+            <div class="portal-sla-list">
+              <div class="portal-sla-item"><div class="portal-sla-icon">⚡</div><div><strong>24-Hour Priority Diagnosis</strong><span>Fast inspection for switches, routers, NVRs, CCTV &amp; servers.</span></div></div>
+              <div class="portal-sla-item"><div class="portal-sla-icon">🧾</div><div><strong>Digital GST Invoice Vault</strong><span>Download verified PDF/image bills once your ticket is ready.</span></div></div>
+              <div class="portal-sla-item"><div class="portal-sla-icon">📲</div><div><strong>Instant Stage Notifications</strong><span>Real-time updates via WhatsApp &amp; Email at every repair step.</span></div></div>
+            </div>
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding-top:10px;border-top:1px solid rgba(255,255,255,.1)">
+              <div style="font-size:12.5px;font-weight:700;color:rgba(255,255,255,.82)">Support Helpline: <a href="tel:9891375767" style="color:#38bdf8;font-weight:800;text-decoration:none">+91 98913 75767</a></div>
+              <a href="./index.html#home" style="font-size:12px;font-weight:700;color:#fca5a5;text-decoration:none">← Back to Home</a>
+            </div>
+          </aside>
+        </div>
+      </div>
+
+      <!-- Logged In Customer View -->
+      <div id="portalCustomerView" style="display:none">
+        <div class="user-summary-card">
+          <div>
+            <h4 id="portalUserName">Welcome</h4>
+            <p id="portalUserMeta"></p>
+          </div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap">
+            <button type="button" class="rma-submit" style="margin-top:0" id="portalNewRMABtn">+ Register New RMA</button>
+            <button type="button" class="btn-cancel" id="portalLogoutBtn">Logout</button>
+          </div>
+        </div>
+        <div class="rma-card">
+          <h3>📋 My Registered RMAs</h3>
+          <div id="portalMyRMAs" class="my-rma-grid"></div>
+        </div>
+      </div>
+
+      <!-- Logged In Admin View (Same Login Place!) -->
+      <div id="portalAdminView" style="display:none">
+        <div class="rma-card">
+          <div class="admin-header">
+            <div>
+              <h3 style="margin:0">⚙️ Admin Dashboard</h3>
+              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Manage RMAs, upload completion bills, edit site branding &amp; clients.</p>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <span class="admin-badge" id="admin-role-badge">Admin</span>
+              <button type="button" class="btn-sm btn-cms" id="openCmsFromAdminBtn">🛠️ Edit Site &amp; Logo</button>
+              <button type="button" class="btn-sm btn-cms" id="openClientsFromAdminBtn">🏢 Manage Clients</button>
+              <button type="button" class="btn-sm btn-cms" id="openAdminsFromAdminBtn" style="display:none">👥 Admin Accounts</button>
+              <button type="button" class="btn-sm btn-cms" id="openIntegrationsFromAdminBtn" style="display:none">🔌 SMTP / WhatsApp / Telegram</button>
+              <button type="button" class="btn-sm btn-cms" id="openDomainFromAdminBtn" style="display:none">🌐 Domain &amp; DNS</button>
+              <button type="button" id="adminLogoutBtn" style="background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Logout</button>
+            </div>
+          </div>
+          <div class="admin-stats-row" id="admin-stats-row"></div>
+          <div class="admin-toolbar">
+            <input class="rma-input" id="admin-search" type="search" placeholder="Search by RMA ID, customer name, phone, or device...">
+            <select class="rma-input" id="admin-filter-status">
+              <option value="all">All Statuses</option>
+              <option value="received">Received</option>
+              <option value="diagnosed">Diagnosed</option>
+              <option value="repairing">Repairing</option>
+              <option value="quality">Quality Check</option>
+              <option value="ready">Ready</option>
+              <option value="delivered">Delivered</option>
+            </select>
+          </div>
+          <div id="rma-admin-list"></div>
+          <div class="rma-msg" id="admin-action-msg"></div>
+        </div>
+
+        <!-- Customer Enquiries & Service Requests Inbox (Admin) -->
+        <div class="rma-card" id="adminContactsCard" style="margin-top:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+            <div>
+              <h3 style="margin:0">📩 Enquiries &amp; Service Requests</h3>
+              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Messages submitted via Contact Us &amp; Service Request forms stored in the database.</p>
+            </div>
+            <button type="button" id="refreshContactsBtn" class="btn-sm btn-edit">↻ Refresh</button>
+          </div>
+          <div id="adminContactsList"><p style="font-size:13px;color:var(--gray)">Loading enquiries…</p></div>
+        </div>
+
+        <!-- Inline Form UI for SMTP, WhatsApp API & Telegram Setup (Super Admin) -->
+        <div class="rma-card" id="adminIntegrationsCard" style="display:none;margin-top:18px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:14px">
+            <div>
+              <h3 style="margin:0">🔌 SMTP, WhatsApp API &amp; Telegram Setup</h3>
+              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Configure automated RMA &amp; Enquiry notifications right from this form (saved securely in system settings).</p>
+            </div>
+            <button type="button" id="rmaIntSaveAllBtn" class="rma-submit" style="margin-top:0">💾 Save All Notification Settings</button>
+          </div>
+          <div class="rma-form-grid" style="gap:16px">
+            <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--panel-soft)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <strong style="font-size:14px">✉️ SMTP Email</strong>
+                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rmaIntSmtpEnabled"> Enable</label>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntSmtpHost">SMTP Host</label><input class="rma-input" id="rmaIntSmtpHost" placeholder="smtp.gmail.com"></div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                <div class="rma-form-group"><label class="rma-label" for="rmaIntSmtpPort">Port</label><input class="rma-input" id="rmaIntSmtpPort" type="number" placeholder="465"></div>
+                <div class="rma-form-group" style="justify-content:flex-end"><label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;padding:10px 4px;cursor:pointer"><input type="checkbox" id="rmaIntSmtpSecure" checked> SSL/TLS</label></div>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntSmtpUser">SMTP Email / User</label><input class="rma-input" id="rmaIntSmtpUser" placeholder="apenterprises333@gmail.com"></div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntSmtpPass">SMTP / App Password</label><input class="rma-input" id="rmaIntSmtpPass" type="password" placeholder="App password"></div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntSmtpFrom">From Email</label><input class="rma-input" id="rmaIntSmtpFrom" placeholder="apenterprises333@gmail.com"></div>
+              <div class="rma-form-group" style="margin-bottom:10px"><label class="rma-label" for="rmaIntSmtpAdmin">Admin Alert Email</label><input class="rma-input" id="rmaIntSmtpAdmin" placeholder="apenterprises333@gmail.com"></div>
+              <button type="button" id="rmaTestSmtpBtn" class="btn-sm btn-edit" style="width:100%;padding:8px">🧪 Send Test Email</button>
+            </div>
+
+            <div style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--panel-soft)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <strong style="font-size:14px">💬 WhatsApp API</strong>
+                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rmaIntWpEnabled"> Enable</label>
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+                <div class="rma-form-group"><label class="rma-label" for="rmaIntWpProvider">Provider</label><select class="rma-input" id="rmaIntWpProvider"><option value="meta">Meta Cloud API</option><option value="webhook">Webhook Gateway</option></select></div>
+                <div class="rma-form-group"><label class="rma-label" for="rmaIntWpAdminPhone">Admin WhatsApp</label><input class="rma-input" id="rmaIntWpAdminPhone" placeholder="9891375767"></div>
+              </div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntWpPhoneId">Meta Phone Number ID</label><input class="rma-input" id="rmaIntWpPhoneId" placeholder="Phone Number ID"></div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntWpToken">Meta Access Token</label><input class="rma-input" id="rmaIntWpToken" type="password" placeholder="EAA..."></div>
+              <div class="rma-form-group" style="margin-bottom:8px"><label class="rma-label" for="rmaIntWpWebhookUrl">Webhook URL (Optional)</label><input class="rma-input" id="rmaIntWpWebhookUrl" placeholder="https://api.example.com/wp"></div>
+              <div class="rma-form-group" style="margin-bottom:10px"><label class="rma-label" for="rmaIntWpWebhookToken">Webhook Token</label><input class="rma-input" id="rmaIntWpWebhookToken" type="password" placeholder="Optional bearer token"></div>
+              <button type="button" id="rmaTestWpBtn" class="btn-sm" style="width:100%;padding:8px;background:#16a34a;color:#fff">🧪 Send Test WhatsApp</button>
+            </div>
+
+            <div class="rma-form-group full" style="padding:14px;border-radius:14px;border:1px solid var(--border);background:var(--panel-soft)">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <strong style="font-size:14px">✈️ Telegram Bot Alerts</strong>
+                <label style="font-size:12px;font-weight:700;display:flex;align-items:center;gap:6px;cursor:pointer"><input type="checkbox" id="rmaIntTgEnabled"> Enable</label>
+              </div>
+              <div class="rma-form-grid">
+                <div class="rma-form-group"><label class="rma-label" for="rmaIntTgToken">Bot Token (@BotFather)</label><input class="rma-input" id="rmaIntTgToken" type="password" placeholder="123456789:AA..."></div>
+                <div class="rma-form-group"><label class="rma-label" for="rmaIntTgChatId">Chat / Group ID</label><input class="rma-input" id="rmaIntTgChatId" placeholder="-1001234567890"></div>
+              </div>
+              <div style="margin-top:10px;display:flex;justify-content:flex-end">
+                <button type="button" id="rmaTestTgBtn" class="btn-sm btn-cms" style="padding:8px 16px">🧪 Send Test Telegram</button>
+              </div>
+            </div>
+          </div>
+          <div class="rma-msg" id="rmaIntFormMsg"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+</main>
+
+<!-- EDIT MODAL -->
+<div class="edit-modal-overlay" id="editModal">
+  <div class="edit-modal" role="dialog" aria-modal="true">
+    <h3>✏️ Update RMA — <span id="edit-rma-id-lbl"></span></h3>
+    <div class="rma-form-grid">
+      <div class="rma-form-group"><label class="rma-label" for="edit-status">Status</label>
+        <select class="rma-input" id="edit-status">
+          <option value="received">Received</option>
+          <option value="diagnosed">Diagnosed</option>
+          <option value="repairing">Repairing</option>
+          <option value="quality">Quality Check</option>
+          <option value="ready">Ready for Pickup (Completed)</option>
+          <option value="delivered">Delivered (Completed)</option>
+        </select>
+      </div>
+      <div class="rma-form-group"><label class="rma-label" for="edit-eta">Estimated Days</label><input class="rma-input" id="edit-eta" placeholder="e.g. 3" type="number" min="0"></div>
+      <div class="rma-form-group"><label class="rma-label" for="edit-tech">Technician Name</label><input class="rma-input" id="edit-tech" placeholder="Assigned Technician" type="text" maxlength="80"></div>
+      <div class="rma-form-group"><label class="rma-label" for="edit-cost">Repair Cost (₹)</label><input class="rma-input" id="edit-cost" placeholder="0" type="number" min="0"></div>
+      <div class="rma-form-group full"><label class="rma-label" for="edit-notes">Progress Notes</label><textarea class="rma-input" id="edit-notes" placeholder="What has been done / what's pending..." rows="3" maxlength="1000"></textarea></div>
+
+      <!-- Bill Upload Section (Shown for Ready / Delivered completed statuses) -->
+      <div class="rma-form-group full" id="editBillSection" style="display:none">
+        <label class="rma-label">🧾 Customer Bill / Invoice Upload (Completed RMA)</label>
+        <div class="bill-upload-box">
+          <div class="rma-form-grid" style="gap:10px">
+            <div class="rma-form-group">
+              <label class="rma-label" for="edit-bill-no">Invoice / Bill No.</label>
+              <input class="rma-input" id="edit-bill-no" type="text" placeholder="e.g. INV-2026-014" maxlength="40">
+            </div>
+            <div class="rma-form-group">
+              <label class="rma-label" for="edit-bill-file">Upload Bill (PDF / Image, max 1.5 MB)</label>
+              <input class="rma-input" id="edit-bill-file" type="file" accept=".pdf,image/*" style="padding:8px">
+            </div>
+          </div>
+          <div id="editBillCurrent" style="margin-top:8px;font-size:12.5px;display:flex;align-items:center;gap:10px;flex-wrap:wrap"></div>
+        </div>
+      </div>
+
+      <div class="rma-form-group full">
+        <label style="display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;cursor:pointer">
+          <input type="checkbox" id="edit-auto-wp" checked>
+          <span>💬 Open WhatsApp notification draft on save &amp; send Gmail alert</span>
+        </label>
+      </div>
+    </div>
+    <div class="modal-actions">
+      <button type="button" class="btn-save" id="saveEditBtn">💾 Save &amp; Notify Customer</button>
+      <button type="button" class="btn-cancel" id="cancelEditBtn">Cancel</button>
+    </div>
+  </div>
+</div>
+
+<footer id="siteFooter"></footer>
+
+<script src="./auth.js?v=20261206h" defer></script>
+<script src="./site-data.js?v=20261206h" defer></script>
+<script src="./tech-fx.js?v=20261206h" defer></script>
+<script>
+const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
+
+function createSampleInvoiceSvgUrl(rmaId, customer, device, cost) {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="680" height="420" viewBox="0 0 680 420">
+    <rect width="680" height="420" fill="#ffffff"/>
+    <rect width="680" height="84" fill="#0a1628"/>
+    <text x="32" y="42" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff">A.P. ENTERPRISES — SERVICE INVOICE</text>
+    <text x="32" y="66" font-family="Arial,sans-serif" font-size="13" fill="#00b4d8">208 Raja House, Nehru Place, New Delhi | GSTIN: 07BXNPS063Q12ZR</text>
+    <text x="32" y="130" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#0a1628">RMA ID: ${rmaId}</text>
+    <text x="32" y="160" font-family="Arial,sans-serif" font-size="15" fill="#333333">Customer: ${customer}</text>
+    <text x="32" y="188" font-family="Arial,sans-serif" font-size="15" fill="#333333">Device: ${device}</text>
+    <line x1="32" y1="220" x2="648" y2="220" stroke="#d0e4f7" stroke-width="2"/>
+    <text x="32" y="260" font-family="Arial,sans-serif" font-size="18" font-weight="bold" fill="#c0392b">Total Repair Amount: Rs. ${cost}</text>
+    <text x="32" y="300" font-family="Arial,sans-serif" font-size="14" fill="#27ae60">Status: COMPLETED — THANK YOU FOR CHOOSING A.P. ENTERPRISES</text>
+  </svg>`;
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+
+let rmaDB = [];
+try { rmaDB = JSON.parse(localStorage.getItem('rmaDB') || '[]'); } catch { rmaDB = []; }
+if (!Array.isArray(rmaDB) || !rmaDB.length) {
+  rmaDB = [
+    {rmaId:'RMA-2024-0001',userId:'USER-001',customerName:'Rajesh Kumar',phone:'9812345678',email:'rajesh@example.com',deviceType:'Cisco Switch',brand:'Cisco SG200-26P',serialNumber:'FOC1234X5YZ',problem:'Ports 1-4 not working after power surge',status:'repairing',technician:'Lalan Singh',estimatedDays:3,repairCost:2500,notes:'Power module replaced. Testing in progress.',createdAt:'2024-12-10'},
+    {rmaId:'RMA-2024-0002',userId:'USER-002',customerName:'Priya Sharma',phone:'9876543210',email:'priya@school.org',deviceType:'DVR',brand:'Hikvision DS-7208HQHI',serialNumber:'HIK2024001',problem:'No video feed on channels 3,4,5',status:'quality',technician:'Rahul Verma',estimatedDays:1,repairCost:1800,notes:'Video decoder chip replaced. Final QC running.',createdAt:'2024-12-12'},
+    {rmaId:'RMA-2024-0003',userId:'USER-003',customerName:'Amit Verma',phone:'8765432109',email:'amit@tns.com',deviceType:'Laptop',brand:'Dell Inspiron 15',serialNumber:'DL2024003XY',problem:'Screen flickering and keyboard not responding',status:'ready',technician:'Suresh Tiwari',estimatedDays:0,repairCost:3200,notes:'Display cable and keyboard replaced. Ready for pickup!',createdAt:'2024-12-11',billNumber:'INV-2024-003',billFileName:'Invoice-RMA-2024-0003.svg',billDataUrl:createSampleInvoiceSvgUrl('RMA-2024-0003','Amit Verma','Dell Inspiron 15',3200)},
+    {rmaId:'RMA-2024-0004',userId:'USER-004',customerName:'Deepak Singh',phone:'7654321098',email:'deepak@bsystems.in',deviceType:'Router',brand:'Cisco RV340',serialNumber:'CRV340001',problem:'WAN failover not working, frequent disconnections',status:'diagnosed',technician:'Lalan Singh',estimatedDays:2,repairCost:0,notes:'Firmware corruption detected. Reflashing in progress.',createdAt:'2024-12-13'},
+    {rmaId:'RMA-2024-0005',userId:'USER-005',customerName:'Suresh Gupta',phone:'6543210987',email:'suresh@hotelsamrat.com',deviceType:'NVR',brand:'Hikvision DS-7616NI-I2',serialNumber:'HIK2024NVR5',problem:'Hard disk not detected, recordings missing',status:'received',technician:'',estimatedDays:4,repairCost:0,notes:'Device received. Initial inspection pending.',createdAt:'2024-12-14'}
+  ];
+  try { localStorage.setItem('rmaDB', JSON.stringify(rmaDB)); } catch {}
+}
+function saveDB() {
+  try { localStorage.setItem('rmaDB', JSON.stringify(rmaDB)); } catch {}
+}
+
+const STEPS=['received','diagnosed','repairing','quality','ready','delivered'];
+const STEP_LABELS=['Received','Diagnosed','Repairing','QC Check','Ready','Delivered'];
+const STEP_ICONS=['📥','🔍','🔧','✅','📦','🚚'];
+const STATUS_CLASS={received:'status-received',diagnosed:'status-diagnosed',repairing:'status-repairing',quality:'status-quality',ready:'status-ready',delivered:'status-delivered'};
+const STATUS_LABEL={received:'Received',diagnosed:'Diagnosed',repairing:'Repairing',quality:'QC Check',ready:'Ready ✅',delivered:'Delivered 🚚'};
+
+let editingRMAId = '';
+let pendingBillData = null;
+
+function isCompletedStatus(status) {
+  return status === 'ready' || status === 'delivered';
+}
+
+function buildWhatsAppUrl(rma) {
+  const digits = String(rma.phone || '').replace(/[^\d]/g, '').slice(-10);
+  const waPhone = digits.length === 10 ? `91${digits}` : digits;
+  const text = [
+    `*A.P. Enterprises — RMA Update*`,
+    `RMA ID: ${rma.rmaId}`,
+    `Customer: ${rma.customerName}`,
+    `Device: ${rma.deviceType} (${rma.brand || 'N/A'})`,
+    `Status: ${STATUS_LABEL[rma.status] || rma.status}`,
+    rma.technician ? `Technician: ${rma.technician}` : '',
+    rma.repairCost ? `Repair Cost: ₹${rma.repairCost}` : '',
+    rma.billNumber ? `Bill No: ${rma.billNumber}` : '',
+    rma.notes ? `Notes: ${rma.notes}` : ''
+  ].filter(Boolean).join('\n');
+  return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
+}
+
+function buildMailtoUrl(rma) {
+  const to = rma.email || 'apenterprises333@gmail.com';
+  const subject = `RMA Update: ${rma.rmaId} (${STATUS_LABEL[rma.status] || rma.status}) — A.P. Enterprises`;
+  const body = [
+    `Hello ${rma.customerName},`,
+    ``,
+    `Your RMA repair status has been updated:`,
+    `RMA ID: ${rma.rmaId}`,
+    `Device: ${rma.deviceType} - ${rma.brand || 'N/A'}`,
+    `Status: ${STATUS_LABEL[rma.status] || rma.status}`,
+    `Technician: ${rma.technician || 'Assigned'}`,
+    `Repair Cost: ${rma.repairCost ? 'Rs. ' + rma.repairCost : 'TBD'}`,
+    rma.billNumber ? `Invoice / Bill No: ${rma.billNumber}` : '',
+    `Notes: ${rma.notes || '—'}`,
+    ``,
+    `Regards,`,
+    `A.P. Enterprises | +91 98913 75767`
+  ].filter(Boolean).join('\n');
+  return `mailto:${encodeURIComponent(to)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
+function getBillDownloadHref(rma) {
+  if (rma.billDataUrl) return rma.billDataUrl;
+  if (window.APAuth && window.APAuth.hasLiveBackend() && rma.hasBill) {
+    return `${window.APAuth.getBackendUrl()}/api/rma/${encodeURIComponent(rma.rmaId)}/bill`;
+  }
+  return '';
+}
+
+function canViewFullPII(rma) {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!sess) return false;
+  if (sess.isAdmin) return true;
+  const sPhone = String(sess.phone || '').replace(/[^\d]/g, '').slice(-10);
+  const rPhone = String(rma.phone || '').replace(/[^\d]/g, '').slice(-10);
+  return sess.userId === rma.userId || (sPhone.length >= 10 && sPhone === rPhone);
+}
+
+function buildTrackResult(rma) {
+  const si = STEPS.indexOf(rma.status);
+  const ratio = si <= 0 ? 0 : Math.min(si / (STEPS.length - 1), 1);
+  const stepsHTML = STEPS.map((s, i) => {
+    const cls = i < si ? 'done' : i === si ? 'current' : 'pending';
+    return `<div class="step-item"><div class="step-dot ${cls}">${STEP_ICONS[i]}</div><div class="step-lbl ${cls}">${STEP_LABELS[i]}</div></div>`;
+  }).join('');
+  const showFull = canViewFullPII(rma);
+  const displayPhone = showFull ? rma.phone : (window.APAuth ? window.APAuth.maskPhone(rma.phone) : '******');
+  const billHref = getBillDownloadHref(rma);
+  const billBlock = isCompletedStatus(rma.status)
+    ? (billHref
+      ? `<div class="bill-banner">
+          <div>
+            <strong>🧾 Service Bill / Invoice Ready</strong>
+            <div style="font-size:12px;color:var(--gray);margin-top:2px">${rma.billNumber ? 'Invoice: ' + esc(rma.billNumber) + ' • ' : ''}${esc(rma.billFileName || 'Invoice')}</div>
+          </div>
+          <a class="bill-dl-btn" href="${esc(billHref)}" download="${esc(rma.billFileName || (rma.rmaId + '-Bill'))}">⬇️ Download Bill</a>
+        </div>`
+      : `<div class="tr-notes" style="margin-top:12px"><strong>🧾 Service Bill</strong>Repair completed. Admin has not uploaded the invoice file yet.</div>`)
+    : '';
+
+  return `
+    <div class="tr-header">
+      <div>
+        <div class="tr-id">${esc(rma.rmaId)}</div>
+        <div style="color:rgba(255,255,255,.55);font-size:11.5px;margin-top:2px">User ID: ${esc(rma.userId)}</div>
+      </div>
+      <span class="tr-status ${STATUS_CLASS[rma.status]||'status-received'}">${esc(STATUS_LABEL[rma.status]||rma.status)}</span>
+    </div>
+    <div class="tr-body">
+      <div class="progress-stepper">
+        <div class="progress-line" style="width:calc((100% - (100% / 6)) * ${ratio})"></div>
+        ${stepsHTML}
+      </div>
+      <div class="tr-info-grid">
+        <div class="tr-info-item"><label>Customer</label><span>${esc(rma.customerName)}</span></div>
+        <div class="tr-info-item"><label>Phone</label><span>${esc(displayPhone)}</span></div>
+        <div class="tr-info-item"><label>Device</label><span>${esc(rma.deviceType)} — ${esc(rma.brand||'N/A')}</span></div>
+        <div class="tr-info-item"><label>Serial No.</label><span>${esc(rma.serialNumber||'N/A')}</span></div>
+        <div class="tr-info-item"><label>Technician</label><span>${esc(rma.technician||'Pending Assignment')}</span></div>
+        <div class="tr-info-item"><label>ETA</label><span>${rma.estimatedDays?esc(rma.estimatedDays)+' day(s)':'TBD'}</span></div>
+        <div class="tr-info-item"><label>Repair Cost</label><span>${rma.repairCost?'₹'+esc(rma.repairCost):'TBD'}</span></div>
+        <div class="tr-info-item"><label>Registered</label><span>${rma.createdAt?new Date(rma.createdAt).toLocaleDateString('en-IN'):'N/A'}</span></div>
+      </div>
+      <div class="tr-notes"><strong>Problem Reported</strong>${esc(rma.problem)}</div>
+      ${rma.notes?`<div class="tr-notes"><strong>Technician Notes</strong>${esc(rma.notes)}</div>`:''}
+      ${billBlock}
+    </div>`;
+}
+
+async function trackRMA() {
+  const id = document.getElementById('track-id').value.trim().toUpperCase();
+  const msg = document.getElementById('track-msg');
+  const result = document.getElementById('trackResult');
+  msg.className = 'rma-msg';
+  msg.textContent = '';
+  result.className = 'track-result';
+  if (!id) {
+    msg.className = 'rma-msg error';
+    msg.textContent = '⚠ Please enter RMA ID or User ID.';
+    return;
+  }
+  let rma = null;
+  if (window.APAuth && window.APAuth.hasLiveBackend()) {
+    try {
+      const headers = {};
+      const sess = window.APAuth.getSession();
+      if (sess && sess.token) {
+        headers.Authorization = `Bearer ${sess.token}`;
+        if (sess.isAdmin) headers['x-admin-token'] = sess.token;
+      }
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/track/${encodeURIComponent(id)}`, { credentials: 'include', headers });
+      if (res.ok) rma = await res.json();
+    } catch {}
+  } else {
+    rma = rmaDB.find(r => String(r.rmaId).toUpperCase() === id || String(r.userId).toUpperCase() === id);
+  }
+  if (!rma) {
+    msg.className = 'rma-msg error';
+    msg.textContent = '❌ No RMA found with this ID. Check the ID and try again.';
+    return;
+  }
+  result.innerHTML = buildTrackResult(rma);
+  result.className = 'track-result show';
+}
+
+function getNextRMASeq() {
+  let max = 0;
+  rmaDB.forEach(r => {
+    const m = String(r.rmaId || '').match(/(\d+)$/);
+    if (m) max = Math.max(max, parseInt(m[1], 10));
+  });
+  return max + 1;
+}
+
+async function registerRMA() {
+  const session = window.APAuth ? window.APAuth.getSession() : null;
+  const msg = document.getElementById('reg-msg');
+  if (!session) {
+    syncRegisterAuthGate();
+    msg.className = 'rma-msg error';
+    msg.textContent = '🔒 Please create an account or sign in before registering an RMA.';
+    return;
+  }
+
+  const name = document.getElementById('reg-name').value.trim();
+  const phone = document.getElementById('reg-phone').value.trim();
+  const email = document.getElementById('reg-email').value.trim();
+  const device = document.getElementById('reg-device').value;
+  const brand = document.getElementById('reg-brand').value.trim();
+  const serial = document.getElementById('reg-serial').value.trim();
+  const problem = document.getElementById('reg-problem').value.trim();
+  const contact = document.getElementById('reg-contact').value;
+  const btn = document.getElementById('reg-btn');
+  const txt = document.getElementById('reg-btn-txt');
+  msg.className = 'rma-msg';
+  msg.textContent = '';
+
+  const digits = phone.replace(/[^\d]/g, '');
+  if (!name || digits.length < 10 || !device || !problem) {
+    msg.className = 'rma-msg error';
+    msg.textContent = '⚠ Name, valid 10-digit phone, device type and problem description are required.';
+    return;
+  }
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    msg.className = 'rma-msg error';
+    msg.textContent = '⚠ Please enter a valid email address.';
+    return;
+  }
+
+  btn.disabled = true;
+  txt.textContent = 'Registering…';
+
+  if (window.APAuth && window.APAuth.hasLiveBackend()) {
+    try {
+      const headers = { 'Content-Type': 'application/json', ...(window.APAuth.getCsrfHeaders ? window.APAuth.getCsrfHeaders() : {}) };
+      if (session && session.token) headers.Authorization = `Bearer ${session.token}`;
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/register`, {
+        method: 'POST',
+        credentials: 'include',
+        headers,
+        body: JSON.stringify({ customerName: name, phone, email, deviceType: device, brand, serialNumber: serial, problem, preferredContact: contact })
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || 'Registration failed');
+      const rmaObj = data.rma || { rmaId: data.rmaId, userId: data.userId, customerName: name, phone, email, deviceType: device, brand, status: 'received', notes: 'Device received.' };
+      if (window.APNotify && session.isAdmin) {
+        window.APNotify.push({
+          rmaId: data.rmaId,
+          title: `New RMA • ${data.rmaId}`,
+          message: `${device} registered by ${name} (${phone})`,
+          channels: 'WhatsApp + SMTP + Telegram Dispatched'
+        });
+      }
+      const n = data.notifications || {};
+      const autoStatus = [];
+      if (n.customerWhatsappSent) autoStatus.push(`Customer WhatsApp Sent (${phone})`);
+      if (n.adminWhatsappSent) autoStatus.push('Admin WhatsApp Sent');
+      if (n.gmailSent) autoStatus.push('Email Sent');
+      if (n.telegramSent) autoStatus.push('Telegram Sent');
+      const adminWpHref = data.adminWhatsappUrl || `https://wa.me/919891375767?text=${encodeURIComponent('New RMA Registered: ' + data.rmaId + ' by ' + name + ' (' + phone + ') - ' + device)}`;
+      msg.className = 'rma-msg success';
+      msg.innerHTML = `✅ RMA Registered! <strong>RMA ID: ${esc(data.rmaId)}</strong> | <strong>User ID: ${esc(data.userId)}</strong>
+        ${autoStatus.length ? `<div style="font-size:12px;margin-top:4px;color:var(--green);font-weight:700">✓ ${esc(autoStatus.join(' • '))}</div>` : ''}
+        <div class="notify-action-bar">
+          <a class="btn-wp" href="${esc(data.whatsappUrl || buildWhatsAppUrl(rmaObj))}" target="_blank" rel="noopener noreferrer">💬 Customer WhatsApp (${esc(phone)})</a>
+          <a class="btn-wp" style="background:#0f766e" href="${esc(adminWpHref)}" target="_blank" rel="noopener noreferrer">📲 Notify Admin WhatsApp</a>
+          <a class="btn-gmail" href="${esc(buildMailtoUrl(rmaObj))}">✉️ Gmail Copy</a>
+        </div>`;
+      ['reg-brand','reg-serial','reg-problem'].forEach(id => document.getElementById(id).value = '');
+      if (!session || session.isAdmin) ['reg-name','reg-phone','reg-email'].forEach(id => document.getElementById(id).value = '');
+      document.getElementById('reg-device').selectedIndex = 0;
+      await renderPortalView();
+    } catch (err) {
+      msg.className = 'rma-msg error';
+      msg.textContent = '❌ ' + (err.message || 'Unable to register RMA.');
+    } finally {
+      btn.disabled = false;
+      txt.textContent = 'Register RMA 📋';
+    }
+    return;
+  }
+
+  setTimeout(() => {
+    const seq = getNextRMASeq();
+    const rmaId = `RMA-${new Date().getFullYear()}-${String(seq).padStart(4,'0')}`;
+    const userId = !session.isAdmin ? session.userId : `USER-${String(seq).padStart(3,'0')}`;
+    const newRMA = {
+      rmaId, userId, customerName: name, phone, email, deviceType: device,
+      brand, serialNumber: serial, problem, status: 'received', technician: '',
+      estimatedDays: 0, repairCost: 0, notes: 'Device received. Awaiting initial inspection.',
+      createdAt: new Date().toISOString().split('T')[0], preferredContact: contact
+    };
+    rmaDB.unshift(newRMA);
+    saveDB();
+    if (window.APNotify && session.isAdmin) {
+      window.APNotify.push({
+        rmaId,
+        title: `New RMA • ${rmaId}`,
+        message: `${device} registered for ${name} (${phone})`,
+        channels: 'WhatsApp Notification Ready'
+      });
+    }
+    const adminWpHref = `https://wa.me/919891375767?text=${encodeURIComponent('New RMA Registered: ' + rmaId + ' by ' + name + ' (' + phone + ') - ' + device + ' | Issue: ' + problem)}`;
+    msg.className = 'rma-msg success';
+    msg.innerHTML = `✅ RMA Registered Successfully!<br><strong>RMA ID: ${esc(rmaId)}</strong> &bull; <strong>User ID: ${esc(userId)}</strong>
+      <div class="notify-action-bar">
+        <a class="btn-wp" href="${esc(buildWhatsAppUrl(newRMA))}" target="_blank" rel="noopener noreferrer">💬 Send WhatsApp to ${esc(phone)}</a>
+        <a class="btn-wp" style="background:#0f766e" href="${esc(adminWpHref)}" target="_blank" rel="noopener noreferrer">📲 Notify Admin WhatsApp</a>
+        <a class="btn-gmail" href="${esc(buildMailtoUrl(newRMA))}">✉️ Send Gmail Copy</a>
+      </div>`;
+    ['reg-brand','reg-serial','reg-problem'].forEach(id => document.getElementById(id).value = '');
+    if (session.isAdmin) ['reg-name','reg-phone','reg-email'].forEach(id => document.getElementById(id).value = '');
+    document.getElementById('reg-device').selectedIndex = 0;
+    btn.disabled = false;
+    txt.textContent = 'Register RMA 📋';
+    renderPortalView();
+  }, 350);
+}
+
+function rmaReqHeaders(extra = {}) {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  const h = {
+    ...(window.APAuth && window.APAuth.getCsrfHeaders ? window.APAuth.getCsrfHeaders() : {}),
+    ...extra
+  };
+  if (sess && sess.token) h.Authorization = `Bearer ${sess.token}`;
+  return h;
+}
+
+async function syncAdminRMAsFromBackend(retried = false) {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!window.APAuth || !window.APAuth.hasLiveBackend() || !sess || !sess.isAdmin) return true;
+  try {
+    const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/all`, {
+      credentials: 'include',
+      headers: rmaReqHeaders()
+    });
+    if (res.status === 401 || res.status === 403) {
+      if (!retried && window.APAuth.trySilentRefresh) {
+        const refreshed = await window.APAuth.trySilentRefresh();
+        if (refreshed) return syncAdminRMAsFromBackend(true);
+      }
+      // Session invalid on backend — clear so admin dashboard does not stay permanently stuck
+      window.APAuth.clearSession(true);
+      return false;
+    }
+    if (res.ok) {
+      const list = await res.json();
+      if (Array.isArray(list)) rmaDB = list;
+    }
+    return true;
+  } catch {
+    return true;
+  }
+}
+
+async function loadAdminContacts() {
+  const box = document.getElementById('adminContactsList');
+  if (!box) return;
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!window.APAuth || !window.APAuth.hasLiveBackend() || !sess || !sess.isAdmin) {
+    box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Connect backend database to view enquiries.</p>';
+    return;
+  }
+  try {
+    const res = await fetch(`${window.APAuth.getBackendUrl()}/api/contacts`, {
+      credentials: 'include',
+      headers: rmaReqHeaders()
+    });
+    if (!res.ok) {
+      box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Unable to load enquiries right now.</p>';
+      return;
+    }
+    const list = await res.json();
+    if (!Array.isArray(list) || !list.length) {
+      box.innerHTML = '<p style="font-size:13px;color:var(--gray)">No enquiries submitted yet.</p>';
+      return;
+    }
+    const canEdit = sess.role === 'superadmin' || sess.role === 'subadmin';
+    box.innerHTML = list.map((c) => `
+      <div class="rma-list-item">
+        <div>
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:3px">
+            <span class="rli-id">${esc(c.name)}</span>
+            <span class="tr-status ${c.status==='resolved'?'status-ready':c.status==='contacted'?'status-diagnosed':'status-received'}" style="font-size:10px;padding:3px 9px">${esc(String(c.status||'new').toUpperCase())}</span>
+            <span style="font-size:11px;color:var(--blue);font-weight:700">${esc(c.service||'General')}</span>
+          </div>
+          <div class="rli-device" style="font-weight:600">${esc(c.message||'—')}</div>
+          <div class="rli-customer">📞 ${esc(c.phone)} &bull; ✉️ ${esc(c.email||'N/A')} &bull; ${esc(c.created_at||'')}</div>
+        </div>
+        ${canEdit ? `<div class="rli-actions">
+          ${c.status !== 'contacted' ? `<button type="button" class="btn-sm btn-edit" data-contact-id="${c.id}" data-contact-status="contacted">Contacted</button>` : ''}
+          ${c.status !== 'resolved' ? `<button type="button" class="btn-sm" style="background:var(--green);color:#fff" data-contact-id="${c.id}" data-contact-status="resolved">Resolved</button>` : ''}
+        </div>` : ''}
+      </div>
+    `).join('');
+  } catch {
+    box.innerHTML = '<p style="font-size:13px;color:var(--gray)">Network error loading enquiries.</p>';
+  }
+}
+
+function syncRegisterAuthGate() {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  const gate = document.getElementById('rmaRegisterAuthGate');
+  const wrap = document.getElementById('rmaRegisterFormWrap');
+  if (!gate || !wrap) return;
+  if (sess) {
+    gate.style.display = 'none';
+    wrap.style.display = 'block';
+    if (!sess.isAdmin) {
+      if (!document.getElementById('reg-name').value) document.getElementById('reg-name').value = sess.name || '';
+      if (!document.getElementById('reg-phone').value) document.getElementById('reg-phone').value = sess.phone || '';
+      if (!document.getElementById('reg-email').value) document.getElementById('reg-email').value = sess.email || '';
+    }
+  } else {
+    gate.style.display = 'block';
+    wrap.style.display = 'none';
+  }
+}
+
+document.getElementById('gateSignupBtn')?.addEventListener('click', () => {
+  switchRMATab('account');
+  document.querySelector('[data-portal-auth="signup"]')?.click();
+});
+document.getElementById('gateLoginBtn')?.addEventListener('click', () => {
+  switchRMATab('account');
+  document.querySelector('[data-portal-auth="login"]')?.click();
+});
+
+async function renderPortalView() {
+  syncRegisterAuthGate();
+  const session = window.APAuth ? window.APAuth.getSession() : null;
+  const outView = document.getElementById('portalLoggedOutView');
+  const custView = document.getElementById('portalCustomerView');
+  const admView = document.getElementById('portalAdminView');
+  const tabBtn = document.getElementById('portalMainTabBtn');
+
+  if (!session) {
+    outView.style.display = 'block';
+    custView.style.display = 'none';
+    admView.style.display = 'none';
+    tabBtn.textContent = '👤 Login / Sign Up';
+    return;
+  }
+
+  if (session.isAdmin) {
+    const ok = await syncAdminRMAsFromBackend();
+    if (!ok) {
+      outView.style.display = 'block';
+      custView.style.display = 'none';
+      admView.style.display = 'none';
+      tabBtn.textContent = '👤 Login / Sign Up';
+      return;
+    }
+    outView.style.display = 'none';
+    custView.style.display = 'none';
+    admView.style.display = 'block';
+    tabBtn.textContent = `⚙️ Admin (${session.label})`;
+    document.getElementById('admin-role-badge').textContent = session.label;
+    const isSuper = session.role === 'superadmin';
+    const admMgrBtn = document.getElementById('openAdminsFromAdminBtn');
+    if (admMgrBtn) admMgrBtn.style.display = isSuper ? 'inline-flex' : 'none';
+    const intBtn = document.getElementById('openIntegrationsFromAdminBtn');
+    if (intBtn) intBtn.style.display = isSuper ? 'inline-flex' : 'none';
+    const domBtn = document.getElementById('openDomainFromAdminBtn');
+    if (domBtn) domBtn.style.display = isSuper ? 'inline-flex' : 'none';
+    const intCard = document.getElementById('adminIntegrationsCard');
+    if (intCard) intCard.style.display = isSuper ? 'block' : 'none';
+    if (isSuper) loadRmaAdminIntegrationsForm();
+    loadAdminContacts();
+    renderAdminDashboard();
+    return;
+  }
+
+  outView.style.display = 'none';
+  admView.style.display = 'none';
+  custView.style.display = 'block';
+  tabBtn.textContent = `👤 ${session.name.split(' ')[0]}'s RMAs`;
+  document.getElementById('portalUserName').textContent = `Welcome, ${session.name}`;
+  document.getElementById('portalUserMeta').textContent = `${session.userId} • ${session.phone} • ${session.email}`;
+
+  if (!document.getElementById('reg-name').value) document.getElementById('reg-name').value = session.name;
+  if (!document.getElementById('reg-phone').value) document.getElementById('reg-phone').value = session.phone;
+  if (!document.getElementById('reg-email').value) document.getElementById('reg-email').value = session.email;
+
+  let mine = [];
+  if (window.APAuth && window.APAuth.hasLiveBackend()) {
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/my`, {
+        credentials: 'include',
+        headers: rmaReqHeaders()
+      });
+      if (res.ok) mine = await res.json();
+    } catch {}
+  } else {
+    const normPhone = String(session.phone || '').replace(/[^\d]/g, '').slice(-10);
+    mine = rmaDB.filter(r => r.userId === session.userId || (normPhone.length >= 10 && String(r.phone || '').replace(/[^\d]/g, '').slice(-10) === normPhone));
+  }
+
+  const box = document.getElementById('portalMyRMAs');
+  if (!mine.length) {
+    box.innerHTML = '<p style="color:var(--gray);font-size:13.5px;grid-column:1/-1">No RMAs registered with this account yet. Click "+ Register New RMA" to create one.</p>';
+    return;
+  }
+  box.innerHTML = mine.map(r => {
+    const billHref = isCompletedStatus(r.status) ? getBillDownloadHref(r) : '';
+    return `
+    <div class="my-rma-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong style="font-family:'Rajdhani',sans-serif;font-size:18px">${esc(r.rmaId)}</strong>
+        <span class="tr-status ${STATUS_CLASS[r.status]||''}" style="font-size:10px;padding:3px 9px">${esc(STATUS_LABEL[r.status]||r.status)}</span>
+      </div>
+      <div style="font-size:13px;font-weight:700">${esc(r.deviceType)} — ${esc(r.brand||'N/A')}</div>
+      <div style="font-size:12px;color:var(--gray)">${esc(r.problem)}</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+        <button type="button" class="btn-sm btn-edit" data-track-id="${esc(r.rmaId)}">🔍 Live Progress</button>
+        ${billHref ? `<a class="btn-sm" style="background:var(--green);color:#fff" href="${esc(billHref)}" download="${esc(r.billFileName || (r.rmaId + '-Bill'))}">📄 Download Bill</a>` : ''}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function switchRMATab(tab) {
+  document.querySelectorAll('.rma-tab').forEach(t => {
+    t.classList.toggle('active', t.getAttribute('data-tab') === tab);
+  });
+  document.querySelectorAll('.rma-panel').forEach(p => p.classList.remove('active'));
+  const el = document.getElementById('rma-' + tab);
+  if (el) el.classList.add('active');
+}
+
+function renderAdminDashboard() {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!sess || !sess.isAdmin) return;
+  const role = sess.role;
+  const counts = {received:0,diagnosed:0,repairing:0,quality:0,ready:0,delivered:0};
+  rmaDB.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
+  document.getElementById('admin-stats-row').innerHTML = `
+    <div class="admin-stat-box"><div style="font-size:20px">📋</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700">${rmaDB.length}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Total RMAs</div></div>
+    <div class="admin-stat-box"><div style="font-size:20px">🔧</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--red)">${(counts.received||0)+(counts.diagnosed||0)+(counts.repairing||0)+(counts.quality||0)}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">In Progress</div></div>
+    <div class="admin-stat-box"><div style="font-size:20px">✅</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--green)">${counts.ready||0}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Ready</div></div>
+    <div class="admin-stat-box"><div style="font-size:20px">🚚</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--blue)">${counts.delivered||0}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Delivered</div></div>`;
+
+  const q = (document.getElementById('admin-search').value || '').trim().toLowerCase();
+  const st = document.getElementById('admin-filter-status').value;
+  const filtered = rmaDB.filter(r => {
+    const matchStatus = st === 'all' || r.status === st;
+    const matchQ = !q || [r.rmaId, r.userId, r.customerName, r.phone, r.deviceType, r.brand].some(v => String(v || '').toLowerCase().includes(q));
+    return matchStatus && matchQ;
+  });
+
+  const canEdit = role === 'superadmin' || role === 'subadmin';
+  const canDelete = role === 'superadmin';
+  document.getElementById('rma-admin-list').innerHTML = `
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:6px">
+      <h4 style="font-size:14px;font-weight:700">Showing ${filtered.length} of ${rmaDB.length} RMAs</h4>
+      <span style="font-size:11.5px;color:var(--gray)">${role==='superadmin'?'Super Admin: Full Access':role==='subadmin'?'Sub Admin: Update Progress & Bills':'Viewer: Read Only'}</span>
+    </div>
+    ${filtered.length ? filtered.map(r => {
+      const billHref = isCompletedStatus(r.status) ? getBillDownloadHref(r) : '';
+      return `
+    <div class="rma-list-item">
+      <div>
+        <div style="display:flex;align-items:center;gap:9px;margin-bottom:3px;flex-wrap:wrap">
+          <span class="rli-id">${esc(r.rmaId)}</span>
+          <span class="tr-status ${STATUS_CLASS[r.status]||''}" style="font-size:10px;padding:3px 9px">${esc(STATUS_LABEL[r.status]||r.status)}</span>
+          ${billHref ? `<span style="font-size:10.5px;color:var(--green);font-weight:700">🧾 Bill Uploaded</span>` : ''}
+        </div>
+        <div class="rli-device">${esc(r.deviceType)} — ${esc(r.brand||'N/A')}</div>
+        <div class="rli-customer">${esc(r.customerName)} &bull; ${esc(r.phone)} &bull; ${esc(r.createdAt)}</div>
+      </div>
+      <div class="rli-actions">
+        ${billHref ? `<a class="btn-sm" style="background:var(--green);color:#fff" href="${esc(billHref)}" download="${esc(r.billFileName || (r.rmaId + '-Bill'))}">📄 Bill</a>` : ''}
+        <a class="btn-sm" style="background:#16a34a;color:#fff" href="${esc(buildWhatsAppUrl(r))}" target="_blank" rel="noopener noreferrer">💬 WP</a>
+        <a class="btn-sm" style="background:#c0392b;color:#fff" href="${esc(buildMailtoUrl(r))}">✉️ Mail</a>
+        ${canEdit ? `<button type="button" class="btn-sm btn-edit" data-action="edit" data-id="${esc(r.rmaId)}">✏️ Edit</button>` : ''}
+        ${canDelete ? `<button type="button" class="btn-sm btn-delete" data-action="delete" data-id="${esc(r.rmaId)}">🗑️</button>` : ''}
+      </div>
+    </div>`;
+    }).join('') : '<p style="color:var(--gray);font-size:13.5px;padding:14px 0">No matching RMA records found.</p>'}`;
+}
+
+function toggleEditBillSection() {
+  const status = document.getElementById('edit-status').value;
+  document.getElementById('editBillSection').style.display = isCompletedStatus(status) ? 'block' : 'none';
+}
+
+function renderCurrentBillPreview(rma) {
+  const box = document.getElementById('editBillCurrent');
+  const href = pendingBillData ? pendingBillData.dataUrl : getBillDownloadHref(rma);
+  const name = pendingBillData ? pendingBillData.fileName : (rma.billFileName || '');
+  if (!href) {
+    box.innerHTML = '<span style="color:var(--gray)">No bill uploaded yet. Upload PDF or image when repair is completed.</span>';
+    return;
+  }
+  box.innerHTML = `
+    <span style="color:var(--green);font-weight:700">✓ Attached: ${esc(name || 'Invoice')}</span>
+    <a class="btn-sm" style="background:var(--green);color:#fff" href="${esc(href)}" download="${esc(name || (rma.rmaId + '-Bill'))}">⬇️ Download</a>
+    <button type="button" id="removeBillBtn" class="btn-sm btn-delete">Remove</button>
+  `;
+  document.getElementById('removeBillBtn').addEventListener('click', () => {
+    pendingBillData = { removed: true, dataUrl: '', fileName: '', mimeType: '' };
+    document.getElementById('edit-bill-file').value = '';
+    renderCurrentBillPreview({});
+  });
+}
+
+function openEditModal(rmaId) {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!sess || !sess.isAdmin) return;
+  const rma = rmaDB.find(r => r.rmaId === rmaId);
+  if (!rma) return;
+  editingRMAId = rmaId;
+  pendingBillData = null;
+  document.getElementById('edit-rma-id-lbl').textContent = rmaId;
+  document.getElementById('edit-status').value = rma.status;
+  document.getElementById('edit-eta').value = rma.estimatedDays || '';
+  document.getElementById('edit-tech').value = rma.technician || '';
+  document.getElementById('edit-cost').value = rma.repairCost || '';
+  document.getElementById('edit-notes').value = rma.notes || '';
+  document.getElementById('edit-bill-no').value = rma.billNumber || '';
+  document.getElementById('edit-bill-file').value = '';
+  document.getElementById('edit-cost').disabled = sess.role !== 'superadmin';
+  toggleEditBillSection();
+  renderCurrentBillPreview(rma);
+  document.getElementById('editModal').classList.add('open');
+}
+
+async function saveRMAEdit() {
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  if (!sess || !sess.isAdmin) return;
+  const idx = rmaDB.findIndex(r => r.rmaId === editingRMAId);
+  if (idx < 0) return;
+
+  const payload = {
+    status: document.getElementById('edit-status').value,
+    estimatedDays: Math.max(0, parseInt(document.getElementById('edit-eta').value, 10) || 0),
+    technician: document.getElementById('edit-tech').value.trim(),
+    notes: document.getElementById('edit-notes').value.trim(),
+    billNumber: document.getElementById('edit-bill-no').value.trim()
+  };
+  if (sess.role === 'superadmin') {
+    payload.repairCost = Math.max(0, parseInt(document.getElementById('edit-cost').value, 10) || 0);
+  }
+  if (pendingBillData) {
+    payload.billDataUrl = pendingBillData.dataUrl;
+    payload.billFileName = pendingBillData.fileName;
+    payload.billMimeType = pendingBillData.mimeType;
+  }
+
+  let serverMsg = '';
+  let waUrl = '';
+  const actMsg = document.getElementById('admin-action-msg');
+  if (window.APAuth && window.APAuth.hasLiveBackend()) {
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/${encodeURIComponent(editingRMAId)}`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: rmaReqHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to update RMA on server.');
+      if (data.rma) {
+        rmaDB[idx] = data.rma;
+        waUrl = data.whatsappUrl || '';
+        serverMsg = `SMTP: ${data.notifications?.gmailSent ? 'Sent' : 'Ready'} • WhatsApp: ${data.notifications?.whatsappApiSent ? 'Auto-Sent' : 'Ready'} • Telegram: ${data.notifications?.telegramSent ? 'Sent' : 'Off'}`;
+      }
+    } catch (err) {
+      actMsg.className = 'rma-msg error';
+      actMsg.textContent = '❌ ' + (err.message || 'Unable to update RMA.');
+      return;
+    }
+  } else {
+    Object.assign(rmaDB[idx], payload, { updatedAt: new Date().toISOString().split('T')[0] });
+    saveDB();
+  }
+
+  const updated = rmaDB[idx];
+  if (!waUrl) waUrl = buildWhatsAppUrl(updated);
+  const mailUrl = buildMailtoUrl(updated);
+
+  if (window.APNotify) {
+    window.APNotify.push({
+      rmaId: updated.rmaId,
+      title: `RMA Updated • ${updated.rmaId}`,
+      message: `${updated.deviceType} is now ${STATUS_LABEL[updated.status] || updated.status}${updated.billDataUrl ? ' (Bill attached)' : ''}`,
+      channels: serverMsg || 'WhatsApp & Gmail Dispatch Ready'
+    });
+  }
+
+  actMsg.className = 'rma-msg success';
+  actMsg.innerHTML = `✅ ${esc(updated.rmaId)} updated to <strong>${esc(STATUS_LABEL[updated.status] || updated.status)}</strong>!
+    <div class="notify-action-bar">
+      <a class="btn-wp" href="${esc(waUrl)}" target="_blank" rel="noopener noreferrer">💬 Send WhatsApp Update</a>
+      <a class="btn-gmail" href="${esc(mailUrl)}">✉️ Send Gmail Update</a>
+    </div>`;
+
+  if (document.getElementById('edit-auto-wp').checked) {
+    window.open(waUrl, '_blank', 'noopener,noreferrer');
+  }
+
+  document.getElementById('editModal').classList.remove('open');
+  renderAdminDashboard();
+}
+
+async function deleteRMA(rmaId) {
+  if (!confirm(`Delete ${rmaId}? This cannot be undone.`)) return;
+  const sess = window.APAuth ? window.APAuth.getSession() : null;
+  const actMsg = document.getElementById('admin-action-msg');
+  if (window.APAuth && window.APAuth.hasLiveBackend()) {
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/${encodeURIComponent(rmaId)}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: rmaReqHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Unable to delete RMA.');
+    } catch (err) {
+      actMsg.className = 'rma-msg error';
+      actMsg.textContent = '❌ ' + (err.message || 'Unable to delete RMA.');
+      return;
+    }
+  }
+  rmaDB = rmaDB.filter(r => r.rmaId !== rmaId);
+  saveDB();
+  renderAdminDashboard();
+}
+
+/* EVENT LISTENERS */
+document.querySelectorAll('.rma-tab').forEach(tabBtn => {
+  tabBtn.addEventListener('click', () => switchRMATab(tabBtn.getAttribute('data-tab')));
+});
+document.getElementById('trackBtn').addEventListener('click', trackRMA);
+document.getElementById('track-id').addEventListener('keydown', (e) => { if (e.key === 'Enter') trackRMA(); });
+document.querySelectorAll('[data-sample-id]').forEach(chip => {
+  chip.addEventListener('click', () => {
+    document.getElementById('track-id').value = chip.getAttribute('data-sample-id');
+    trackRMA();
+  });
+});
+document.getElementById('reg-btn').addEventListener('click', registerRMA);
+
+let portalOtpChallengeToken = '';
+
+function renderPortalCaptcha() {
+  const c = document.getElementById('pCaptchaCanvas');
+  if (c && window.APAuth && window.APAuth.createCaptcha) {
+    window.APAuth.createCaptcha(c);
+  }
+}
+
+document.querySelectorAll('[data-portal-auth]').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const mode = btn.getAttribute('data-portal-auth');
+    document.querySelectorAll('[data-portal-auth]').forEach(b => b.classList.toggle('active', b === btn));
+    document.getElementById('portalLoginForm').style.display = mode === 'login' ? 'block' : 'none';
+    document.getElementById('portalSignupForm').style.display = mode === 'signup' ? 'block' : 'none';
+    document.getElementById('portalResetForm').style.display = 'none';
+    if (mode === 'signup') {
+      document.getElementById('pSignupStep1').style.display = 'block';
+      document.getElementById('pSignupStep2').style.display = 'none';
+      renderPortalCaptcha();
+    }
+    const msg = document.getElementById('portal-auth-msg');
+    msg.className = 'rma-msg';
+    msg.textContent = '';
+  });
+});
+
+document.getElementById('pRefreshCaptchaBtn').addEventListener('click', renderPortalCaptcha);
+document.getElementById('pBackStep1Btn').addEventListener('click', () => {
+  document.getElementById('pSignupStep2').style.display = 'none';
+  document.getElementById('pSignupStep1').style.display = 'block';
+  renderPortalCaptcha();
+});
+
+document.getElementById('portalOpenResetBtn').addEventListener('click', () => {
+  document.getElementById('portalLoginForm').style.display = 'none';
+  document.getElementById('portalSignupForm').style.display = 'none';
+  document.getElementById('portalResetForm').style.display = 'block';
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  msg.textContent = '';
+});
+document.getElementById('portalBackLoginBtn').addEventListener('click', () => {
+  document.querySelector('[data-portal-auth="login"]').click();
+});
+document.getElementById('p-rst-type').addEventListener('change', (e) => {
+  const isAdm = e.target.value === 'admin';
+  document.getElementById('pRstCustomerFields').style.display = isAdm ? 'none' : 'block';
+  document.getElementById('pRstAdminFields').style.display = isAdm ? 'block' : 'none';
+});
+
+document.getElementById('portalLoginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  const res = await window.APAuth.loginUnified({
+    identifier: document.getElementById('p-login-id').value,
+    password: document.getElementById('p-login-pw').value
+  });
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
+  document.getElementById('p-login-pw').value = '';
+  renderPortalView();
+});
+
+async function sendPortalSignupOtp() {
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  const res = await window.APAuth.requestSignupOtp({
+    name: document.getElementById('p-reg-name').value,
+    phone: document.getElementById('p-reg-phone').value,
+    email: document.getElementById('p-reg-email').value,
+    password: document.getElementById('p-reg-pw').value,
+    confirmPassword: document.getElementById('p-reg-pw2').value,
+    captchaId: 'pCaptchaCanvas',
+    captchaInput: document.getElementById('p-reg-captcha').value
+  });
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    renderPortalCaptcha();
+    return;
+  }
+  portalOtpChallengeToken = res.challengeToken;
+  document.getElementById('pSignupStep1').style.display = 'none';
+  document.getElementById('pSignupStep2').style.display = 'block';
+  document.getElementById('pOtpHintBox').innerHTML = `<strong>📱 SMS Verification</strong><br>${esc(res.message)}`;
+  msg.className = 'rma-msg success';
+  msg.textContent = 'OTP sent! Enter the 6-digit code to finish signup.';
+}
+
+document.getElementById('portalSignupForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  await sendPortalSignupOtp();
+});
+document.getElementById('pResendOtpBtn').addEventListener('click', sendPortalSignupOtp);
+document.getElementById('pVerifyOtpBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  const res = await window.APAuth.completeSignupWithOtp({
+    challengeToken: portalOtpChallengeToken,
+    otpCode: document.getElementById('p-reg-otp').value
+  });
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
+  document.getElementById('portalSignupForm').reset();
+  document.getElementById('pSignupStep2').style.display = 'none';
+  document.getElementById('pSignupStep1').style.display = 'block';
+  renderPortalView();
+});
+
+document.getElementById('portalResetForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  const isAdm = document.getElementById('p-rst-type').value === 'admin';
+  const res = isAdm
+    ? await window.APAuth.resetAdminPassword({
+        adminId: document.getElementById('p-rst-admid').value,
+        currentPassword: document.getElementById('p-rst-admcur').value,
+        newPassword: document.getElementById('p-rst-pw').value,
+        confirmPassword: document.getElementById('p-rst-pw2').value
+      })
+    : await window.APAuth.resetUserPassword({
+        email: document.getElementById('p-rst-email').value,
+        phone: document.getElementById('p-rst-phone').value,
+        newPassword: document.getElementById('p-rst-pw').value,
+        confirmPassword: document.getElementById('p-rst-pw2').value
+      });
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
+  msg.className = 'rma-msg success';
+  msg.textContent = '✅ ' + res.message;
+  document.getElementById('portalResetForm').reset();
+  setTimeout(() => document.querySelector('[data-portal-auth="login"]').click(), 1200);
+});
+
+document.getElementById('portalLogoutBtn').addEventListener('click', () => {
+  window.APAuth.clearSession();
+  renderPortalView();
+});
+document.getElementById('adminLogoutBtn').addEventListener('click', () => {
+  window.APAuth.clearSession();
+  renderPortalView();
+});
+document.getElementById('openCmsFromAdminBtn').addEventListener('click', () => {
+  if (window.APSite) window.APSite.openAdminCmsModal();
+});
+document.getElementById('openClientsFromAdminBtn').addEventListener('click', () => {
+  if (window.APSite) window.APSite.openClientEditorModal();
+});
+document.getElementById('openAdminsFromAdminBtn').addEventListener('click', () => {
+  if (window.APAuth && window.APAuth.openAdminManagerModal) window.APAuth.openAdminManagerModal();
+});
+document.getElementById('openIntegrationsFromAdminBtn').addEventListener('click', () => {
+  const card = document.getElementById('adminIntegrationsCard');
+  if (card) card.scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+document.getElementById('openDomainFromAdminBtn').addEventListener('click', () => {
+  if (window.APSite) window.APSite.openAdminCmsModal('domain');
+});
+
+function readRmaIntForm() {
+  return {
+    smtp: {
+      enabled: document.getElementById('rmaIntSmtpEnabled').checked,
+      host: document.getElementById('rmaIntSmtpHost').value.trim() || 'smtp.gmail.com',
+      port: Number(document.getElementById('rmaIntSmtpPort').value) || 465,
+      secure: document.getElementById('rmaIntSmtpSecure').checked,
+      user: document.getElementById('rmaIntSmtpUser').value.trim(),
+      pass: document.getElementById('rmaIntSmtpPass').value,
+      fromEmail: document.getElementById('rmaIntSmtpFrom').value.trim(),
+      adminEmail: document.getElementById('rmaIntSmtpAdmin').value.trim()
+    },
+    whatsapp: {
+      enabled: document.getElementById('rmaIntWpEnabled').checked,
+      provider: document.getElementById('rmaIntWpProvider').value,
+      adminPhone: document.getElementById('rmaIntWpAdminPhone').value.trim() || '9891375767',
+      phoneNumberId: document.getElementById('rmaIntWpPhoneId').value.trim(),
+      accessToken: document.getElementById('rmaIntWpToken').value.trim(),
+      webhookUrl: document.getElementById('rmaIntWpWebhookUrl').value.trim(),
+      webhookToken: document.getElementById('rmaIntWpWebhookToken').value.trim()
+    },
+    telegram: {
+      enabled: document.getElementById('rmaIntTgEnabled').checked,
+      botToken: document.getElementById('rmaIntTgToken').value.trim(),
+      chatId: document.getElementById('rmaIntTgChatId').value.trim()
+    }
+  };
+}
+
+async function loadRmaAdminIntegrationsForm() {
+  if (!window.APSite || !window.APSite.loadIntegrations) return;
+  const cfg = await window.APSite.loadIntegrations();
+  const s = cfg.smtp || {}, w = cfg.whatsapp || {}, t = cfg.telegram || {};
+  document.getElementById('rmaIntSmtpEnabled').checked = Boolean(s.enabled);
+  document.getElementById('rmaIntSmtpHost').value = s.host || 'smtp.gmail.com';
+  document.getElementById('rmaIntSmtpPort').value = s.port || 465;
+  document.getElementById('rmaIntSmtpSecure').checked = s.secure !== undefined ? Boolean(s.secure) : true;
+  document.getElementById('rmaIntSmtpUser').value = s.user || '';
+  document.getElementById('rmaIntSmtpPass').value = s.pass || '';
+  document.getElementById('rmaIntSmtpFrom').value = s.fromEmail || '';
+  document.getElementById('rmaIntSmtpAdmin').value = s.adminEmail || '';
+  document.getElementById('rmaIntWpEnabled').checked = Boolean(w.enabled);
+  document.getElementById('rmaIntWpProvider').value = w.provider || 'meta';
+  document.getElementById('rmaIntWpAdminPhone').value = w.adminPhone || '9891375767';
+  document.getElementById('rmaIntWpPhoneId').value = w.phoneNumberId || '';
+  document.getElementById('rmaIntWpToken').value = w.accessToken || '';
+  document.getElementById('rmaIntWpWebhookUrl').value = w.webhookUrl || '';
+  document.getElementById('rmaIntWpWebhookToken').value = w.webhookToken || '';
+  document.getElementById('rmaIntTgEnabled').checked = Boolean(t.enabled);
+  document.getElementById('rmaIntTgToken').value = t.botToken || '';
+  document.getElementById('rmaIntTgChatId').value = t.chatId || '';
+}
+
+document.getElementById('rmaIntSaveAllBtn')?.addEventListener('click', async () => {
+  const msg = document.getElementById('rmaIntFormMsg');
+  msg.className = 'rma-msg';
+  const res = await window.APSite.saveIntegrations(readRmaIntForm());
+  msg.className = res.ok ? 'rma-msg success' : 'rma-msg error';
+  msg.textContent = (res.ok ? '✅ ' : '❌ ') + (res.ok ? res.message : res.error);
+});
+
+[['rmaTestSmtpBtn','smtp'],['rmaTestWpBtn','whatsapp'],['rmaTestTgBtn','telegram']].forEach(([btnId, ch]) => {
+  document.getElementById(btnId)?.addEventListener('click', async () => {
+    const msg = document.getElementById('rmaIntFormMsg');
+    msg.className = 'rma-msg';
+    const res = await window.APSite.testIntegration(ch, readRmaIntForm());
+    msg.className = res.ok ? 'rma-msg success' : 'rma-msg error';
+    msg.textContent = (res.ok ? '✅ ' : '❌ ') + (res.ok ? res.message : res.error);
+  });
+});
+document.getElementById('portalNewRMABtn').addEventListener('click', () => switchRMATab('register'));
+document.getElementById('portalMyRMAs').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-track-id]');
+  if (!btn) return;
+  document.getElementById('track-id').value = btn.getAttribute('data-track-id');
+  switchRMATab('track');
+  trackRMA();
+});
+
+document.getElementById('admin-search').addEventListener('input', renderAdminDashboard);
+document.getElementById('admin-filter-status').addEventListener('change', renderAdminDashboard);
+document.getElementById('rma-admin-list').addEventListener('click', (e) => {
+  const btn = e.target.closest('[data-action]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-id');
+  if (btn.getAttribute('data-action') === 'edit') openEditModal(id);
+  if (btn.getAttribute('data-action') === 'delete') deleteRMA(id);
+});
+
+document.getElementById('edit-status').addEventListener('change', toggleEditBillSection);
+document.getElementById('edit-bill-file').addEventListener('change', (e) => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (file.size > 1.5 * 1024 * 1024) {
+    document.getElementById('editBillCurrent').innerHTML = '<span style="color:var(--red);font-weight:700">⚠️ Bill file must be under 1.5 MB.</span>';
+    e.target.value = '';
+    return;
+  }
+  const reader = new FileReader();
+  reader.onload = () => {
+    pendingBillData = {
+      dataUrl: String(reader.result || ''),
+      fileName: file.name,
+      mimeType: file.type || 'application/octet-stream'
+    };
+    renderCurrentBillPreview({});
+  };
+  reader.readAsDataURL(file);
+});
+
+document.getElementById('saveEditBtn').addEventListener('click', saveRMAEdit);
+document.getElementById('cancelEditBtn').addEventListener('click', () => document.getElementById('editModal').classList.remove('open'));
+document.getElementById('editModal').addEventListener('click', (e) => {
+  if (e.target === e.currentTarget) e.currentTarget.classList.remove('open');
+});
+
+/* MOBILE MENU & INIT */
+const hb = document.getElementById('hamburger'), mm = document.getElementById('mobileMenu');
+hb.addEventListener('click', () => {
+  const open = hb.classList.toggle('open');
+  mm.classList.toggle('open', open);
+  hb.setAttribute('aria-expanded', String(open));
+});
+function closeMobile() { hb.classList.remove('open'); mm.classList.remove('open'); hb.setAttribute('aria-expanded', 'false'); }
+window.addEventListener('resize', () => { if (window.innerWidth > 1024) closeMobile(); });
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') {
+    closeMobile();
+    document.getElementById('editModal').classList.remove('open');
+  }
+});
+
+document.getElementById('refreshContactsBtn')?.addEventListener('click', loadAdminContacts);
+document.getElementById('adminContactsList')?.addEventListener('click', async (e) => {
+  const btn = e.target.closest('[data-contact-id]');
+  if (!btn) return;
+  const id = btn.getAttribute('data-contact-id');
+  const status = btn.getAttribute('data-contact-status');
+  try {
+    const res = await fetch(`${window.APAuth.getBackendUrl()}/api/contacts/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      credentials: 'include',
+      headers: rmaReqHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ status })
+    });
+    if (res.ok) loadAdminContacts();
+  } catch {}
+});
+
+window.addEventListener('DOMContentLoaded', async () => {
+  if (window.APAuth && window.APAuth.whenReady) {
+    await window.APAuth.whenReady();
+  }
+  await renderPortalView();
+  if (window.APAuth) window.APAuth.onAuthChange(renderPortalView);
+
+  const params = new URLSearchParams(window.location.search);
+  const trackParam = params.get('track');
+  if (trackParam) {
+    document.getElementById('track-id').value = trackParam;
+    switchRMATab('track');
+    trackRMA();
+  }
+});
+</script>
+</body>
+</html>

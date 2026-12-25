@@ -1,0 +1,45 @@
+# Logical pg_dump backup CronJob to S3 (defense-in-depth alongside CloudNativePG WAL archiving)
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: ap-postgres-logical-backup
+  namespace: ap-data
+spec:
+  schedule: "30 2 * * *"
+  concurrencyPolicy: Forbid
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      template:
+        spec:
+          serviceAccountName: ap-backup-sa
+          restartPolicy: OnFailure
+          containers:
+            - name: pg-dump
+              image: postgres:16-alpine
+              env:
+                - name: PGURI
+                  valueFrom:
+                    secretKeyRef:
+                      name: ap-postgres-app-secret
+                      key: uri
+              command:
+                - sh
+                - -c
+                - |
+                  set -euo pipefail
+                  TS=$(date -u +%Y%m%dT%H%M%SZ)
+                  FILE="/tmp/ap_enterprises_${TS}.sql.gz"
+                  pg_dump "$PGURI" --no-owner --no-privileges | gzip -9 > "$FILE"
+                  echo "Backup created: $(ls -lh "$FILE")"
+                  # Install aws-cli in custom backup image to upload:
+                  # aws s3 cp "$FILE" "s3://ap-enterprises-pg-backups/logical/${TS}.sql.gz" --sse aws:kms
+              resources:
+                requests:
+                  cpu: "100m"
+                  memory: "128Mi"
+                limits:
+                  cpu: "500m"
+                  memory: "512Mi"

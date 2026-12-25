@@ -1,0 +1,20 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - namespace.yaml
+  - serviceaccount-rbac.yaml
+  - storageclass.yaml
+  - configmap.yaml
+  - external-secret.yaml
+  - deployment.yaml
+  - service.yaml
+  - worker-deployment.yaml
+  - hpa.yaml
+  - vpa.yaml
+  - keda-scaledobject.yaml
+  - pdb.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - pgbouncer.yaml
+  - postgres-ha-statefulset.yaml
+  - backup-cronjob.yaml

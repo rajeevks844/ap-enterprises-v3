@@ -1,0 +1,64 @@
+{
+  "title": "A.P. Enterprises — High-Load K8s, Redis Cluster & PostgreSQL",
+  "schemaVersion": 39,
+  "tags": ["ap-enterprises", "kubernetes", "redis-cluster", "postgres"],
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "title": "API Requests / sec (RPS)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 0 },
+      "targets": [{ "expr": "sum(rate(http_requests_total[1m])) by (status)", "legendFormat": "HTTP {{status}}" }]
+    },
+    {
+      "id": 2,
+      "title": "API Latency (p50 / p95 / p99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p50" },
+        { "expr": "histogram_quantile(0.95, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p95" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_request_duration_seconds_bucket[5m])) by (le))", "legendFormat": "p99" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Cache Hit Ratio (L1 + Redis Cluster)",
+      "type": "gauge",
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 0 },
+      "targets": [{ "expr": "sum(rate(ap_cache_requests_total{result=\"hit\"}[5m])) / clamp_min(sum(rate(ap_cache_requests_total{result=~\"hit|miss\"}[5m])), 0.001)", "legendFormat": "Hit Ratio" }]
+    },
+    {
+      "id": 4,
+      "title": "Redis Shard Memory Utilization",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [{ "expr": "redis_memory_used_bytes / clamp_min(redis_memory_max_bytes, 1)", "legendFormat": "{{pod}}" }]
+    },
+    {
+      "id": 5,
+      "title": "PostgreSQL / PgBouncer Pool Connections",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "ap_db_pool_total", "legendFormat": "Total {{role}}" },
+        { "expr": "ap_db_pool_waiting", "legendFormat": "Waiting {{role}}" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "Node.js Pod RSS Memory & CPU",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 16 },
+      "targets": [{ "expr": "process_resident_memory_bytes / 1024 / 1024", "legendFormat": "{{pod}} (MB)" }]
+    },
+    {
+      "id": 7,
+      "title": "HTTP 5xx Error Rate %",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 16 },
+      "targets": [{ "expr": "100 * sum(rate(http_requests_total{status=~\"5..\"}[5m])) / clamp_min(sum(rate(http_requests_total[5m])), 0.001)", "legendFormat": "5xx %" }]
+    }
+  ]
+}

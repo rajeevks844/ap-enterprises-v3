@@ -1,0 +1,16 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: ap-web
+  namespace: ap-enterprises
+  labels:
+    app.kubernetes.io/name: ap-web
+spec:
+  type: ClusterIP
+  selector:
+    app.kubernetes.io/name: ap-web
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+      protocol: TCP

@@ -1,0 +1,23 @@
+# Use VPA in "Off" (recommendation-only) mode alongside HPA on CPU/memory so the two
+# autoscalers NEVER fight each other over replica vs. container sizing!
+apiVersion: autoscaling.k8s.io/v1
+kind: VerticalPodAutoscaler
+metadata:
+  name: ap-web-vpa-recommender
+  namespace: ap-enterprises
+spec:
+  targetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: ap-web
+  updatePolicy:
+    updateMode: "Off" # Inspect recommendations with: kubectl describe vpa ap-web-vpa-recommender -n ap-enterprises
+  resourcePolicy:
+    containerPolicies:
+      - containerName: web
+        minAllowed:
+          cpu: "100m"
+          memory: "128Mi"
+        maxAllowed:
+          cpu: "2000m"
+          memory: "2Gi"
