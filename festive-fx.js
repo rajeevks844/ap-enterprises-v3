@@ -1,5 +1,6 @@
-/* A.P. Enterprises — Lightweight Festival UI Effects Engine (Snow, Diwali Crackers, Holi, Eid, Tricolor, Petals)
- * Single pointer-events:none canvas + 1-tap ON/OFF toggle button (respects prefers-reduced-motion & tab visibility!) */
+/* A.P. Enterprises — Full-Viewport Festival UI Effects Engine (Zero Overlap!)
+ * Rich multi-depth snow, Diwali crackers, Holi colors, Eid stars, petals & hearts
+ * Single pointer-events:none canvas + 1-tap ON/OFF button placed cleanly above scroll-top */
 (() => {
   const FX_OFF_KEY = 'ap_festive_fx_off';
   const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -7,14 +8,14 @@
   const setLocallyOff = (off) => { try { localStorage.setItem(FX_OFF_KEY, off ? '1' : '0'); } catch {} };
 
   const THEME_META = {
-    christmas: { emoji: '❄️', label: 'Merry Christmas! ❄️', badge: '❄️ Snow' },
-    newyear:   { emoji: '🎆', label: 'Happy New Year! 🎆', badge: '🎆 FX' },
-    diwali:    { emoji: '🎇', label: 'Happy Diwali! 🪔', badge: '🎇 FX' },
-    holi:      { emoji: '🎨', label: 'Happy Holi! 🎨', badge: '🎨 FX' },
-    eid:       { emoji: '🌙', label: 'Eid Mubarak! 🌙', badge: '🌙 FX' },
-    navratri:  { emoji: '🌺', label: 'Festive Wishes! 🌺', badge: '🌺 FX' },
-    national:  { emoji: '🇮🇳', label: 'Jai Hind! 🇮🇳', badge: '🇮🇳 FX' },
-    valentine: { emoji: '❤️', label: 'Warm Wishes! ❤️', badge: '❤️ FX' }
+    christmas: { emoji: '❄️', badge: '❄️ Snow' },
+    newyear:   { emoji: '🎆', badge: '🎆 New Year' },
+    diwali:    { emoji: '🎇', badge: '🎇 Diwali' },
+    holi:      { emoji: '🎨', badge: '🎨 Holi' },
+    eid:       { emoji: '🌙', badge: '🌙 Eid' },
+    navratri:  { emoji: '🌺', badge: '🌺 Festive' },
+    national:  { emoji: '🇮🇳', badge: '🇮🇳 Tricolor' },
+    valentine: { emoji: '❤️', badge: '❤️ Hearts' }
   };
 
   let activeTheme = 'off';
@@ -25,7 +26,6 @@
   let particles = [];
   let rockets = [];
   let toggleBtn = null;
-  let bannerEl = null;
 
   function ensureToggleUi() {
     if (toggleBtn) return;
@@ -33,37 +33,34 @@
     st.id = 'apFestiveFxStyles';
     st.textContent = `
       #apFestiveCanvas {
-        position: fixed; inset: 0; width: 100vw; height: 100vh;
-        pointer-events: none; z-index: 2600; display: block;
+        position: fixed;
+        top: 0; left: 0; right: 0; bottom: 0;
+        width: 100vw; height: 100vh;
+        pointer-events: none;
+        z-index: 3200;
+        display: block;
       }
       #apFxToggleChip {
-        position: fixed; bottom: 18px; left: 14px; z-index: 3450;
+        position: fixed;
+        bottom: 72px; left: 14px;
+        z-index: 3450;
         display: inline-flex; align-items: center; gap: 5px;
-        padding: 7px 11px; border-radius: 999px; font-size: 11.5px; font-weight: 800;
+        padding: 7px 12px; border-radius: 999px;
+        font-size: 11.5px; font-weight: 800; line-height: 1;
         font-family: 'Nunito', sans-serif; cursor: pointer;
-        background: rgba(15, 23, 42, 0.88); color: #e2e8f0;
-        border: 1px solid rgba(56, 189, 248, 0.42);
-        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.32);
+        background: rgba(15, 23, 42, 0.90); color: #e2e8f0;
+        border: 1px solid rgba(56, 189, 248, 0.45);
+        box-shadow: 0 8px 22px rgba(0, 0, 0, 0.34);
         backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
         transition: transform .15s ease, opacity .15s ease;
       }
       #apFxToggleChip:hover { transform: translateY(-2px); }
       #apFxToggleChip.is-off {
-        opacity: 0.72; border-color: rgba(148, 163, 184, 0.35); color: #94a3b8;
+        opacity: 0.78; border-color: rgba(148, 163, 184, 0.38); color: #cbd5e1;
       }
       @media (max-width: 640px) {
-        #apFxToggleChip { bottom: 14px; left: 10px; padding: 6px 9px; font-size: 11px; }
+        #apFxToggleChip { bottom: 68px; left: 10px; padding: 6px 10px; font-size: 11px; }
       }
-      #apFestiveBannerPill {
-        position: fixed; top: 68px; right: 12px; z-index: 985;
-        display: inline-flex; align-items: center; gap: 6px;
-        padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 800;
-        background: linear-gradient(135deg, rgba(15,23,42,.88), rgba(2,132,199,.88));
-        color: #fef08a; border: 1px solid rgba(253,224,71,.45);
-        box-shadow: 0 6px 18px rgba(0,0,0,.28); pointer-events: none;
-      }
-      body.ap-has-qbar #apFestiveBannerPill { top: 114px; }
-      @media (max-width: 640px) { #apFestiveBannerPill { display: none; } }
     `;
     document.head.appendChild(st);
 
@@ -84,54 +81,67 @@
     particles = [];
     rockets = [];
     if (canvas) { canvas.remove(); canvas = null; ctx = null; }
-    if (bannerEl) { bannerEl.remove(); bannerEl = null; }
   }
 
   function resize() {
     if (!canvas) return;
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    canvas.width = Math.floor(w * dpr);
+    canvas.height = Math.floor(h * dpr);
+    if (ctx) ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function isLightMode() {
+    return document.body && document.body.getAttribute('data-theme') === 'light';
   }
 
   function seedParticles(theme) {
     particles = [];
     rockets = [];
-    const w = window.innerWidth || 1000;
-    const h = window.innerHeight || 700;
+    const w = window.innerWidth || 1200;
+    const h = window.innerHeight || 800;
     const isMob = w <= 768;
 
     if (theme === 'christmas' || theme === 'newyear') {
-      const n = isMob ? 36 : 70;
+      // Full-screen multi-depth snowfall covering entire UI cleanly
+      const n = isMob ? 75 : 140;
       for (let i = 0; i < n; i++) {
+        const layer = i % 3; // 0 = far, 1 = mid, 2 = near
+        const isFlake = layer === 2 && i % 2 === 0;
+        const isConfetti = theme === 'newyear' && i % 7 === 0;
         particles.push({
-          kind: theme === 'newyear' && i % 5 === 0 ? 'confetti' : 'snow',
+          kind: isConfetti ? 'confetti' : isFlake ? 'flake' : 'snow',
           x: Math.random() * w,
           y: Math.random() * h,
-          r: 1.5 + Math.random() * 3.4,
-          vx: (Math.random() - 0.5) * 0.9,
-          vy: 0.7 + Math.random() * 1.5,
-          a: 0.45 + Math.random() * 0.5,
+          r: layer === 0 ? (1.2 + Math.random() * 1.4) : layer === 1 ? (2.2 + Math.random() * 2.0) : (4.5 + Math.random() * 3.2),
+          vx: (Math.random() - 0.5) * (layer === 2 ? 1.1 : 0.6),
+          vy: layer === 0 ? (0.65 + Math.random() * 0.6) : layer === 1 ? (1.1 + Math.random() * 0.9) : (1.6 + Math.random() * 1.3),
+          a: layer === 0 ? (0.45 + Math.random() * 0.25) : layer === 1 ? (0.65 + Math.random() * 0.25) : (0.82 + Math.random() * 0.18),
+          drift: Math.random() * Math.PI * 2,
+          rot: Math.random() * Math.PI,
           color: ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#ffffff'][i % 5]
         });
       }
     } else if (theme === 'holi') {
       const colors = ['#ec4899', '#facc15', '#22d3ee', '#a855f7', '#4ade80', '#fb7185'];
-      const n = isMob ? 22 : 42;
+      const n = isMob ? 28 : 54;
       for (let i = 0; i < n; i++) {
         particles.push({
           kind: 'gulal', x: Math.random() * w, y: Math.random() * h,
-          r: 6 + Math.random() * 12, vx: (Math.random() - 0.5) * 1.2,
-          vy: 0.3 + Math.random() * 0.8, a: 0.22 + Math.random() * 0.25,
+          r: 6 + Math.random() * 13, vx: (Math.random() - 0.5) * 1.3,
+          vy: 0.4 + Math.random() * 0.9, a: 0.24 + Math.random() * 0.26,
           color: colors[i % colors.length]
         });
       }
     } else if (theme === 'eid') {
-      const n = isMob ? 26 : 50;
+      const n = isMob ? 34 : 68;
       for (let i = 0; i < n; i++) {
         particles.push({
           kind: 'star', x: Math.random() * w, y: Math.random() * h,
-          r: 1.5 + Math.random() * 2.6, phase: Math.random() * Math.PI * 2,
-          vx: 0, vy: -0.15 - Math.random() * 0.2,
+          r: 1.6 + Math.random() * 2.8, phase: Math.random() * Math.PI * 2,
+          vx: 0, vy: -0.18 - Math.random() * 0.24,
           color: i % 3 === 0 ? '#fef08a' : '#38bdf8'
         });
       }
@@ -141,13 +151,13 @@
         : theme === 'valentine'
           ? ['#fb7185', '#f43f5e', '#fda4af']
           : ['#f59e0b', '#fbbf24', '#fb923c', '#f43f5e'];
-      const n = isMob ? 22 : 38;
+      const n = isMob ? 30 : 56;
       for (let i = 0; i < n; i++) {
         particles.push({
           kind: theme === 'valentine' ? 'heart' : 'petal',
           x: Math.random() * w, y: Math.random() * h,
-          r: 4 + Math.random() * 5, vx: (Math.random() - 0.5) * 1.0,
-          vy: 0.7 + Math.random() * 1.2, a: 0.55 + Math.random() * 0.35,
+          r: 4.5 + Math.random() * 5.5, vx: (Math.random() - 0.5) * 1.0,
+          vy: 0.8 + Math.random() * 1.3, a: 0.6 + Math.random() * 0.3,
           rot: Math.random() * Math.PI, color: cols[i % cols.length]
         });
       }
@@ -155,34 +165,54 @@
   }
 
   function spawnCrackerBurst(w, h) {
-    const cx = w * (0.14 + Math.random() * 0.72);
-    const cy = h * (0.14 + Math.random() * 0.42);
+    const cx = w * (0.12 + Math.random() * 0.76);
+    const cy = h * (0.12 + Math.random() * 0.52);
     const colors = ['#fde047', '#fb7185', '#38bdf8', '#fb923c', '#c084fc', '#4ade80', '#ffffff'];
     const col = colors[Math.floor(Math.random() * colors.length)];
-    const count = w <= 768 ? 22 : 34;
+    const count = w <= 768 ? 24 : 38;
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
-      const spd = 1.6 + Math.random() * 3.4;
+      const spd = 1.6 + Math.random() * 3.8;
       rockets.push({
         x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        life: 1, decay: 0.018 + Math.random() * 0.014, r: 1.8 + Math.random() * 1.8, color: col
+        life: 1, decay: 0.017 + Math.random() * 0.013, r: 1.8 + Math.random() * 2.0, color: col
       });
     }
   }
 
+  function drawSnowflake(x, y, r, rot, light) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(rot);
+    ctx.strokeStyle = light ? '#38bdf8' : '#ffffff';
+    ctx.lineWidth = Math.max(1, r * 0.2);
+    ctx.lineCap = 'round';
+    ctx.beginPath();
+    for (let k = 0; k < 3; k++) {
+      const a = (Math.PI / 3) * k;
+      const dx = Math.cos(a) * r;
+      const dy = Math.sin(a) * r;
+      ctx.moveTo(-dx, -dy);
+      ctx.lineTo(dx, dy);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   function tick(ts) {
     if (!canvas || !ctx || document.hidden) { rafId = requestAnimationFrame(tick); return; }
-    if (ts - lastFrame < 38) { rafId = requestAnimationFrame(tick); return; } // ~26 FPS smooth & battery-friendly!
+    if (ts - lastFrame < 33) { rafId = requestAnimationFrame(tick); return; } // ~30 FPS silky smooth
     lastFrame = ts;
 
-    const w = canvas.width;
-    const h = canvas.height;
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    const light = isLightMode();
     ctx.clearRect(0, 0, w, h);
 
-    if (activeTheme === 'diwali' || (activeTheme === 'newyear' && Math.random() < 0.025)) {
-      if (activeTheme === 'diwali' && rockets.length < 70 && Math.random() < 0.055) {
+    if (activeTheme === 'diwali' || (activeTheme === 'newyear' && Math.random() < 0.03)) {
+      if (activeTheme === 'diwali' && rockets.length < 90 && Math.random() < 0.065) {
         spawnCrackerBurst(w, h);
-      } else if (activeTheme === 'newyear' && rockets.length < 40) {
+      } else if (activeTheme === 'newyear' && rockets.length < 46) {
         spawnCrackerBurst(w, h);
       }
       for (let i = rockets.length - 1; i >= 0; i--) {
@@ -192,25 +222,38 @@
         ctx.globalAlpha = Math.max(0, s.life);
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r * s.life + 0.5, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, s.r * s.life + 0.6, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
     }
 
     for (const p of particles) {
-      if (p.kind === 'snow' || p.kind === 'confetti') {
-        p.x += p.vx + Math.sin(ts * 0.001 + p.r) * 0.3;
+      if (p.kind === 'snow' || p.kind === 'flake' || p.kind === 'confetti') {
+        p.drift += 0.018;
+        p.x += p.vx + Math.sin(p.drift) * 0.45;
         p.y += p.vy;
-        if (p.y > h + 8) { p.y = -8; p.x = Math.random() * w; }
-        if (p.x > w + 8) p.x = -8;
-        if (p.x < -8) p.x = w + 8;
+        if (p.y > h + 12) { p.y = -12; p.x = Math.random() * w; }
+        if (p.x > w + 12) p.x = -12;
+        if (p.x < -12) p.x = w + 12;
         ctx.globalAlpha = p.a;
-        ctx.fillStyle = p.kind === 'snow' ? '#ffffff' : p.color;
-        ctx.beginPath();
-        if (p.kind === 'snow') ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
-        else ctx.rect(p.x, p.y, p.r * 1.4, p.r * 0.9);
-        ctx.fill();
+        if (p.kind === 'flake') {
+          p.rot += 0.015;
+          drawSnowflake(p.x, p.y, p.r, p.rot, light);
+        } else if (p.kind === 'snow') {
+          ctx.fillStyle = light ? '#bae6fd' : '#ffffff';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+          ctx.fill();
+          if (light) {
+            ctx.strokeStyle = 'rgba(2,132,199,.35)';
+            ctx.lineWidth = 0.6;
+            ctx.stroke();
+          }
+        } else {
+          ctx.fillStyle = p.color;
+          ctx.fillRect(p.x, p.y, p.r * 1.4, p.r * 0.9);
+        }
       } else if (p.kind === 'gulal') {
         p.x += p.vx; p.y += p.vy;
         if (p.y > h + 20) { p.y = -20; p.x = Math.random() * w; }
@@ -229,7 +272,7 @@
         ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
         ctx.fill();
       } else if (p.kind === 'petal' || p.kind === 'heart') {
-        p.x += p.vx + Math.sin(ts * 0.002 + p.rot) * 0.4;
+        p.x += p.vx + Math.sin(ts * 0.002 + p.rot) * 0.45;
         p.y += p.vy;
         p.rot += 0.03;
         if (p.y > h + 12) { p.y = -12; p.x = Math.random() * w; }
@@ -281,16 +324,9 @@
       canvas.id = 'apFestiveCanvas';
       canvas.setAttribute('aria-hidden', 'true');
       document.body.appendChild(canvas);
+      ctx = canvas.getContext('2d');
       resize();
       window.addEventListener('resize', resize, { passive: true });
-    }
-    if (!bannerEl) {
-      bannerEl = document.createElement('div');
-      bannerEl.id = 'apFestiveBannerPill';
-      bannerEl.textContent = meta.label;
-      document.body.appendChild(bannerEl);
-    } else {
-      bannerEl.textContent = meta.label;
     }
     seedParticles(activeTheme);
     if (!rafId) rafId = requestAnimationFrame(tick);
@@ -307,7 +343,6 @@
         throw new Error('fallback');
       }
     } catch {
-      // Safe client date fallback if offline (Dec 20 – Jan 5 => Christmas/New Year snow!)
       const d = new Date();
       const m = d.getMonth() + 1;
       const day = d.getDate();
