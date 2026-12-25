@@ -752,9 +752,10 @@
     }
   }
 
-  async function resetAdminPassword({ adminId, currentPassword, newPassword, confirmPassword }) {
+  async function resetAdminPassword({ adminId, currentPassword, newPassword, confirmPassword, totpCode }) {
     const id = String(adminId || '').trim().toUpperCase();
     const curPw = String(currentPassword || '');
+    const code = String(totpCode || '').trim();
     if (!id || !curPw) return { ok: false, error: 'Admin ID and current password are required.' };
     const pwErr = validatePassword(newPassword);
     if (pwErr) return { ok: false, error: pwErr };
@@ -764,7 +765,7 @@
       try {
         const data = await apiRequest('/api/rma/admin/reset-password', {
           method: 'POST',
-          body: JSON.stringify({ adminId: id, currentPassword: curPw, newPassword })
+          body: JSON.stringify({ adminId: id, currentPassword: curPw, newPassword, totpCode: code })
         });
         return { ok: true, message: data.message || 'Admin password updated.' };
       } catch (err) {
@@ -1060,14 +1061,22 @@
       body[data-theme="dark"] .ap-adm-row{background:#111d33;border-color:rgba(148,163,184,.24);color:#f8fafc}
       body[data-theme="dark"] .ap-adm-id{color:#38bdf8}
       body[data-theme="dark"] .ap-adm-meta{color:#cbd5e1}
-      /* 3D Moving Password Shield & Wrong-Password Shake FX */
+      /* Modern Animated Login & Reset Password Effects */
       .ap-auth-overlay{perspective:1100px}
-      .ap-auth-box{transform-style:preserve-3d;transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease}
-      .ap-3d-lock{width:54px;height:54px;margin:0 auto 8px;border-radius:16px;display:grid;place-items:center;font-size:26px;background:linear-gradient(135deg,#0c2648,#0284c7);box-shadow:0 10px 24px rgba(2,132,199,.38);transition:all .28s ease;animation:apLockFloat 3.4s ease-in-out infinite}
-      .ap-auth-box.pw-typing .ap-3d-lock{transform:scale(1.12) rotateY(18deg) translateZ(16px);background:linear-gradient(135deg,#1d4ed8,#38bdf8);box-shadow:0 0 28px rgba(56,189,248,.65)}
-      .ap-auth-box.pw-error{animation:apShake3D .48s cubic-bezier(.36,.07,.19,.97) both;border-color:#ef4444!important;box-shadow:0 0 36px rgba(239,68,68,.55)!important}
+      .ap-auth-box{transform-style:preserve-3d;transition:transform .28s ease,box-shadow .28s ease,border-color .28s ease;overflow-x:hidden}
+      .ap-auth-box form{animation:apFormSlideIn .28s cubic-bezier(.16,1,.3,1)}
+      @keyframes apFormSlideIn{from{opacity:0;transform:translateY(10px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+      .ap-auth-input{transition:border-color .22s ease,box-shadow .22s ease,transform .18s ease}
+      .ap-auth-input:focus{border-color:#38bdf8!important;box-shadow:0 0 0 3px rgba(56,189,248,.22),0 8px 20px rgba(2,132,199,.14)!important;transform:translateY(-1px)}
+      .ap-pw-meter{height:5px;border-radius:999px;background:rgba(148,163,184,.22);overflow:hidden;margin-top:6px}
+      .ap-pw-meter>div{height:100%;width:0;border-radius:999px;transition:width .25s ease,background-color .25s ease}
+      .ap-pw-meter-lbl{font-size:11px;font-weight:800;margin-top:3px;color:#94a3b8}
+      .ap-3d-lock{width:56px;height:56px;margin:0 auto 8px;border-radius:18px;display:grid;place-items:center;font-size:27px;background:linear-gradient(135deg,#0c2648,#0284c7);box-shadow:0 12px 26px rgba(2,132,199,.42);transition:all .28s cubic-bezier(.16,1,.3,1);animation:apLockFloat 3.4s ease-in-out infinite}
+      .ap-auth-box.pw-typing .ap-3d-lock{transform:scale(1.14) rotateY(18deg) translateZ(18px);background:linear-gradient(135deg,#2563eb,#38bdf8);box-shadow:0 0 32px rgba(56,189,248,.75)}
+      .ap-auth-box.pw-typing{border-color:rgba(56,189,248,.58)!important;box-shadow:0 24px 68px rgba(2,132,199,.32)!important}
+      .ap-auth-box.pw-error{animation:apShake3D .48s cubic-bezier(.36,.07,.19,.97) both;border-color:#ef4444!important;box-shadow:0 0 38px rgba(239,68,68,.55)!important}
       .ap-auth-box.pw-error .ap-3d-lock{background:linear-gradient(135deg,#991b1b,#ef4444)!important;box-shadow:0 0 30px rgba(239,68,68,.7)!important}
-      .ap-auth-box.pw-success{border-color:#22c55e!important;box-shadow:0 0 36px rgba(34,197,94,.5)!important}
+      .ap-auth-box.pw-success{border-color:#22c55e!important;box-shadow:0 0 38px rgba(34,197,94,.5)!important}
       .ap-auth-box.pw-success .ap-3d-lock{background:linear-gradient(135deg,#15803d,#22c55e)!important;transform:scale(1.18) rotateZ(-6deg)}
       @keyframes apLockFloat{0%,100%{transform:translateY(0) rotateY(-6deg)}50%{transform:translateY(-5px) rotateY(6deg)}}
       @keyframes apShake3D{0%,100%{transform:translate3d(0,0,0) rotateY(0)}15%{transform:translate3d(-11px,0,10px) rotateY(-6deg)}30%{transform:translate3d(10px,0,10px) rotateY(6deg)}45%{transform:translate3d(-8px,0,6px) rotateY(-4deg)}60%{transform:translate3d(7px,0,6px) rotateY(4deg)}75%{transform:translate3d(-4px,0,0) rotateY(-2deg)}}
@@ -1143,6 +1152,8 @@
                   <input class="ap-auth-input" id="ap-m-reg-pw" type="password" placeholder="Create strong password" autocomplete="new-password" required />
                   <button type="button" class="ap-pw-eye" data-toggle-pw="ap-m-reg-pw" aria-label="Show password">👁️</button>
                 </div>
+                <div class="ap-pw-meter" id="ap-m-reg-pw-meter"><div></div></div>
+                <div class="ap-pw-meter-lbl" id="ap-m-reg-pw-lbl"></div>
               </div>
               <div class="ap-auth-field">
                 <label for="ap-m-reg-pw2">Confirm Password *</label>
@@ -1195,6 +1206,8 @@
                     <input class="ap-auth-input" id="ap-m-rst-pw" type="password" placeholder="New password" autocomplete="new-password" />
                     <button type="button" class="ap-pw-eye" data-toggle-pw="ap-m-rst-pw" aria-label="Show password">👁️</button>
                   </div>
+                  <div class="ap-pw-meter" id="ap-m-rst-pw-meter"><div></div></div>
+                  <div class="ap-pw-meter-lbl" id="ap-m-rst-pw-lbl"></div>
                 </div>
                 <div class="ap-auth-field"><label for="ap-m-rst-pw2">Confirm New Password *</label><input class="ap-auth-input" id="ap-m-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password" /></div>
                 <button type="submit" class="ap-auth-submit">Verify OTP &amp; Reset Password 🔑</button>
@@ -1207,8 +1220,17 @@
             <div id="apRstAdminFields" style="display:none">
               <div class="ap-auth-field"><label for="ap-m-rst-admid">Authorized ID *</label><input class="ap-auth-input" id="ap-m-rst-admid" type="text" placeholder="Enter Account ID" /></div>
               <div class="ap-auth-field"><label for="ap-m-rst-admcur">Current Password *</label><input class="ap-auth-input" id="ap-m-rst-admcur" type="password" placeholder="Current password" /></div>
-              <div class="ap-auth-field"><label for="ap-m-rst-admpw">New Password *</label><input class="ap-auth-input" id="ap-m-rst-admpw" type="password" placeholder="New strong password" autocomplete="new-password" /></div>
+              <div class="ap-auth-field">
+                <label for="ap-m-rst-admpw">New Password *</label>
+                <div class="ap-auth-pw-wrap">
+                  <input class="ap-auth-input" id="ap-m-rst-admpw" type="password" placeholder="New strong password" autocomplete="new-password" />
+                  <button type="button" class="ap-pw-eye" data-toggle-pw="ap-m-rst-admpw" aria-label="Show password">👁️</button>
+                </div>
+                <div class="ap-pw-meter" id="ap-m-rst-admpw-meter"><div></div></div>
+                <div class="ap-pw-meter-lbl" id="ap-m-rst-admpw-lbl"></div>
+              </div>
               <div class="ap-auth-field"><label for="ap-m-rst-admpw2">Confirm New Password *</label><input class="ap-auth-input" id="ap-m-rst-admpw2" type="password" placeholder="Confirm new password" autocomplete="new-password" /></div>
+              <div class="ap-auth-field"><label for="ap-m-rst-admtotp">2FA Authenticator / Backup Code (if 2FA enabled)</label><input class="ap-auth-input" id="ap-m-rst-admtotp" type="text" placeholder="6-digit code or XXXX-XXXX" autocomplete="one-time-code" /></div>
               <button type="submit" class="ap-auth-submit">Update Admin Password 🔑</button>
             </div>
             <div style="text-align:center;margin-top:10px">
@@ -1275,12 +1297,50 @@
       if (state) authBoxEl.classList.add(state);
       if (lockBadge && icon) lockBadge.textContent = icon;
       if (state === 'pw-error') setTimeout(() => { authBoxEl.classList.remove('pw-error'); if (lockBadge) lockBadge.textContent = '🔐'; }, 900);
+      if (state === 'pw-success') setTimeout(() => { authBoxEl.classList.remove('pw-success'); }, 1100);
     };
-    if (loginPwEl) {
-      loginPwEl.addEventListener('focus', () => { authBoxEl?.classList.add('pw-typing'); if (lockBadge) lockBadge.textContent = '🛡️'; });
-      loginPwEl.addEventListener('blur', () => { authBoxEl?.classList.remove('pw-typing'); if (lockBadge && !authBoxEl?.classList.contains('pw-error')) lockBadge.textContent = '🔐'; });
-      loginPwEl.addEventListener('input', () => { if (lockBadge) lockBadge.textContent = loginPwEl.value.length >= 6 ? '🔒' : '🛡️'; });
-    }
+    const bindPwGlow = (el) => {
+      if (!el) return;
+      el.addEventListener('focus', () => { authBoxEl?.classList.add('pw-typing'); if (lockBadge) lockBadge.textContent = '🛡️'; });
+      el.addEventListener('blur', () => { authBoxEl?.classList.remove('pw-typing'); if (lockBadge && !authBoxEl?.classList.contains('pw-error')) lockBadge.textContent = '🔐'; });
+      el.addEventListener('input', () => { if (lockBadge) lockBadge.textContent = el.value.length >= 6 ? '🔒' : '🛡️'; });
+    };
+    const bindPwMeter = (inputId) => {
+      const el = document.getElementById(inputId);
+      const bar = document.querySelector(`#${inputId}-meter > div`);
+      const lbl = document.getElementById(`${inputId}-lbl`);
+      if (!el) return;
+      bindPwGlow(el);
+      if (!bar || !lbl) return;
+      const update = () => {
+        const v = el.value || '';
+        if (!v) { bar.style.width = '0'; lbl.textContent = ''; return; }
+        let s = 0;
+        if (v.length >= 8) s++;
+        if (v.length >= 12) s++;
+        if (/[A-Za-z]/.test(v) && /\d/.test(v)) s++;
+        if (/[A-Z]/.test(v) && /[a-z]/.test(v)) s++;
+        if (/[^A-Za-z0-9]/.test(v)) s++;
+        const tiers = [
+          { w: '22%', c: '#ef4444', t: 'Weak — add more characters & numbers' },
+          { w: '42%', c: '#f59e0b', t: 'Fair — mix letters, numbers & uppercase' },
+          { w: '66%', c: '#0ea5e9', t: 'Good password' },
+          { w: '85%', c: '#10b981', t: 'Strong password' },
+          { w: '100%', c: '#22c55e', t: 'Very strong password 🛡️' }
+        ];
+        const tier = tiers[Math.min(4, Math.max(0, s - 1))];
+        bar.style.width = tier.w;
+        bar.style.backgroundColor = tier.c;
+        lbl.style.color = tier.c;
+        lbl.textContent = tier.t;
+      };
+      el.addEventListener('input', update);
+    };
+    bindPwGlow(loginPwEl);
+    bindPwGlow(document.getElementById('ap-m-rst-admcur'));
+    bindPwMeter('ap-m-reg-pw');
+    bindPwMeter('ap-m-rst-pw');
+    bindPwMeter('ap-m-rst-admpw');
 
     document.getElementById('apModalLoginForm').addEventListener('submit', async (e) => {
       e.preventDefault();
@@ -1324,10 +1384,12 @@
         code: document.getElementById('ap-m-mfa-code').value
       });
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
+      triggerAuthFx('pw-success', '✅');
       pendingMfaToken = '';
       document.getElementById('ap-m-mfa-code').value = '';
       document.getElementById('ap-m-login-pw').value = '';
@@ -1342,10 +1404,12 @@
       msg.textContent = 'Waiting for Passkey verification…';
       const res = await loginWithPasskey(document.getElementById('ap-m-login-id').value);
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
+      triggerAuthFx('pw-success', '✅');
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.isAdmin ? `Passkey verified! Signed in as ${res.user.label}.` : `Passkey verified! Welcome back, ${res.user.name}.`;
       setTimeout(() => closeAuthModal(), 650);
@@ -1364,11 +1428,13 @@
         captchaInput: document.getElementById('ap-m-captcha-inp').value
       });
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         refreshCap();
         return;
       }
+      triggerAuthFx('pw-success', '✉️');
       activeChallengeToken = res.challengeToken;
       document.getElementById('apModalSignupStep1').style.display = 'none';
       document.getElementById('apModalSignupStep2').style.display = 'block';
@@ -1397,13 +1463,16 @@
         otpCode: document.getElementById('ap-m-otp-code').value
       });
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
+      triggerAuthFx('pw-success', '✅');
       msg.className = 'ap-auth-msg success';
       msg.textContent = `Verified & Created! User ID: ${res.user.userId}`;
       document.getElementById('apModalSignupForm').reset();
+      document.getElementById('ap-m-reg-pw').dispatchEvent(new Event('input'));
       document.getElementById('apModalSignupStep2').style.display = 'none';
       document.getElementById('apModalSignupStep1').style.display = 'block';
       setTimeout(() => closeAuthModal(), 800);
@@ -1415,10 +1484,12 @@
       msg.textContent = 'Sending 6-digit OTP to your Gmail…';
       const res = await requestResetOtp(document.getElementById('ap-m-rst-email').value);
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
+      triggerAuthFx('pw-success', '✉️');
       activeResetToken = res.challengeToken;
       document.getElementById('apRstCustStep1').style.display = 'none';
       document.getElementById('apRstCustStep2').style.display = 'block';
@@ -1444,7 +1515,8 @@
             adminId: document.getElementById('ap-m-rst-admid').value,
             currentPassword: document.getElementById('ap-m-rst-admcur').value,
             newPassword: document.getElementById('ap-m-rst-admpw').value,
-            confirmPassword: document.getElementById('ap-m-rst-admpw2').value
+            confirmPassword: document.getElementById('ap-m-rst-admpw2').value,
+            totpCode: document.getElementById('ap-m-rst-admtotp')?.value || ''
           })
         : await resetUserPassword({
             challengeToken: activeResetToken,
@@ -1453,14 +1525,18 @@
             confirmPassword: document.getElementById('ap-m-rst-pw2').value
           });
       if (!res.ok) {
+        triggerAuthFx('pw-error', '❌');
         msg.className = 'ap-auth-msg error';
         msg.textContent = res.error;
         return;
       }
+      triggerAuthFx('pw-success', '✅');
       activeResetToken = '';
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.message;
       document.getElementById('apModalResetForm').reset();
+      document.getElementById('ap-m-rst-pw').dispatchEvent(new Event('input'));
+      document.getElementById('ap-m-rst-admpw').dispatchEvent(new Event('input'));
       document.getElementById('apRstCustStep1').style.display = 'block';
       document.getElementById('apRstCustStep2').style.display = 'none';
       setTimeout(() => switchModalAuthTab('login'), 1200);

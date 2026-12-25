@@ -271,6 +271,7 @@ footer span{color:#e74c3c}
   <a href="./index.html#services">Services</a>
   <a href="./clients-details.html">Client Directory</a>
   <a href="./rma.html" class="m-rma">🔧 RMA Portal</a>
+  <a href="./app.html">📲 Download App (Android / iOS)</a>
   <a href="./index.html#location">Location</a>
   <a href="./index.html#contact" class="m-cta">Contact</a>
   <button type="button" class="m-auth" data-auth-trigger="login" onclick="closeMobile()">🔐 Login / Sign Up</button>
@@ -490,9 +491,13 @@ footer span{color:#e74c3c}
                   <label class="rma-label" for="p-rst-admpw">New Password *</label>
                   <input class="rma-input" id="p-rst-admpw" type="password" placeholder="New password" autocomplete="new-password">
                 </div>
-                <div class="rma-form-group" style="margin-bottom:14px">
+                <div class="rma-form-group" style="margin-bottom:11px">
                   <label class="rma-label" for="p-rst-admpw2">Confirm New Password *</label>
                   <input class="rma-input" id="p-rst-admpw2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+                </div>
+                <div class="rma-form-group" style="margin-bottom:14px">
+                  <label class="rma-label" for="p-rst-admtotp">2FA Authenticator / Backup Code (if enabled)</label>
+                  <input class="rma-input" id="p-rst-admtotp" type="text" placeholder="6-digit code or XXXX-XXXX" autocomplete="one-time-code">
                 </div>
                 <button type="submit" class="rma-submit" style="width:100%">Update Admin Password 🔑</button>
               </div>
@@ -535,7 +540,7 @@ footer span{color:#e74c3c}
           <div style="display:flex;gap:10px;flex-wrap:wrap">
             <button type="button" class="btn-sm btn-edit" style="padding:10px 14px;font-size:13px" onclick="window.APProfile && window.APProfile.open()">✏️ Edit Profile</button>
             <button type="button" class="rma-submit" style="margin-top:0" id="portalNewRMABtn">+ Register New RMA</button>
-            <button type="button" class="btn-cancel" id="portalLogoutBtn">Logout</button>
+            <button type="button" class="btn-cancel" id="portalLogoutBtn" style="display:none">Logout</button>
           </div>
         </div>
         <div class="rma-card">
@@ -559,7 +564,7 @@ footer span{color:#e74c3c}
               <button type="button" class="btn-sm btn-cms" id="openAdminsFromAdminBtn" style="display:none">👥 Admin Accounts</button>
               <button type="button" class="btn-sm btn-cms" id="openIntegrationsFromAdminBtn" style="display:none">🔌 SMTP / WhatsApp / Telegram</button>
               <button type="button" class="btn-sm btn-cms" id="openDomainFromAdminBtn" style="display:none">🌐 Domain &amp; DNS</button>
-              <button type="button" id="adminLogoutBtn" style="background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Logout</button>
+              <button type="button" id="adminLogoutBtn" style="display:none;background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Logout</button>
             </div>
           </div>
           <div class="admin-stats-row" id="admin-stats-row"></div>
@@ -717,12 +722,12 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v12" defer></script>
+<script src="./auth.js?v=20261225v15" defer></script>
 <script src="./site-data.js?v=20261225v12" defer></script>
 <script src="./tech-fx.js?v=20261225v12" defer></script>
-<script src="./quick-nav.js?v=20261225v12" defer></script>
-  <script src="./festive-fx.js?v=20261225v14" defer></script>
-<script src="./pwa-install.js?v=20261225v4" defer></script>
+<script src="./quick-nav.js?v=20261225v15" defer></script>
+  <script src="./festive-fx.js?v=20261225v15" defer></script>
+<script src="./pwa-install.js?v=20261225v15" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
 
@@ -1683,7 +1688,8 @@ document.getElementById('portalResetForm').addEventListener('submit', async (e) 
         adminId: document.getElementById('p-rst-admid').value,
         currentPassword: document.getElementById('p-rst-admcur').value,
         newPassword: document.getElementById('p-rst-admpw').value,
-        confirmPassword: document.getElementById('p-rst-admpw2').value
+        confirmPassword: document.getElementById('p-rst-admpw2').value,
+        totpCode: document.getElementById('p-rst-admtotp')?.value || ''
       })
     : await window.APAuth.resetUserPassword({
         challengeToken: portalResetChallengeToken,

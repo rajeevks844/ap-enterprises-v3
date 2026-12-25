@@ -107,7 +107,7 @@
         ${(isSuper || isSub) ? '<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Edit Site</button>' : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
-        <button type="button" class="ap-qb-btn danger" data-qb="logout">🚪 Logout</button>
+        <a class="ap-qb-btn${isAct('app.html')}" href="./app.html">📲 App</a>
       `;
     } else {
       const first = esc((sess.name || 'User').split(' ')[0]);
@@ -120,7 +120,7 @@
         <a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>
         <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ My Profile</a>
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
-        <button type="button" class="ap-qb-btn danger" data-qb="logout">🚪 Logout</button>
+        <a class="ap-qb-btn${isAct('app.html')}" href="./app.html">📲 App</a>
       `;
     }
 
@@ -131,9 +131,6 @@
       if (act === 'cms') {
         if (window.APSite && window.APSite.openCMS) window.APSite.openCMS('brand');
         else window.location.href = './admin-settings.html';
-      } else if (act === 'logout') {
-        if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession(false);
-        renderQuickBar();
       }
     };
   }

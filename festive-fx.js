@@ -105,20 +105,21 @@
     const isMob = w <= 768;
 
     if (theme === 'christmas' || theme === 'newyear') {
-      // Full-screen multi-depth snowfall covering entire UI cleanly
-      const n = isMob ? 75 : 140;
+      // Subtle, light snowfall concentrated gently in the starting/top area
+      const n = isMob ? 24 : 42;
+      const maxZoneY = Math.round(h * 0.62);
       for (let i = 0; i < n; i++) {
-        const layer = i % 3; // 0 = far, 1 = mid, 2 = near
-        const isFlake = layer === 2 && i % 2 === 0;
-        const isConfetti = theme === 'newyear' && i % 7 === 0;
+        const isFlake = i % 5 === 0;
+        const isConfetti = theme === 'newyear' && i % 8 === 0;
         particles.push({
           kind: isConfetti ? 'confetti' : isFlake ? 'flake' : 'snow',
           x: Math.random() * w,
-          y: Math.random() * h,
-          r: layer === 0 ? (1.2 + Math.random() * 1.4) : layer === 1 ? (2.2 + Math.random() * 2.0) : (4.5 + Math.random() * 3.2),
-          vx: (Math.random() - 0.5) * (layer === 2 ? 1.1 : 0.6),
-          vy: layer === 0 ? (0.65 + Math.random() * 0.6) : layer === 1 ? (1.1 + Math.random() * 0.9) : (1.6 + Math.random() * 1.3),
-          a: layer === 0 ? (0.45 + Math.random() * 0.25) : layer === 1 ? (0.65 + Math.random() * 0.25) : (0.82 + Math.random() * 0.18),
+          y: Math.random() * maxZoneY,
+          maxY: maxZoneY,
+          r: isFlake ? (3.6 + Math.random() * 2.2) : (1.3 + Math.random() * 2.0),
+          vx: (Math.random() - 0.5) * 0.45,
+          vy: 0.45 + Math.random() * 0.65,
+          a: 0.35 + Math.random() * 0.35,
           drift: Math.random() * Math.PI * 2,
           rot: Math.random() * Math.PI,
           color: ['#fde047', '#f472b6', '#38bdf8', '#4ade80', '#ffffff'][i % 5]
@@ -126,22 +127,22 @@
       }
     } else if (theme === 'holi') {
       const colors = ['#ec4899', '#facc15', '#22d3ee', '#a855f7', '#4ade80', '#fb7185'];
-      const n = isMob ? 28 : 54;
+      const n = isMob ? 18 : 32;
       for (let i = 0; i < n; i++) {
         particles.push({
-          kind: 'gulal', x: Math.random() * w, y: Math.random() * h,
-          r: 6 + Math.random() * 13, vx: (Math.random() - 0.5) * 1.3,
-          vy: 0.4 + Math.random() * 0.9, a: 0.24 + Math.random() * 0.26,
+          kind: 'gulal', x: Math.random() * w, y: Math.random() * h * 0.65,
+          r: 5 + Math.random() * 10, vx: (Math.random() - 0.5) * 0.9,
+          vy: 0.3 + Math.random() * 0.6, a: 0.18 + Math.random() * 0.2,
           color: colors[i % colors.length]
         });
       }
     } else if (theme === 'eid') {
-      const n = isMob ? 34 : 68;
+      const n = isMob ? 20 : 38;
       for (let i = 0; i < n; i++) {
         particles.push({
-          kind: 'star', x: Math.random() * w, y: Math.random() * h,
-          r: 1.6 + Math.random() * 2.8, phase: Math.random() * Math.PI * 2,
-          vx: 0, vy: -0.18 - Math.random() * 0.24,
+          kind: 'star', x: Math.random() * w, y: Math.random() * h * 0.65,
+          r: 1.4 + Math.random() * 2.2, phase: Math.random() * Math.PI * 2,
+          vx: 0, vy: -0.14 - Math.random() * 0.18,
           color: i % 3 === 0 ? '#fef08a' : '#38bdf8'
         });
       }
@@ -151,13 +152,13 @@
         : theme === 'valentine'
           ? ['#fb7185', '#f43f5e', '#fda4af']
           : ['#f59e0b', '#fbbf24', '#fb923c', '#f43f5e'];
-      const n = isMob ? 30 : 56;
+      const n = isMob ? 18 : 32;
       for (let i = 0; i < n; i++) {
         particles.push({
           kind: theme === 'valentine' ? 'heart' : 'petal',
-          x: Math.random() * w, y: Math.random() * h,
-          r: 4.5 + Math.random() * 5.5, vx: (Math.random() - 0.5) * 1.0,
-          vy: 0.8 + Math.random() * 1.3, a: 0.6 + Math.random() * 0.3,
+          x: Math.random() * w, y: Math.random() * h * 0.65,
+          r: 4 + Math.random() * 4.5, vx: (Math.random() - 0.5) * 0.8,
+          vy: 0.55 + Math.random() * 0.9, a: 0.45 + Math.random() * 0.3,
           rot: Math.random() * Math.PI, color: cols[i % cols.length]
         });
       }
@@ -165,17 +166,17 @@
   }
 
   function spawnCrackerBurst(w, h) {
-    const cx = w * (0.12 + Math.random() * 0.76);
-    const cy = h * (0.12 + Math.random() * 0.52);
+    const cx = w * (0.14 + Math.random() * 0.72);
+    const cy = h * (0.10 + Math.random() * 0.34);
     const colors = ['#fde047', '#fb7185', '#38bdf8', '#fb923c', '#c084fc', '#4ade80', '#ffffff'];
     const col = colors[Math.floor(Math.random() * colors.length)];
-    const count = w <= 768 ? 24 : 38;
+    const count = w <= 768 ? 18 : 28;
     for (let i = 0; i < count; i++) {
       const ang = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.15;
-      const spd = 1.6 + Math.random() * 3.8;
+      const spd = 1.4 + Math.random() * 3.0;
       rockets.push({
         x: cx, y: cy, vx: Math.cos(ang) * spd, vy: Math.sin(ang) * spd,
-        life: 1, decay: 0.017 + Math.random() * 0.013, r: 1.8 + Math.random() * 2.0, color: col
+        life: 1, decay: 0.02 + Math.random() * 0.015, r: 1.6 + Math.random() * 1.6, color: col
       });
     }
   }
@@ -201,7 +202,7 @@
 
   function tick(ts) {
     if (!canvas || !ctx || document.hidden) { rafId = requestAnimationFrame(tick); return; }
-    if (ts - lastFrame < 33) { rafId = requestAnimationFrame(tick); return; } // ~30 FPS silky smooth
+    if (ts - lastFrame < 36) { rafId = requestAnimationFrame(tick); return; }
     lastFrame = ts;
 
     const w = window.innerWidth;
@@ -209,20 +210,28 @@
     const light = isLightMode();
     ctx.clearRect(0, 0, w, h);
 
-    if (activeTheme === 'diwali' || (activeTheme === 'newyear' && Math.random() < 0.03)) {
-      if (activeTheme === 'diwali' && rockets.length < 90 && Math.random() < 0.065) {
+    // Show effects mostly in starting/top section of page; softly fade out on scroll
+    const sy = window.scrollY || window.pageYOffset || 0;
+    const scrollFade = Math.max(0, 1 - sy / 520);
+    if (scrollFade <= 0.02) {
+      rafId = requestAnimationFrame(tick);
+      return;
+    }
+
+    if (activeTheme === 'diwali' || (activeTheme === 'newyear' && Math.random() < 0.02)) {
+      if (activeTheme === 'diwali' && rockets.length < 60 && Math.random() < 0.05) {
         spawnCrackerBurst(w, h);
-      } else if (activeTheme === 'newyear' && rockets.length < 46) {
+      } else if (activeTheme === 'newyear' && rockets.length < 32) {
         spawnCrackerBurst(w, h);
       }
       for (let i = rockets.length - 1; i >= 0; i--) {
         const s = rockets[i];
         s.x += s.vx; s.y += s.vy; s.vy += 0.05; s.life -= s.decay;
         if (s.life <= 0) { rockets.splice(i, 1); continue; }
-        ctx.globalAlpha = Math.max(0, s.life);
+        ctx.globalAlpha = Math.max(0, s.life) * scrollFade;
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, s.r * s.life + 0.6, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, s.r * s.life + 0.5, 0, Math.PI * 2);
         ctx.fill();
       }
       ctx.globalAlpha = 1;
@@ -230,13 +239,15 @@
 
     for (const p of particles) {
       if (p.kind === 'snow' || p.kind === 'flake' || p.kind === 'confetti') {
-        p.drift += 0.018;
-        p.x += p.vx + Math.sin(p.drift) * 0.45;
+        const capY = p.maxY || (h * 0.62);
+        p.drift += 0.014;
+        p.x += p.vx + Math.sin(p.drift) * 0.35;
         p.y += p.vy;
-        if (p.y > h + 12) { p.y = -12; p.x = Math.random() * w; }
-        if (p.x > w + 12) p.x = -12;
-        if (p.x < -12) p.x = w + 12;
-        ctx.globalAlpha = p.a;
+        if (p.y > capY) { p.y = -8; p.x = Math.random() * w; }
+        if (p.x > w + 10) p.x = -10;
+        if (p.x < -10) p.x = w + 10;
+        const zoneFade = Math.max(0, 1 - Math.max(0, p.y - capY * 0.55) / (capY * 0.45));
+        ctx.globalAlpha = p.a * zoneFade * scrollFade;
         if (p.kind === 'flake') {
           p.rot += 0.015;
           drawSnowflake(p.x, p.y, p.r, p.rot, light);

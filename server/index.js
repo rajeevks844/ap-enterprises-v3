@@ -114,6 +114,12 @@ function setSecurityHeaders(req, res) {
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('X-Frame-Options', 'SAMEORIGIN');
   res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+  const proto = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim().toLowerCase();
+  if (proto === 'https' || config.cookieSecure) {
+    res.setHeader('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  }
   const origin = req.headers.origin;
   if (origin && (config.allowedOrigins.includes(origin) || origin.startsWith('http://localhost:') || origin.startsWith('http://127.0.0.1:'))) {
     res.setHeader('Access-Control-Allow-Origin', origin);
@@ -1480,37 +1486,7 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (m === 'POST' && p === '/api/auth/signup') {
-    if (isRateLimited(`signup:${ip}`, 10, 60_000)) {
-      return sendJson(res, 429, { error: 'Too many signup attempts.' });
-    }
-    const body = await readJsonBody(req);
-    const name = String(body.name || '').trim();
-    const phone = String(body.phone || '').trim();
-    const phoneNorm = normalizePhone(phone);
-    const email = String(body.email || '').trim().toLowerCase();
-    const password = String(body.password || '');
-
-    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return sendJson(res, 400, { error: 'Valid name and email address are required.' });
-    }
-    if (phone && phoneNorm.length < 10) {
-      return sendJson(res, 400, { error: 'Enter a valid 10-digit phone number or leave it blank.' });
-    }
-    const pwErr = validatePassword(password);
-    if (pwErr) return sendJson(res, 400, { error: pwErr });
-    const dup = phoneNorm.length >= 10
-      ? db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm)
-      : db.prepare('SELECT user_id FROM users WHERE email = ?').get(email);
-    if (dup) return sendJson(res, 409, { error: 'An account with this email already exists.' });
-
-    const userId = nextUserId();
-    db.prepare(`
-      INSERT INTO users (user_id, name, email, phone, phone_norm, phone_verified, password_hash)
-      VALUES (?, ?, ?, ?, ?, 0, ?)
-    `).run(userId, name, email, phone || '', phoneNorm || '', hashPassword(password));
-    const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
-    const sess = issueSession(user, 'user');
-    return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
+    return sendJson(res, 403, { error: 'Gmail OTP verification is required to create an account. Please use the Sign Up OTP flow.' });
   }
 
   if (m === 'POST' && p === '/api/auth/login') {
@@ -2239,16 +2215,37 @@ async function handleApi(req, res, urlObj) {
   }
 
   if (m === 'POST' && p === '/api/rma/admin/reset-password') {
+    if (isRateLimited(`admrst:${ip}`, 5, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many admin password reset attempts. Please wait a minute.' });
+    }
     const body = await readJsonBody(req);
     const adminId = String(body.adminId || '').trim().toUpperCase();
     const currentPassword = String(body.currentPassword || '');
     const newPassword = String(body.newPassword || '');
+    const totpCode = String(body.totpCode || body.code || '').trim();
     const pwErr = validatePassword(newPassword);
     if (pwErr) return sendJson(res, 400, { error: pwErr });
+    const lockKey = `admrst:${adminId.toLowerCase()}`;
+    const waitSec = checkAccountLockout(db, lockKey);
+    if (waitSec > 0) {
+      return sendJson(res, 429, { error: `Admin password reset locked. Try again in ${waitSec}s.` });
+    }
     const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
     if (!adm || !verifyPassword(currentPassword, adm.password_hash)) {
-      return sendJson(res, 401, { error: 'Current Admin ID or password is incorrect.' });
+      const lk = recordLoginFailure(db, lockKey);
+      if (adm) logSecurityEvent(db, { event: 'admin_reset_failed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+      return sendJson(res, lk.waitSec > 0 ? 429 : 401, { error: lk.waitSec > 0 ? `Too many attempts. Locked for ${lk.waitSec}s.` : 'Current Admin ID or password is incorrect.' });
     }
+    if (isTotpEnabled(adm.admin_id, 'admin')) {
+      const mfaRow = db.prepare('SELECT secret_enc, backup_hashes_json FROM mfa_totp WHERE subject_id = ? AND subject_type = ? AND enabled = 1').get(adm.admin_id, 'admin');
+      const secret = mfaRow ? decryptSecret(mfaRow.secret_enc, config.jwtSecret) : '';
+      const okTotp = secret && verifyTotp(secret, totpCode);
+      const okBk = !okTotp && mfaRow && consumeBackupCode(totpCode, mfaRow.backup_hashes_json).ok;
+      if (!okTotp && !okBk) {
+        return sendJson(res, 401, { error: '2FA is enabled on this admin account. Enter a valid 6-digit Authenticator code or backup code.' });
+      }
+    }
+    clearLoginFailures(db, lockKey);
     db.prepare('UPDATE admins SET password_hash = ?, updated_at = datetime(\'now\') WHERE admin_id = ?').run(hashPassword(newPassword), adminId);
     db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(adminId);
     logSecurityEvent(db, { event: 'admin_password_changed', actorId: adminId, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password updated; all sessions revoked' });
@@ -2459,20 +2456,33 @@ async function handleApi(req, res, urlObj) {
 }
 
 // ── Safe Static File Server ──
-const BLOCKED_PREFIXES = ['/server/', '/data/', '/deploy/', '/mobile/', '/k8s/', '/helm/', '/argocd/', '/loadtest/', '/observability/', '/.github/', '/.env', '/.git', '/package.json', '/Dockerfile', '/docker-compose', '/nginx.conf', '/AWS_FREE_TIER_DEPLOY.md'];
+const BLOCKED_PREFIXES = ['/server/', '/data/', '/node_modules/', '/deploy/', '/mobile/', '/k8s/', '/helm/', '/argocd/', '/loadtest/', '/observability/', '/.github/', '/.env', '/.git', '/package.json', '/package-lock.json', '/dockerfile', '/docker-compose', '/nginx.conf', '/aws_free_tier_deploy.md'];
 
 function serveStatic(req, res, urlObj) {
-  let reqPath = decodeURIComponent(urlObj.pathname);
+  let reqPath = '/';
+  try {
+    reqPath = decodeURIComponent(urlObj.pathname || '/');
+  } catch {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad Request');
+    return;
+  }
   if (reqPath === '/') reqPath = '/index.html';
-
-  if (BLOCKED_PREFIXES.some((prefix) => reqPath.startsWith(prefix))) {
-    res.writeHead(403, { 'Content-Type': 'text/plain' });
-    res.end('Forbidden');
+  if (reqPath.includes('\0')) {
+    res.writeHead(400, { 'Content-Type': 'text/plain' });
+    res.end('Bad Request');
     return;
   }
 
   const safePath = path.resolve(config.rootDir, '.' + reqPath);
   if (!safePath.startsWith(config.rootDir + path.sep) && safePath !== config.rootDir) {
+    res.writeHead(403, { 'Content-Type': 'text/plain' });
+    res.end('Forbidden');
+    return;
+  }
+
+  const relLower = '/' + path.relative(config.rootDir, safePath).replace(/\\/g, '/').toLowerCase();
+  if (BLOCKED_PREFIXES.some((prefix) => relLower === prefix.replace(/\/$/, '') || relLower.startsWith(prefix))) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('Forbidden');
     return;
