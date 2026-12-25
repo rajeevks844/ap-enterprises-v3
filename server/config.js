@@ -75,6 +75,16 @@ const config = {
     APADMIN: process.env.ADMIN_DEFAULT_PASSWORD || (IS_PROD ? '' : 'ApAdmin@2026'),
     APSTAFF: process.env.STAFF_DEFAULT_PASSWORD || (IS_PROD ? '' : 'ApStaff@2026'),
     APVIEW: process.env.VIEWER_DEFAULT_PASSWORD || (IS_PROD ? '' : 'ApView@2026')
+  },
+  smtp: {
+    enabled: process.env.SMTP_ENABLED !== undefined ? process.env.SMTP_ENABLED === 'true' : undefined,
+    host: String(process.env.SMTP_HOST || 'smtp.gmail.com').trim(),
+    port: Number(process.env.SMTP_PORT) || 465,
+    secure: process.env.SMTP_SECURE !== undefined ? process.env.SMTP_SECURE === 'true' : (Number(process.env.SMTP_PORT) || 465) === 465,
+    user: String(process.env.SMTP_USER || '').trim(),
+    pass: String(process.env.SMTP_PASS || '').replace(/\s+/g, ''),
+    fromEmail: String(process.env.SMTP_FROM || process.env.SMTP_USER || '').trim(),
+    adminEmail: String(process.env.SMTP_ADMIN_EMAIL || process.env.SMTP_USER || '').trim()
   }
 };
 

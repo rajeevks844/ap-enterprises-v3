@@ -17,6 +17,7 @@ const { db, normalizePhone, getStore, setStore, mapRmaRow } = require('./db');
 const cache = require('./cache');
 const metrics = require('./metrics');
 const pgStore = require('./pg-store');
+const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } = require('./mailer');
 
 let appStarted = false;
 let isDraining = false;
@@ -345,9 +346,26 @@ function mergeSecret(nextVal, prevVal) {
   return String(nextVal);
 }
 
-async function dispatchOptionalAlerts(text) {
+async function dispatchOptionalAlerts(text, mailOpts = {}) {
   const ints = getStore('integrations', {});
   const results = { gmailSent: false, telegramSent: false, whatsappApiSent: false, customerWhatsappSent: false, adminWhatsappSent: false };
+
+  // SMTP / Gmail App Password delivery (zero-dep native TLS/STARTTLS)
+  const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+  if (smtpCfg && smtpCfg.adminEmail && isValidEmail(smtpCfg.adminEmail)) {
+    try {
+      await sendSmtpMail(smtpCfg, {
+        to: smtpCfg.adminEmail,
+        subject: mailOpts.subject || 'A.P. Enterprises — New Portal Notification',
+        text,
+        html: mailOpts.html,
+        replyTo: mailOpts.replyTo
+      });
+      results.gmailSent = true;
+    } catch (err) {
+      console.error('[mail] alert send failed:', err.message);
+    }
+  }
 
   // Telegram Bot API (zero-dep native fetch)
   if (ints.telegram?.enabled && ints.telegram.botToken && ints.telegram.chatId) {
@@ -588,10 +606,36 @@ async function handleApi(req, res, urlObj) {
     }
 
     if (ch === 'smtp') {
-      const host = String(incoming.smtp?.host || saved.smtp?.host || '').trim();
-      const user = String(incoming.smtp?.user || saved.smtp?.user || '').trim();
-      if (!host || !user) return sendJson(res, 400, { error: 'Enter SMTP Host and User Email first.' });
-      return sendJson(res, 200, { ok: true, message: `SMTP config validated (${host}). For AWS Free Tier email delivery, configure AWS SES or Gmail App Password via env.` });
+      const mergedSmtp = {
+        enabled: true,
+        host: String(incoming.smtp?.host || saved.smtp?.host || config.smtp.host || 'smtp.gmail.com').trim(),
+        port: Number(incoming.smtp?.port || saved.smtp?.port || config.smtp.port) || 465,
+        secure: incoming.smtp?.secure !== undefined
+          ? Boolean(incoming.smtp.secure)
+          : (saved.smtp?.secure !== undefined ? Boolean(saved.smtp.secure) : Boolean(config.smtp.secure)),
+        user: String(incoming.smtp?.user || saved.smtp?.user || config.smtp.user || '').trim(),
+        pass: mergeSecret(incoming.smtp?.pass, saved.smtp?.pass || config.smtp.pass).replace(/\s+/g, ''),
+        fromEmail: String(incoming.smtp?.fromEmail || saved.smtp?.fromEmail || config.smtp.fromEmail || '').trim(),
+        adminEmail: String(incoming.smtp?.adminEmail || saved.smtp?.adminEmail || config.smtp.adminEmail || '').trim()
+      };
+      const smtpCfg = resolveSmtpConfig(mergedSmtp, config.smtp);
+      if (!smtpCfg) {
+        return sendJson(res, 400, { error: 'Enter SMTP Host, User Email, and 16-char Gmail App Password first.' });
+      }
+      const targetEmail = smtpCfg.adminEmail || smtpCfg.user;
+      if (!isValidEmail(targetEmail)) {
+        return sendJson(res, 400, { error: 'Enter a valid Admin Notification Email address.' });
+      }
+      try {
+        await sendSmtpMail(smtpCfg, {
+          to: targetEmail,
+          subject: 'A.P. Enterprises — SMTP Test Email',
+          text: `SMTP test succeeded!\nHost: ${smtpCfg.host}:${smtpCfg.port}\nTime: ${new Date().toISOString()}`
+        });
+        return sendJson(res, 200, { ok: true, message: `Test email sent to ${targetEmail}! Check Inbox / Spam.` });
+      } catch (err) {
+        return sendJson(res, 502, { error: `SMTP send failed: ${err.message}` });
+      }
     }
 
     return sendJson(res, 400, { error: 'Unknown integration channel.' });
@@ -675,7 +719,31 @@ async function handleApi(req, res, urlObj) {
     const info = db.prepare(
       'INSERT INTO contacts (name, email, phone, service, message) VALUES (?, ?, ?, ?, ?)'
     ).run(name, email, phone, service, message);
-    dispatchOptionalAlerts(`📩 New Enquiry (#${info.lastInsertRowid})\nName: ${name}\nPhone: ${phone}\nService: ${service}\n${message}`).catch(() => {});
+    const contactText = [
+      `New Website Enquiry (#${info.lastInsertRowid})`,
+      `Name: ${name}`,
+      `Phone: ${phone}`,
+      `Email: ${email || 'N/A'}`,
+      `Service: ${service}`,
+      `Message: ${message || 'N/A'}`
+    ].join('\n');
+    const contactHtml = `
+      <div style="font-family:Arial,sans-serif;max-width:560px;padding:20px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+        <h2 style="margin:0 0 12px;color:#0284c7;">📩 New Enquiry #${info.lastInsertRowid}</h2>
+        <table style="width:100%;border-collapse:collapse;font-size:14px;">
+          <tr><td style="padding:6px 0;font-weight:bold;width:110px;">Name</td><td>${escapeHtml(name)}</td></tr>
+          <tr><td style="padding:6px 0;font-weight:bold;">Phone</td><td><a href="tel:${escapeHtml(phone)}">${escapeHtml(phone)}</a></td></tr>
+          <tr><td style="padding:6px 0;font-weight:bold;">Email</td><td>${escapeHtml(email || 'N/A')}</td></tr>
+          <tr><td style="padding:6px 0;font-weight:bold;">Service</td><td>${escapeHtml(service)}</td></tr>
+          <tr><td style="padding:6px 0;font-weight:bold;vertical-align:top;">Message</td><td style="white-space:pre-wrap;">${escapeHtml(message || 'N/A')}</td></tr>
+        </table>
+      </div>
+    `;
+    dispatchOptionalAlerts(contactText, {
+      subject: `New Enquiry #${info.lastInsertRowid} — ${name} (${service})`,
+      html: contactHtml,
+      replyTo: isValidEmail(email) ? email : undefined
+    }).catch(() => {});
     return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Enquiry received.' });
   }
 
@@ -729,13 +797,43 @@ async function handleApi(req, res, urlObj) {
       VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)
     `).run(challengeToken, name, email, phone, phoneNorm, hashPassword(password), sha256(otp), Date.now() + 5 * 60_000, Date.now());
 
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    let emailSent = false;
+    if (smtpCfg) {
+      try {
+        await sendSmtpMail(smtpCfg, {
+          to: email,
+          subject: `${otp} is your A.P. Enterprises verification code`,
+          text: `Hello ${name},\n\nYour A.P. Enterprises signup OTP is: ${otp}\n\nThis code expires in 5 minutes. Do not share it with anyone.\n`,
+          html: `
+            <div style="font-family:Arial,sans-serif;max-width:480px;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
+              <h2 style="margin:0 0 8px;color:#0284c7;">A.P. Enterprises Verification</h2>
+              <p style="margin:0 0 16px;font-size:14px;">Hello ${escapeHtml(name)}, use this OTP to verify your account:</p>
+              <div style="font-size:32px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;background:#f1f5f9;border-radius:10px;color:#0f172a;">${escapeHtml(otp)}</div>
+              <p style="margin:16px 0 0;font-size:12px;color:#64748b;">Valid for 5 minutes. If you didn't request this, ignore this email.</p>
+            </div>
+          `
+        });
+        emailSent = true;
+      } catch (err) {
+        console.error('[mail] OTP send failed:', err.message);
+        db.prepare('DELETE FROM otp_challenges WHERE token = ?').run(challengeToken);
+        return sendJson(res, 502, { error: `Unable to send OTP email right now: ${err.message}` });
+      }
+    } else if (!config.allowDemoOtp) {
+      db.prepare('DELETE FROM otp_challenges WHERE token = ?').run(challengeToken);
+      return sendJson(res, 503, { error: 'OTP email delivery is not configured yet. Please enable SMTP in Admin Settings or .env.' });
+    }
+
     return sendJson(res, 200, {
       ok: true,
       challengeToken,
+      emailSent,
       ...(config.allowDemoOtp ? { demoOtp: otp } : {}),
-      message: config.allowDemoOtp
-        ? `Verification code sent to ${maskPhone(phone)}. (Demo OTP: ${otp})`
-        : `Verification code sent to ${maskPhone(phone)}.`
+      message: emailSent
+        ? `OTP sent to ${maskEmail(email)}. Check Inbox / Spam.`
+        : `Verification code sent to ${maskPhone(phone)}. (Demo OTP: ${otp})`
     });
   }
 
@@ -1031,7 +1129,10 @@ async function handleApi(req, res, urlObj) {
     `).run(rmaId, userId, customerName, phone, phoneNorm, email, deviceType, brand, serialNumber, problem, preferredContact, createdAt, updatedAtMs);
 
     const rma = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId));
-    const notifications = await dispatchOptionalAlerts(`🆕 New RMA Registered: ${rmaId}\nCustomer: ${customerName} (${phone})\nDevice: ${deviceType} ${brand}\nIssue: ${problem}`);
+    const notifications = await dispatchOptionalAlerts(
+      `🆕 New RMA Registered: ${rmaId}\nCustomer: ${customerName} (${phone})\nEmail: ${email || 'N/A'}\nDevice: ${deviceType} ${brand}\nIssue: ${problem}`,
+      { subject: `New RMA ${rmaId} — ${customerName} (${deviceType})`, replyTo: isValidEmail(email) ? email : undefined }
+    );
     return sendJson(res, 201, {
       ok: true,
       rmaId,
@@ -1131,7 +1232,10 @@ async function handleApi(req, res, urlObj) {
     await cache.del(cache.tagKey('rma', existing.rma_id.toUpperCase()));
     await cache.del(cache.tagKey('rma', existing.user_id.toUpperCase()));
     const updated = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(existing.rma_id), true);
-    const notifications = await dispatchOptionalAlerts(`🔄 RMA Updated: ${updated.rmaId}\nStatus: ${updated.status.toUpperCase()}\nDevice: ${updated.deviceType}\nNotes: ${updated.notes}`);
+    const notifications = await dispatchOptionalAlerts(
+      `🔄 RMA Updated: ${updated.rmaId}\nStatus: ${updated.status.toUpperCase()}\nDevice: ${updated.deviceType}\nNotes: ${updated.notes}`,
+      { subject: `RMA Updated: ${updated.rmaId} — ${updated.status.toUpperCase()}` }
+    );
     return sendJson(res, 200, { ok: true, rma: updated, whatsappUrl: buildWhatsAppUrl(updated), notifications });
   }
 
