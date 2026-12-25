@@ -882,15 +882,24 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true });
   }
 
-  // ── SHARE TEMPLATES (10 Offer / Festival / Welcome / Service Templates) ──
+  // ── SHARE TEMPLATES (114 Offer / Festival / Welcome / Service Templates) ──
   if (m === 'GET' && p === '/api/share-templates') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
-    const enriched = SHARE_TEMPLATES.map((t) => ({
-      ...t,
-      previewHtml: renderRichEmailHtml(t, { name: 'Valued Client', company: 'Your Company' })
-    }));
-    return sendJson(res, 200, { ok: true, templates: enriched, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
+    const categories = Array.from(new Set(SHARE_TEMPLATES.map((t) => t.category)));
+    return sendJson(res, 200, { ok: true, total: SHARE_TEMPLATES.length, categories, templates: SHARE_TEMPLATES, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
+  }
+
+  const tplPrevMatch = p.match(/^\/api\/share-templates\/([^/]+)\/preview$/);
+  if (m === 'GET' && tplPrevMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const tid = decodeURIComponent(tplPrevMatch[1]);
+    const tpl = SHARE_TEMPLATES.find((t) => t.id === tid);
+    if (!tpl) return sendJson(res, 404, { error: 'Template not found.' });
+    const name = String(urlObj.searchParams.get('name') || 'Valued Client');
+    const company = String(urlObj.searchParams.get('company') || 'Your Company');
+    return sendJson(res, 200, { ok: true, previewHtml: renderRichEmailHtml(tpl, { name, company }) });
   }
 
   // ── CLIENTS GROUP & TEAM MANAGEMENT ──

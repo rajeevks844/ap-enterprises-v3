@@ -565,3 +565,228 @@ html, body {
   }
 }
 
+/* ── Compact Mobile Homepage ONLY (Desktop > 768px completely untouched!) ── */
+.ap-mob-expand-wrap {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  /* Hero: crisp, compact above-the-fold */
+  #home {
+    min-height: auto !important;
+    padding: 86px 14px 24px !important;
+  }
+  #home .hero-inner {
+    gap: 14px !important;
+  }
+  #home .hero-festive-badge,
+  #home .hero-trust-strip,
+  #home .hero-sla-strip,
+  #home .hero-live-pill,
+  #home .hero-logo-badge {
+    display: none !important;
+  }
+  #home .hero-tag {
+    font-size: 10.5px !important;
+    padding: 4px 10px !important;
+    margin-bottom: 8px !important;
+  }
+  #home .hero-title {
+    font-size: 36px !important;
+    line-height: 1.05 !important;
+    margin-bottom: 6px !important;
+  }
+  #home .hero-sub {
+    font-size: 13.5px !important;
+    margin-bottom: 8px !important;
+  }
+  #home .hero-desc {
+    font-size: 12.5px !important;
+    line-height: 1.45 !important;
+    margin-bottom: 14px !important;
+    display: -webkit-box !important;
+    -webkit-line-clamp: 2 !important;
+    -webkit-box-orient: vertical !important;
+    overflow: hidden !important;
+  }
+  #home .hero-btns {
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 8px !important;
+  }
+  #home .hero-btns .btn-outline {
+    grid-column: 1 / -1 !important;
+    padding: 9px 12px !important;
+    font-size: 12.5px !important;
+  }
+  #home .hero-btns a {
+    text-align: center !important;
+    justify-content: center !important;
+    padding: 10px 8px !important;
+    font-size: 12.5px !important;
+  }
+  #home .hero-logo-col {
+    padding: 10px !important;
+    background: transparent !important;
+    border: none !important;
+    box-shadow: none !important;
+  }
+  #home .hero-logo-wrap {
+    width: 112px !important;
+    height: 112px !important;
+    margin: 0 auto !important;
+  }
+  #home .hero-logo-wrap img {
+    width: 100% !important;
+    height: 100% !important;
+    padding: 6px !important;
+  }
+
+  /* Tight 2x2 stats strip */
+  #stats-bar {
+    padding: 12px 10px !important;
+  }
+  #stats-bar .stats-bar-inner {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  #stats-bar .sb-item {
+    padding: 8px 6px !important;
+  }
+  #stats-bar .sb-icon {
+    font-size: 18px !important;
+    margin-bottom: 2px !important;
+  }
+  #stats-bar .sb-num {
+    font-size: 20px !important;
+  }
+  #stats-bar .sb-lbl {
+    font-size: 10.5px !important;
+  }
+
+  /* Tighten section spacing across homepage on phones */
+  #services, #brands, #clients, #contact {
+    padding: 30px 14px !important;
+  }
+  #services .section-sub,
+  #brands .section-sub,
+  #clients .section-sub,
+  #contact .section-sub {
+    display: none !important;
+  }
+  #services .section-title,
+  #brands .section-title,
+  #clients .section-title,
+  #contact .section-title {
+    font-size: 24px !important;
+    margin-bottom: 6px !important;
+  }
+
+  /* Services: show compact top 4 cards, hide verbose offerings & extra RMA promo grid on phone */
+  #servicesGrid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 9px !important;
+  }
+  #servicesGrid > *:nth-child(n+5) {
+    display: none !important;
+  }
+  body.ap-mob-expanded #servicesGrid > * {
+    display: flex !important;
+  }
+  #servicesGrid .service-card,
+  #servicesGrid .svc-card {
+    padding: 12px 10px !important;
+  }
+  #servicesGrid p {
+    display: none !important;
+  }
+  #offeringsGrid,
+  #services .sr-grid {
+    display: none !important;
+  }
+  body.ap-mob-expanded #offeringsGrid,
+  body.ap-mob-expanded #services .sr-grid {
+    display: grid !important;
+  }
+
+  /* Brands: sleek horizontal swipe strip */
+  #brands .brands-row,
+  #brands .brands-grid,
+  #brands #brandsGrid {
+    display: flex !important;
+    flex-wrap: nowrap !important;
+    overflow-x: auto !important;
+    gap: 8px !important;
+    padding-bottom: 6px !important;
+    scrollbar-width: none !important;
+  }
+  #brands .brands-row::-webkit-scrollbar,
+  #brands .brands-grid::-webkit-scrollbar,
+  #brands #brandsGrid::-webkit-scrollbar {
+    display: none !important;
+  }
+  #brands .brand-card,
+  #brands .brand-item {
+    flex: 0 0 auto !important;
+    min-width: 108px !important;
+    padding: 10px 8px !important;
+  }
+
+  /* Clients: show first 6 cards only (View All Clients page exists!) */
+  #clientsGrid {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  #clientsGrid > .client-card:nth-child(n+7) {
+    display: none !important;
+  }
+  body.ap-mob-expanded #clientsGrid > .client-card {
+    display: flex !important;
+  }
+
+  /* Hide verbose secondary sections by default on phone (revealed via one-tap button!) */
+  body:not(.ap-mob-expanded) #about,
+  body:not(.ap-mob-expanded) #why-ap,
+  body:not(.ap-mob-expanded) #founder,
+  body:not(.ap-mob-expanded) #vision,
+  body:not(.ap-mob-expanded) #testimonials,
+  body:not(.ap-mob-expanded) #certifications,
+  body:not(.ap-mob-expanded) #faq,
+  body:not(.ap-mob-expanded) #location {
+    display: none !important;
+  }
+
+  .ap-mob-expand-wrap {
+    display: flex !important;
+    justify-content: center !important;
+    gap: 8px !important;
+    flex-wrap: wrap !important;
+    padding: 14px 14px 4px !important;
+  }
+  .ap-mob-expand-btn {
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    background: rgba(2, 132, 199, 0.14);
+    color: var(--heading, #f8fafc);
+    font-family: inherit;
+    font-size: 12.5px;
+    font-weight: 800;
+    padding: 9px 14px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-decoration: none;
+  }
+  body[data-theme="light"] .ap-mob-expand-btn {
+    background: #e0f2fe;
+    color: #0369a1;
+  }
+
+  /* Compact contact box on phone */
+  #contact .contact-info {
+    gap: 8px !important;
+  }
+  #contact .gstin-box {
+    padding: 10px 12px !important;
+  }
+}
+
+

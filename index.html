@@ -482,7 +482,7 @@ body[data-theme="dark"] .client-tag{background:rgba(124,197,255,.12);color:#9cd4
   .client-name{font-size:14px}
 }
 </style>
-<link rel="stylesheet" href="./glass-ui.css?v=20261225v8">
+<link rel="stylesheet" href="./glass-ui.css?v=20261225v11">
 </head>
 <body data-theme="dark">
 <div id="scrollProgressBar" aria-hidden="true"></div>
@@ -956,6 +956,11 @@ body[data-theme="dark"] .client-tag{background:rgba(124,197,255,.12);color:#9cd4
 </section>
 
 <!-- CONTACT -->
+<div class="ap-mob-expand-wrap" id="apMobExpandBar">
+  <button type="button" class="ap-mob-expand-btn" id="apMobExpandBtn" onclick="const on=document.body.classList.toggle('ap-mob-expanded');this.textContent=on?'Show Less ↑':'Show More Info (About, FAQ, Map) ↓';">Show More Info (About, FAQ, Map) ↓</button>
+  <a class="ap-mob-expand-btn" href="./clients-details.html">All Clients →</a>
+</div>
+
 <section id="contact">
   <div class="container">
     <div class="section-header">

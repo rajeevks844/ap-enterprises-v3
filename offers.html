@@ -9,10 +9,36 @@
   <link rel="manifest" href="./manifest.webmanifest">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <title>10 Offer &amp; Festival Templates | A.P. Enterprises</title>
+  <title>114+ Offer &amp; Festival Templates | A.P. Enterprises</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261225v8">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v11">
+  <style>
+    .tpl-controls { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-bottom: 12px; }
+    .tpl-search { flex: 1 1 220px; }
+    .tpl-cats {
+      display: flex; gap: 6px; overflow-x: auto; padding-bottom: 6px; margin-bottom: 12px;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .tpl-cats::-webkit-scrollbar { display: none; }
+    .tpl-cat-pill {
+      flex-shrink: 0; border: 1px solid var(--pg-border); background: rgba(148,163,184,.10);
+      color: var(--pg-text); font-family: inherit; font-size: 12px; font-weight: 800;
+      padding: 6px 12px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+      transition: all .14s ease;
+    }
+    .tpl-cat-pill.active, .tpl-cat-pill:hover {
+      background: linear-gradient(135deg,#0284c7,#2563eb); color: #fff; border-color: #38bdf8;
+    }
+    .tpl-gallery {
+      max-height: 430px; overflow-y: auto; padding-right: 4px;
+    }
+    .tpl-count-badge {
+      font-size: 12px; font-weight: 800; color: #38bdf8;
+      background: rgba(56,189,248,.12); border: 1px solid rgba(56,189,248,.3);
+      padding: 4px 10px; border-radius: 999px;
+    }
+  </style>
 </head>
 <body data-theme="dark">
   <div id="pgNavRoot"></div>
@@ -23,18 +49,28 @@
       <div class="pg-hero">
         <div>
           <span class="pg-kicker">Marketing &amp; Festival Studio</span>
-          <h1>🎨 10 Designer Offer &amp; Festival Templates</h1>
-          <p>Tap any color-themed card below to preview the exact branded HTML email, personalize with <code>{name}</code> &amp; <code>{company}</code>, and broadcast on Email or WhatsApp in 1 click.</p>
+          <h1 id="ofHeroTitle">🎨 114+ Designer Offer &amp; Festival Templates</h1>
+          <p>Search or filter by category (Festivals, Offers, Cisco, CCTV, AMC, RMA, Payment &amp; Tips), personalize with <code>{name}</code> &amp; <code>{company}</code>, and broadcast on Email or WhatsApp in 1 click.</p>
         </div>
         <a href="./clients-group.html" class="pg-btn pg-btn-ghost" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">👥 Clients Group</a>
       </div>
 
       <div class="pg-card">
-        <h3>1️⃣ Choose a Template</h3>
-        <div class="tpl-gallery" id="ofGallery"><p class="pg-sub">Loading 10 designer templates…</p></div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">1️⃣ Choose a Template</h3>
+          <span class="tpl-count-badge" id="ofCountBadge">Loading…</span>
+        </div>
+        <div class="tpl-controls">
+          <input class="pg-input tpl-search" id="ofSearch" type="search" placeholder="🔍 Search Diwali, Cisco, CCTV, AMC, RMA, 15% OFF, invoice…">
+        </div>
+        <div class="tpl-cats" id="ofCats"></div>
+        <div class="tpl-gallery" id="ofGallery"><p class="pg-sub">Loading designer templates…</p></div>
+        <div style="text-align:center;margin-top:12px">
+          <button type="button" class="pg-btn pg-btn-ghost" id="ofShowMoreBtn" style="display:none">Load More Templates ↓</button>
+        </div>
       </div>
 
-      <div class="pg-card">
+      <div class="pg-card" id="ofEditorCard">
         <h3>2️⃣ Customize, Preview &amp; Send</h3>
         <p class="pg-sub" id="ofTargetNote">Broadcast to an entire client group or share instantly on WhatsApp.</p>
         <div class="tpl-split">
@@ -87,7 +123,7 @@
   <script src="./auth.js?v=20261225v10" defer></script>
   <script src="./site-data.js?v=20261225v9" defer></script>
   <script src="./tech-fx.js?v=20261225v9" defer></script>
-  <script src="./page-common.js?v=20261225v10" defer></script>
+  <script src="./page-common.js?v=20261225v11" defer></script>
   <script src="./quick-nav.js?v=20261225v10" defer></script>
   <script src="./pwa-install.js?v=20261225v4" defer></script>
   <script>
@@ -99,7 +135,8 @@
     const singleClientName = params.get('name') || '';
     const singleClientEmail = params.get('email') || '';
 
-    let templates = [], activeId = '', siteUrl = location.origin;
+    let templates = [], categories = [], activeId = '', activeCat = 'All', searchQ = '', showLimit = 24;
+    const previewCache = new Map();
 
     const updateWp = () => {
       const text = P.applyTokens(document.getElementById('ofWp').value || document.getElementById('ofBody').value, {
@@ -109,22 +146,72 @@
       document.getElementById('ofWpBtn').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
     };
 
-    const renderGallery = () => {
-      document.getElementById('ofGallery').innerHTML = templates.map(t => `
-        <button type="button" class="tpl-card${t.id===activeId?' active':''}" data-tid="${P.esc(t.id)}">
-          <div class="tpl-card-top" style="background:${P.esc(t.gradCss)}">
-            <span class="tpl-card-badge">${P.esc(t.badge||t.category)}</span>
-            <div class="tpl-card-title">${P.esc(t.title)}</div>
-          </div>
-          <div class="tpl-card-foot">
-            <span>${P.esc(t.category)}</span>
-            <span style="color:${t.id===activeId?'#0284c7':'var(--pg-muted)'}">${t.id===activeId?'✓ Active':'Preview →'}</span>
-          </div>
-        </button>
-      `).join('');
+    const getFiltered = () => {
+      const q = searchQ.trim().toLowerCase();
+      return templates.filter((t) => {
+        if (activeCat !== 'All' && t.category !== activeCat) return false;
+        if (!q) return true;
+        return `${t.title} ${t.category} ${t.badge} ${t.highlight} ${t.subject} ${t.body}`.toLowerCase().includes(q);
+      });
     };
 
-    const pickTpl = (id) => {
+    const renderCats = () => {
+      const list = ['All', ...categories];
+      document.getElementById('ofCats').innerHTML = list.map((c) => {
+        const cnt = c === 'All' ? templates.length : templates.filter(t => t.category === c).length;
+        return `<button type="button" class="tpl-cat-pill${c === activeCat ? ' active' : ''}" data-cat="${P.esc(c)}">${P.esc(c)} (${cnt})</button>`;
+      }).join('');
+    };
+
+    const renderGallery = () => {
+      const filtered = getFiltered();
+      const visible = filtered.slice(0, showLimit);
+      document.getElementById('ofCountBadge').textContent = `Showing ${visible.length} of ${filtered.length} templates`;
+      const g = document.getElementById('ofGallery');
+      if (!filtered.length) {
+        g.innerHTML = '<p class="pg-sub">No templates match your search. Try clearing the search box.</p>';
+      } else {
+        g.innerHTML = visible.map(t => `
+          <button type="button" class="tpl-card${t.id === activeId ? ' active' : ''}" data-tid="${P.esc(t.id)}">
+            <div class="tpl-card-top" style="background:${P.esc(t.gradCss)}">
+              <span class="tpl-card-badge">${P.esc(t.badge || t.category)}</span>
+              <div class="tpl-card-title">${P.esc(t.title)}</div>
+            </div>
+            <div class="tpl-card-foot">
+              <span>${P.esc(t.category)}</span>
+              <span style="color:${t.id === activeId ? '#0284c7' : 'var(--pg-muted)'}">${t.id === activeId ? '✓ Active' : 'Preview →'}</span>
+            </div>
+          </button>
+        `).join('');
+      }
+      const moreBtn = document.getElementById('ofShowMoreBtn');
+      if (filtered.length > showLimit) {
+        moreBtn.style.display = 'inline-flex';
+        moreBtn.textContent = `Load All Remaining (${filtered.length - showLimit}) ↓`;
+      } else {
+        moreBtn.style.display = 'none';
+      }
+    };
+
+    const loadPreview = async (id) => {
+      const frame = document.getElementById('emailPreviewFrame');
+      if (previewCache.has(id)) {
+        frame.srcdoc = previewCache.get(id);
+        return;
+      }
+      const q = new URLSearchParams({ name: singleClientName || 'Valued Client', company: 'Your Company' });
+      const res = await fetch(`${P.baseUrl()}/api/share-templates/${encodeURIComponent(id)}/preview?${q}`, {
+        credentials: 'include', headers: P.headers()
+      });
+      if (!res.ok) return;
+      const data = await res.json().catch(() => ({}));
+      if (data.previewHtml) {
+        previewCache.set(id, data.previewHtml);
+        if (activeId === id) frame.srcdoc = data.previewHtml;
+      }
+    };
+
+    const pickTpl = (id, scroll = false) => {
       const t = templates.find(x => x.id === id);
       if (!t) return;
       activeId = t.id;
@@ -132,9 +219,12 @@
       document.getElementById('ofBody').value = t.body;
       document.getElementById('ofWp').value = t.whatsappText;
       document.getElementById('ofPreviewBadge').textContent = t.badge || t.category;
-      document.getElementById('emailPreviewFrame').srcdoc = t.previewHtml || '';
       updateWp();
       renderGallery();
+      loadPreview(id);
+      if (scroll && window.innerWidth <= 768) {
+        document.getElementById('ofEditorCard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
     };
 
     const load = async () => {
@@ -142,17 +232,36 @@
       if (!res.ok) return;
       const data = await res.json();
       templates = data.templates || [];
-      if (data.siteUrl) siteUrl = data.siteUrl;
-      if (templates.length) pickTpl(templates[0].id);
+      categories = data.categories || Array.from(new Set(templates.map(t => t.category)));
+      document.getElementById('ofHeroTitle').textContent = `🎨 ${templates.length} Designer Offer & Festival Templates`;
+      renderCats();
+      if (templates.length) pickTpl(templates[0].id, false);
       if (singleClientId && singleClientEmail) {
         document.getElementById('ofTargetNote').innerHTML = `Sending directly to <strong>${P.esc(singleClientName || singleClientEmail)}</strong> (${P.esc(singleClientEmail)}) — <a href="./offers.html" style="color:var(--pg-blue)">switch to group broadcast</a>`;
         document.getElementById('ofSendBtn').textContent = `📨 Send Mail to ${singleClientName || 'Client'}`;
       }
     };
 
+    document.getElementById('ofCats').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-cat]');
+      if (!b) return;
+      activeCat = b.getAttribute('data-cat');
+      showLimit = 24;
+      renderCats();
+      renderGallery();
+    });
+    document.getElementById('ofSearch').addEventListener('input', (e) => {
+      searchQ = e.target.value || '';
+      showLimit = 36;
+      renderGallery();
+    });
+    document.getElementById('ofShowMoreBtn').addEventListener('click', () => {
+      showLimit = templates.length + 50;
+      renderGallery();
+    });
     document.getElementById('ofGallery').addEventListener('click', (e) => {
       const b = e.target.closest('[data-tid]');
-      if (b) pickTpl(b.getAttribute('data-tid'));
+      if (b) pickTpl(b.getAttribute('data-tid'), true);
     });
     document.getElementById('ofWp').addEventListener('input', updateWp);
     document.getElementById('ofBody').addEventListener('input', updateWp);

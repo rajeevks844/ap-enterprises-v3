@@ -71,7 +71,7 @@ window.APPage = (() => {
         <a href="./rma.html">📦 RMA Tracking Portal</a>
         <a href="./clients-details.html">🏢 All Clients Directory</a>
         <a href="./clients-group.html">👥 Clients Group</a>
-        <a href="./offers.html">🎨 10 Offer Templates</a>
+        <a href="./offers.html">🎨 114+ Offer Templates</a>
         <a href="./enquiries.html">📩 Enquiries Inbox</a>
         <a href="./admin-settings.html">⚙️ Admin Settings</a>
         <a href="./profile.html">👤 My Profile</a>
