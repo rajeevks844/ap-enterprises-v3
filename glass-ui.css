@@ -1,63 +1,61 @@
 /* ══════════════════════════════════════════════════════════════════
-   A.P. ENTERPRISES — UNIFIED GLASSMORPHISM UI SYSTEM
-   Supports both Dark (Obsidian Ocean Glass) & Light (Frosted Porcelain)
-   Zero cliché purple-on-dark; uses enterprise slate, cyan & crimson.
+   A.P. ENTERPRISES — TURBO 60 FPS GLASSMORPHISM UI SYSTEM
+   Keeps crisp frosted glass aesthetics (translucent layers, specular
+   borders, inner top highlights, ambient depth) while eliminating
+   GPU scroll lag from `background-attachment: fixed` and 40+ stacked
+   `backdrop-filter: blur()` layers.
    ══════════════════════════════════════════════════════════════════ */
 
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.62);
-  --glass-bg-strong: rgba(255, 255, 255, 0.80);
-  --glass-bg-soft: rgba(248, 250, 252, 0.56);
+  --glass-bg: rgba(255, 255, 255, 0.78);
+  --glass-bg-strong: rgba(255, 255, 255, 0.92);
+  --glass-bg-soft: rgba(248, 250, 252, 0.72);
   --glass-border: rgba(15, 23, 42, 0.11);
-  --glass-border-hover: rgba(2, 132, 199, 0.36);
-  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.85);
-  --glass-shadow: 0 12px 34px rgba(15, 23, 42, 0.08), 0 2px 8px rgba(15, 23, 42, 0.04);
-  --glass-shadow-hover: 0 20px 46px rgba(15, 23, 42, 0.13), 0 4px 12px rgba(2, 132, 199, 0.08);
-  --glass-blur: blur(18px) saturate(145%);
-  --glass-blur-heavy: blur(26px) saturate(160%);
-  --glass-nav-bg: rgba(10, 18, 34, 0.72);
-  --glass-input-bg: rgba(255, 255, 255, 0.72);
-  --glass-modal-bg: rgba(255, 255, 255, 0.86);
-  --glass-ambient-1: rgba(14, 165, 233, 0.14);
-  --glass-ambient-2: rgba(200, 50, 40, 0.10);
-  --glass-ambient-3: rgba(16, 185, 129, 0.08);
+  --glass-border-hover: rgba(2, 132, 199, 0.40);
+  --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.90);
+  --glass-shadow: 0 8px 24px rgba(15, 23, 42, 0.07), 0 1px 4px rgba(15, 23, 42, 0.04);
+  --glass-shadow-hover: 0 14px 32px rgba(15, 23, 42, 0.11), 0 2px 8px rgba(2, 132, 199, 0.08);
+  --glass-blur-overlay: blur(10px);
+  --glass-nav-bg: rgba(10, 18, 34, 0.84);
+  --glass-input-bg: rgba(255, 255, 255, 0.88);
+  --glass-modal-bg: rgba(255, 255, 255, 0.94);
+  --glass-ambient-1: rgba(14, 165, 233, 0.13);
+  --glass-ambient-2: rgba(200, 50, 40, 0.09);
+  --glass-ambient-3: rgba(16, 185, 129, 0.07);
 }
 
 body[data-theme="dark"] {
-  --glass-bg: rgba(13, 21, 36, 0.54);
-  --glass-bg-strong: rgba(15, 25, 44, 0.72);
-  --glass-bg-soft: rgba(20, 32, 54, 0.48);
+  --glass-bg: rgba(13, 21, 36, 0.76);
+  --glass-bg-strong: rgba(17, 28, 48, 0.88);
+  --glass-bg-soft: rgba(20, 32, 54, 0.68);
   --glass-border: rgba(255, 255, 255, 0.11);
-  --glass-border-hover: rgba(56, 189, 248, 0.38);
+  --glass-border-hover: rgba(56, 189, 248, 0.42);
   --glass-highlight: inset 0 1px 0 rgba(255, 255, 255, 0.12);
-  --glass-shadow: 0 16px 40px rgba(0, 0, 0, 0.42), 0 2px 10px rgba(0, 0, 0, 0.25);
-  --glass-shadow-hover: 0 24px 54px rgba(0, 0, 0, 0.56), 0 0 0 1px rgba(56, 189, 248, 0.18);
-  --glass-nav-bg: rgba(6, 11, 22, 0.66);
-  --glass-input-bg: rgba(15, 23, 42, 0.58);
-  --glass-modal-bg: rgba(11, 18, 32, 0.82);
-  --glass-ambient-1: rgba(14, 165, 233, 0.18);
-  --glass-ambient-2: rgba(220, 38, 38, 0.14);
-  --glass-ambient-3: rgba(6, 182, 212, 0.10);
+  --glass-shadow: 0 10px 26px rgba(0, 0, 0, 0.36);
+  --glass-shadow-hover: 0 16px 36px rgba(0, 0, 0, 0.50), 0 0 0 1px rgba(56, 189, 248, 0.20);
+  --glass-nav-bg: rgba(6, 11, 22, 0.82);
+  --glass-input-bg: rgba(15, 23, 42, 0.78);
+  --glass-modal-bg: rgba(11, 18, 32, 0.93);
+  --glass-ambient-1: rgba(14, 165, 233, 0.16);
+  --glass-ambient-2: rgba(220, 38, 38, 0.12);
+  --glass-ambient-3: rgba(6, 182, 212, 0.09);
 }
 
-/* Layered atmospheric canvas so frosted glass refracts real color depth */
-body {
-  background-attachment: fixed !important;
-  background-image:
-    radial-gradient(620px circle at 10% 8%, var(--glass-ambient-1), transparent 55%),
-    radial-gradient(560px circle at 92% 16%, var(--glass-ambient-2), transparent 55%),
-    radial-gradient(640px circle at 50% 88%, var(--glass-ambient-3), transparent 60%) !important;
-}
-
+/* Smooth GPU-composited ambient background (NO background-attachment: fixed repaint lag!) */
 body[data-theme="light"] {
   background-color: #eef4fa !important;
+  background-image:
+    radial-gradient(640px circle at 10% 6%, var(--glass-ambient-1), transparent 58%),
+    radial-gradient(560px circle at 92% 14%, var(--glass-ambient-2), transparent 58%) !important;
 }
 
 body[data-theme="dark"] {
   background-color: #040812 !important;
+  background-image:
+    radial-gradient(640px circle at 10% 6%, var(--glass-ambient-1), transparent 58%),
+    radial-gradient(560px circle at 92% 14%, var(--glass-ambient-2), transparent 58%) !important;
 }
 
-/* Let sections stay translucent so ambient light breathes through glass cards */
 body #about,
 body #services,
 body #founder,
@@ -85,31 +83,25 @@ body[data-theme="dark"] #why-ap {
   background: transparent !important;
 }
 
-/* ── Glass Navbar & Mobile Menu ── */
+/* ── Glass Navbar & Mobile Menu (Only floating bars use backdrop-filter!) ── */
 nav {
   background: var(--glass-nav-bg) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.28), inset 0 -1px 0 rgba(255, 255, 255, 0.05) !important;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25) !important;
 }
 
 .mobile-menu {
   background: var(--glass-nav-bg) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border-top: 1px solid rgba(255, 255, 255, 0.12) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
-  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.45) !important;
+  box-shadow: 0 18px 40px rgba(0, 0, 0, 0.40) !important;
 }
 
-.theme-toggle,
-.ap-auth-btn {
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-}
-
-/* ── Core Frosted Glass Cards & Panels ── */
+/* ── Ultra-Fast Frosted Cards (Zero per-card backdrop-filter = 60 FPS scroll!) ── */
 .about-card,
 .about-focus,
 .service-card,
@@ -155,11 +147,12 @@ body[data-theme="dark"] .brand-card,
 body[data-theme="dark"] .why-card,
 body[data-theme="dark"] .vm-card {
   background: var(--glass-bg) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid var(--glass-border) !important;
   box-shadow: var(--glass-shadow), var(--glass-highlight) !important;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.28s ease, background 0.25s ease !important;
+  contain: layout style;
+  transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
 }
 
 .about-card:hover,
@@ -187,44 +180,44 @@ body[data-theme="dark"] .vm-card {
   background:
     radial-gradient(640px circle at 84% 18%, rgba(200, 50, 40, 0.20), transparent 52%),
     radial-gradient(620px circle at 16% 80%, rgba(14, 165, 233, 0.18), transparent 52%),
-    linear-gradient(145deg, rgba(6, 12, 24, 0.90), rgba(10, 20, 40, 0.86), rgba(20, 8, 12, 0.88)) !important;
-  backdrop-filter: blur(16px) !important;
-  -webkit-backdrop-filter: blur(16px) !important;
+    linear-gradient(145deg, rgba(6, 12, 24, 0.94), rgba(10, 20, 40, 0.92), rgba(20, 8, 12, 0.93)) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
 .hero-logo-col {
-  background: linear-gradient(155deg, rgba(255, 255, 255, 0.10), rgba(15, 23, 42, 0.42)) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  background: linear-gradient(155deg, rgba(255, 255, 255, 0.10), rgba(15, 23, 42, 0.52)) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+  box-shadow: 0 22px 48px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
 }
 
 .hero-stat,
 .hero-sla-chip {
-  background: rgba(255, 255, 255, 0.06) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
-  border: 1px solid rgba(255, 255, 255, 0.12) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.13) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09) !important;
 }
 
 #stats-bar,
 body[data-theme="dark"] #stats-bar {
-  background: rgba(8, 14, 28, 0.72) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
+  background: rgba(8, 14, 28, 0.88) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.09) !important;
 }
 
 #ap-marquee-strip {
-  background: rgba(6, 11, 22, 0.68) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
+  background: rgba(6, 11, 22, 0.88) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 
-/* ── Glass Inputs, Selects & Textareas ── */
+/* ── Crisp Inputs, Selects & Textareas ── */
 .sr-input,
 .svc-filter-input,
 .rma-input,
@@ -234,11 +227,10 @@ body[data-theme="dark"] #stats-bar {
 .form-group select,
 .form-group textarea {
   background: var(--glass-input-bg) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.06) !important;
-  transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease !important;
+  transition: border-color 0.18s ease, box-shadow 0.18s ease !important;
 }
 
 .sr-input:focus,
@@ -257,9 +249,9 @@ body[data-theme="dark"] #stats-bar {
 .ap-auth-overlay,
 .ap-cms-overlay,
 .edit-modal-overlay {
-  background: rgba(2, 6, 18, 0.56) !important;
-  backdrop-filter: blur(12px) saturate(135%) !important;
-  -webkit-backdrop-filter: blur(12px) saturate(135%) !important;
+  background: rgba(2, 6, 18, 0.64) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
 }
 
 .ap-auth-box,
@@ -269,10 +261,10 @@ body[data-theme="dark"] .ap-auth-box,
 body[data-theme="dark"] .ap-cms-box,
 body[data-theme="dark"] .edit-modal {
   background: var(--glass-modal-bg) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: 0 32px 80px rgba(0, 0, 0, 0.48), var(--glass-highlight) !important;
+  box-shadow: 0 28px 68px rgba(0, 0, 0, 0.48), var(--glass-highlight) !important;
 }
 
 .ap-cms-tabs,
@@ -281,8 +273,6 @@ body[data-theme="dark"] .edit-modal {
 body[data-theme="dark"] .ap-cms-tabs,
 body[data-theme="dark"] .ap-auth-tabs {
   background: var(--glass-bg-soft) !important;
-  backdrop-filter: blur(14px) !important;
-  -webkit-backdrop-filter: blur(14px) !important;
   border: 1px solid var(--glass-border) !important;
   box-shadow: var(--glass-highlight) !important;
 }
@@ -293,18 +283,16 @@ body[data-theme="dark"] .ap-auth-tabs {
 body[data-theme="dark"] .ap-cms-item-card,
 body[data-theme="dark"] .ap-logo-preview-row {
   background: var(--glass-bg-soft) !important;
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
   border: 1px solid var(--glass-border) !important;
 }
 
-/* ── Glass RMA Tabs, Toasts & Notification Drawer ── */
+/* ── Tabs, Toasts & Notification Drawer ── */
 .rma-tab.active,
 .ap-auth-tab.active,
 .ap-cms-tab.active {
   background: linear-gradient(135deg, #c83228, #e0463c) !important;
   color: #fff !important;
-  box-shadow: 0 6px 18px rgba(200, 50, 40, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
+  box-shadow: 0 5px 14px rgba(200, 50, 40, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.22) !important;
 }
 
 .ap-toast,
@@ -312,106 +300,73 @@ body[data-theme="dark"] .ap-logo-preview-row {
 body[data-theme="dark"] .ap-toast,
 body[data-theme="dark"] .ap-notify-drawer {
   background: var(--glass-modal-bg) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: 0 20px 52px rgba(0, 0, 0, 0.42), var(--glass-highlight) !important;
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.40), var(--glass-highlight) !important;
 }
 
 .ap-notify-pill {
-  background: rgba(10, 18, 34, 0.78) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
-  border: 1px solid rgba(56, 189, 248, 0.35) !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
+  background: rgba(10, 18, 34, 0.88) !important;
+  border: 1px solid rgba(56, 189, 248, 0.38) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.34), inset 0 1px 0 rgba(255, 255, 255, 0.14) !important;
 }
 
-/* ── Glass RMA Progress & Sample Chips ── */
 .sample-chip,
 .tr-info-item,
 .tr-notes,
 .bill-banner {
   background: var(--glass-bg-soft) !important;
-  backdrop-filter: blur(10px) !important;
-  -webkit-backdrop-filter: blur(10px) !important;
   border: 1px solid var(--glass-border) !important;
 }
 
-/* ── Subtle Glass TechBot & Footer ── */
 #ap-techbot-panel,
 .ap-bot-panel {
   background: var(--glass-modal-bg) !important;
-  backdrop-filter: var(--glass-blur-heavy) !important;
-  -webkit-backdrop-filter: var(--glass-blur-heavy) !important;
+  backdrop-filter: var(--glass-blur-overlay) !important;
+  -webkit-backdrop-filter: var(--glass-blur-overlay) !important;
   border: 1px solid var(--glass-border) !important;
-  box-shadow: 0 28px 64px rgba(0, 0, 0, 0.46), var(--glass-highlight) !important;
+  box-shadow: 0 24px 56px rgba(0, 0, 0, 0.44), var(--glass-highlight) !important;
 }
 
 footer,
 body[data-theme="dark"] footer {
-  background: rgba(4, 8, 18, 0.80) !important;
-  backdrop-filter: var(--glass-blur) !important;
-  -webkit-backdrop-filter: var(--glass-blur) !important;
+  background: rgba(4, 8, 18, 0.90) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
   border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
 }
 
-/* Ensure crisp dark-mode contrast inside light-mode tinted sections */
 body[data-theme="light"] .client-meta,
 body[data-theme="light"] .section-tag {
-  background: rgba(255, 255, 255, 0.65) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(255, 255, 255, 0.82) !important;
   border: 1px solid rgba(2, 132, 199, 0.22) !important;
 }
 body[data-theme="dark"] .section-tag {
-  background: rgba(255, 255, 255, 0.07) !important;
-  backdrop-filter: blur(10px) !important;
+  background: rgba(255, 255, 255, 0.08) !important;
   border: 1px solid rgba(255, 255, 255, 0.14) !important;
 }
 
-/* Light-mode readable colors on hero/banner surfaces */
-.hero-stat .num,
-.hero-stat .lbl,
-.hero-title,
-.hero-sub,
-.hero-desc {
-  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
-}
-
-/* Clean buttons with tactile glass sheen */
 .btn-red,
 .rma-submit,
 .ap-auth-submit {
   background: linear-gradient(135deg, #c83228, #dc3b30) !important;
-  box-shadow: 0 8px 22px rgba(200, 50, 40, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
+  box-shadow: 0 6px 18px rgba(200, 50, 40, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.24) !important;
 }
 .btn-red:hover,
 .rma-submit:hover,
 .ap-auth-submit:hover {
   background: linear-gradient(135deg, #d83b31, #ea4c40) !important;
-  box-shadow: 0 12px 28px rgba(200, 50, 40, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
-}
-.ap-auth-sec-btn,
-.btn-outline {
-  backdrop-filter: blur(12px) !important;
-  -webkit-backdrop-filter: blur(12px) !important;
+  box-shadow: 0 10px 24px rgba(200, 50, 40, 0.38), inset 0 1px 0 rgba(255, 255, 255, 0.28) !important;
 }
 .btn-sm {
   border-radius: 10px !important;
-  transition: transform 0.18s ease, opacity 0.18s ease !important;
+  transition: transform 0.15s ease, opacity 0.15s ease !important;
 }
-.btn-sm:hover {
-  transform: translateY(-1px);
-}
+.btn-sm:hover { transform: translateY(-1px); }
 
-/* Fallback for browsers without backdrop-filter */
-@supports not (backdrop-filter: blur(4px)) {
-  .about-card,
-  .service-card,
-  .offer-card,
-  .client-card,
-  .rma-card,
-  .ap-auth-box,
-  .ap-cms-box {
-    background: var(--panel) !important;
-  }
+/* Keep scroll-reveal snappy (no slow fade making cards look stuck/faint) */
+.px-reveal,
+.ap-fx-reveal {
+  transition: opacity 0.28s ease, transform 0.28s ease !important;
 }

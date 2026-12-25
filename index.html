@@ -121,9 +121,9 @@ nav{position:fixed;top:0;left:0;right:0;z-index:1000;background:var(--nav-bg);di
 .mobile-menu .m-cta{background:var(--red);color:#fff!important;text-align:center;margin-top:4px;border-radius:8px}
 
 /* HERO + PARALLAX UI */
-#scrollProgressBar{position:fixed;top:0;left:0;height:3px;width:0%;background:linear-gradient(90deg,var(--red),var(--accent));z-index:2000;pointer-events:none;transition:width .06s linear;box-shadow:0 0 10px rgba(56,189,248,.45)}
+#scrollProgressBar{position:fixed;top:0;left:0;height:3px;width:0%;background:linear-gradient(90deg,var(--red),var(--accent));z-index:2000;pointer-events:none;box-shadow:0 0 10px rgba(56,189,248,.45)}
 #home{margin-top:0;background:radial-gradient(circle at 82% 18%,rgba(200,50,40,.16),transparent 45%),radial-gradient(circle at 18% 82%,rgba(14,165,233,.14),transparent 45%),linear-gradient(135deg,var(--hero-1) 0%,var(--hero-2) 55%,var(--hero-3) 100%);display:flex;align-items:center;padding:clamp(44px,6vw,74px) 5%;position:relative;overflow:hidden}
-.hero-logo-col{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(15,23,42,.55));border:1px solid rgba(148,163,184,.22);border-radius:26px;padding:24px 26px;backdrop-filter:blur(18px);box-shadow:0 28px 64px rgba(2,6,23,.5),inset 0 1px 0 rgba(255,255,255,.12);min-width:270px}
+.hero-logo-col{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:linear-gradient(155deg,rgba(255,255,255,.07),rgba(15,23,42,.55));border:1px solid rgba(148,163,184,.22);border-radius:26px;padding:24px 26px;backdrop-filter:blur(8px);box-shadow:0 28px 64px rgba(2,6,23,.5),inset 0 1px 0 rgba(255,255,255,.12);min-width:270px}
 .hero-live-pill{display:inline-flex;align-items:center;gap:7px;padding:5px 12px;border-radius:999px;background:rgba(34,197,94,.14);border:1px solid rgba(34,197,94,.36);color:#86efac;font-size:10.5px;font-weight:800;letter-spacing:1px;text-transform:uppercase}
 .hero-live-dot{width:7px;height:7px;border-radius:50%;background:#22c55e;box-shadow:0 0 0 4px rgba(34,197,94,.22);animation:apPulseDot 3.4s infinite}
 @keyframes apPulseDot{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.22);opacity:.65}}
@@ -474,7 +474,7 @@ body[data-theme="dark"] .client-tag{background:rgba(124,197,255,.12);color:#9cd4
   .client-name{font-size:14px}
 }
 </style>
-<link rel="stylesheet" href="./glass-ui.css?v=20261225g">
+<link rel="stylesheet" href="./glass-ui.css?v=20261225fast">
 </head>
 <body data-theme="dark">
 <div id="scrollProgressBar" aria-hidden="true"></div>
@@ -1002,7 +1002,7 @@ body[data-theme="dark"] .client-tag{background:rgba(124,197,255,.12);color:#9cd4
 
 <script src="./auth.js?v=20261206h" defer></script>
 <script src="./site-data.js?v=20261206h" defer></script>
-<script src="./tech-fx.js?v=20261206h" defer></script>
+<script src="./tech-fx.js?v=20261225fast" defer></script>
 <script>
 /* CLIENTS (dynamic from APSite + View All card) */
 function renderHomeClients(){
@@ -1186,55 +1186,20 @@ document.addEventListener('keydown',e=>{
 (() => {
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
   const progressEl = document.getElementById('scrollProgressBar');
-  const sectionDepthEls = [
-    { sel: '#about .about-cards', amp: -18 },
-    { sel: '#founder .founder-photo-col', amp: 20 },
-    { sel: '#rma .rma-card', amp: -16 },
-    { sel: '#vision .vm-grid', amp: -14 },
-    { sel: '#location .map-frame-wrap', amp: 16 },
-    { sel: '#contact .contact-form-box', amp: -16 }
-  ].map((cfg) => ({ el: document.querySelector(cfg.sel), amp: cfg.amp, cur: 0 })).filter((x) => x.el);
+  let ticking = false;
 
-  let smoothScroll = window.scrollY || 0;
-  let targetScroll = smoothScroll;
-  let animating = false;
-
-  function stepParallax() {
-    const scrollDiff = targetScroll - smoothScroll;
-    smoothScroll += scrollDiff * 0.085;
-
+  function updateScrollBar() {
+    ticking = false;
+    if (!progressEl) return;
     const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-    if (progressEl) progressEl.style.width = Math.min(100, (smoothScroll / maxScroll) * 100).toFixed(2) + '%';
-
-    const vh = window.innerHeight || 900;
-    let needsMore = Math.abs(scrollDiff) > 0.35;
-    sectionDepthEls.forEach((item) => {
-      const r = item.el.getBoundingClientRect();
-      if (r.bottom < -120 || r.top > vh + 120) return;
-      const ratio = ((r.top + r.height * 0.5) - vh * 0.5) / vh;
-      const goal = Math.max(-28, Math.min(28, ratio * item.amp));
-      item.cur += (goal - item.cur) * 0.09;
-      item.el.style.transform = `translate3d(0, ${item.cur.toFixed(2)}px, 0)`;
-      if (Math.abs(goal - item.cur) > 0.25) needsMore = true;
-    });
-
-    if (needsMore) {
-      requestAnimationFrame(stepParallax);
-    } else {
-      animating = false;
-    }
-  }
-
-  function kickParallax() {
-    if (!animating) {
-      animating = true;
-      requestAnimationFrame(stepParallax);
-    }
+    progressEl.style.width = Math.min(100, ((window.scrollY || 0) / maxScroll) * 100).toFixed(2) + '%';
   }
 
   window.addEventListener('scroll', () => {
-    targetScroll = window.scrollY || 0;
-    kickParallax();
+    if (!ticking) {
+      ticking = true;
+      requestAnimationFrame(updateScrollBar);
+    }
   }, { passive: true });
 
   if ('IntersectionObserver' in window) {

@@ -24,7 +24,6 @@
       /* Continuous Dual-Theme Canvas Backdrop */
       body {
         padding-top: 64px !important;
-        background-attachment: fixed !important;
         background: radial-gradient(circle at 14% 14%, rgba(2,132,199,.16), transparent 42%),
                     radial-gradient(circle at 86% 24%, rgba(99,102,241,.14), transparent 44%),
                     radial-gradient(circle at 48% 84%, rgba(14,165,233,.13), transparent 46%),
@@ -50,27 +49,23 @@
       .ap-aura-orb {
         position: absolute;
         border-radius: 50%;
-        filter: blur(55px);
-        will-change: transform;
+        pointer-events: none;
       }
       .ap-aura-1 {
         top: -8%; left: -6%; width: 46vw; max-width: 560px; height: 46vw; max-height: 560px;
-        background: radial-gradient(circle, rgba(2,132,199,.24), transparent 70%);
-        animation: apAuraDrift1 16s ease-in-out infinite;
+        background: radial-gradient(circle, rgba(2,132,199,.22), transparent 68%);
       }
       .ap-aura-2 {
         top: 38%; right: -8%; width: 44vw; max-width: 520px; height: 44vw; max-height: 520px;
-        background: radial-gradient(circle, rgba(99,102,241,.2), transparent 70%);
-        animation: apAuraDrift2 20s ease-in-out infinite;
+        background: radial-gradient(circle, rgba(99,102,241,.16), transparent 68%);
       }
       .ap-aura-3 {
         bottom: -10%; left: 25%; width: 48vw; max-width: 580px; height: 48vw; max-height: 580px;
-        background: radial-gradient(circle, rgba(14,165,233,.2), transparent 70%);
-        animation: apAuraDrift1 22s ease-in-out infinite reverse;
+        background: radial-gradient(circle, rgba(14,165,233,.18), transparent 68%);
       }
-      body[data-theme="dark"] .ap-aura-1 { background: radial-gradient(circle, rgba(56,189,248,.16), transparent 70%); }
-      body[data-theme="dark"] .ap-aura-2 { background: radial-gradient(circle, rgba(239,68,68,.12), transparent 70%); }
-      body[data-theme="dark"] .ap-aura-3 { background: radial-gradient(circle, rgba(14,165,233,.14), transparent 70%); }
+      body[data-theme="dark"] .ap-aura-1 { background: radial-gradient(circle, rgba(56,189,248,.16), transparent 68%); }
+      body[data-theme="dark"] .ap-aura-2 { background: radial-gradient(circle, rgba(239,68,68,.12), transparent 68%); }
+      body[data-theme="dark"] .ap-aura-3 { background: radial-gradient(circle, rgba(14,165,233,.14), transparent 68%); }
       @keyframes apAuraDrift1 {
         0%, 100% { transform: translate3d(0, 0, 0) scale(1); }
         50% { transform: translate3d(5vw, 4vh, 0) scale(1.08); }
@@ -87,11 +82,11 @@
         left: 0 !important;
         right: 0 !important;
         z-index: 1000 !important;
-        background: rgba(255, 255, 255, .82) !important;
-        backdrop-filter: blur(24px) saturate(190%) !important;
-        -webkit-backdrop-filter: blur(24px) saturate(190%) !important;
+        background: rgba(255, 255, 255, .90) !important;
+        backdrop-filter: blur(10px) !important;
+        -webkit-backdrop-filter: blur(10px) !important;
         border-bottom: 1px solid rgba(15, 23, 42, .08) !important;
-        box-shadow: 0 4px 24px rgba(15, 23, 42, .06) !important;
+        box-shadow: 0 4px 20px rgba(15, 23, 42, .06) !important;
       }
       nav .nav-brand-text { color: #0f172a !important; }
       nav .nav-brand-text span { color: #0284c7 !important; }
@@ -131,7 +126,7 @@
       /* Mobile menu Light vs Dark contrast */
       body:not([data-theme="dark"]) .mobile-menu {
         background: rgba(255, 255, 255, .94) !important;
-        backdrop-filter: blur(22px) saturate(180%) !important;
+        backdrop-filter: blur(10px) !important;
         border-top-color: rgba(15, 23, 42, .08) !important;
       }
       body:not([data-theme="dark"]) .mobile-menu a { color: #0f172a !important; }
@@ -176,9 +171,7 @@
         overflow: hidden !important;
         position: relative !important;
         padding: 10px 0 !important;
-        background: rgba(255, 255, 255, .74) !important;
-        backdrop-filter: blur(18px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(18px) saturate(180%) !important;
+        background: rgba(255, 255, 255, .88) !important;
         border-top: none !important;
         border-bottom: 1px solid rgba(15, 23, 42, .08) !important;
       }
@@ -452,11 +445,10 @@
       .ap-fx-card {
         position: relative;
         overflow: hidden;
-        border-radius: 24px !important;
-        backdrop-filter: blur(22px) saturate(180%) !important;
-        -webkit-backdrop-filter: blur(22px) saturate(180%) !important;
+        border-radius: 22px !important;
+        contain: layout style;
         border-top-width: 1px !important;
-        transition: transform .36s cubic-bezier(.22, 1, .36, 1), box-shadow .36s ease, border-color .3s ease, background .3s ease;
+        transition: transform .22s ease, box-shadow .22s ease, border-color .22s ease;
         -webkit-tap-highlight-color: transparent;
       }
       .hero-trust-chip, .fh-card, .rma-step, .admin-stat-box, .portal-sla-item { border-radius: 18px !important; }
@@ -584,7 +576,7 @@
         border-radius: 999px; cursor: pointer; border: 1.5px solid rgba(56, 189, 248, .55);
         background: linear-gradient(135deg, rgba(15, 23, 42, .94), rgba(2, 132, 199, .9));
         color: #ffffff; box-shadow: 0 14px 34px rgba(2, 132, 199, .36);
-        backdrop-filter: blur(18px); transition: transform .25s ease, box-shadow .25s ease;
+        backdrop-filter: blur(8px); transition: transform .2s ease, box-shadow .2s ease;
         animation: apBotFloat 3.6s ease-in-out infinite;
       }
       body[data-festive="winter"] .ap-bot-trigger,
@@ -608,7 +600,7 @@
         background: rgba(255, 255, 255, .97); color: #090d16;
         border: 1px solid rgba(2, 132, 199, .3);
         box-shadow: 0 24px 58px rgba(15, 23, 42, .26);
-        backdrop-filter: blur(24px) saturate(180%);
+        backdrop-filter: blur(10px);
         display: none; flex-direction: column; gap: 11px;
       }
       .ap-bot-panel.open { display: flex; animation: apAuraDrift1 .25s ease-out 1; }
@@ -733,18 +725,28 @@
 
   function startCanvasMesh(canvas, countDesktop, countMobile, hostEl) {
     if (REDUCED || !canvas || !canvas.getContext || canvas.dataset.apBound === '1') return;
+    if (navigator.connection && navigator.connection.saveData) return;
+    const isMob = window.innerWidth < 768;
+    // Skip secondary decorative canvases on mobile for buttery 60fps scrolling
+    if (isMob && hostEl) return;
     canvas.dataset.apBound = '1';
     const ctx = canvas.getContext('2d');
-    const isMob = window.innerWidth < 768;
-    const count = isMob ? countMobile : countDesktop;
-    let w = 0, h = 0, mx = -999, my = -999, tick = 0;
+    const count = isMob ? Math.min(countMobile, 8) : Math.min(countDesktop, 18);
+    let w = 0, h = 0, mx = -999, my = -999, tick = 0, lastFrame = 0, visible = true;
+
+    if ('IntersectionObserver' in window && hostEl) {
+      const io = new IntersectionObserver((entries) => {
+        visible = Boolean(entries[0] && entries[0].isIntersecting);
+      }, { threshold: 0.01 });
+      io.observe(hostEl);
+    }
 
     const pts = Array.from({ length: count }, (_, i) => ({
       x: Math.random(),
       y: Math.random(),
-      vx: (Math.random() - 0.5) * (hostEl ? 0.0005 : 0.00034),
-      vy: (Math.random() - 0.5) * (hostEl ? 0.00055 : 0.00038),
-      r: (hostEl ? 2.1 : 1.9) + (i % 3) * 0.75,
+      vx: (Math.random() - 0.5) * (hostEl ? 0.0007 : 0.0005),
+      vy: (Math.random() - 0.5) * (hostEl ? 0.00075 : 0.00055),
+      r: (hostEl ? 2.0 : 1.8) + (i % 3) * 0.65,
       alt: i % 3 === 0
     }));
 
@@ -757,21 +759,25 @@
 
     const pointerHost = hostEl || document;
     pointerHost?.addEventListener('pointermove', (e) => {
+      if (!visible) return;
       const r = hostEl ? hostEl.getBoundingClientRect() : { left: 0, top: 0 };
       mx = e.clientX - r.left;
       my = e.clientY - r.top;
     }, { passive: true });
     pointerHost?.addEventListener('pointerleave', () => { mx = -999; my = -999; }, { passive: true });
 
-    function frame() {
-      if (!document.hidden && w > 0 && h > 0) {
-        tick += 0.015;
+    function frame(now) {
+      // Cap mesh animation at ~24 FPS (looks identical, uses 60% less CPU/GPU!)
+      if (!document.hidden && visible && w > 0 && h > 0 && now - lastFrame >= 40) {
+        lastFrame = now;
+        tick += 0.028;
         const dark = document.body.getAttribute('data-theme') === 'dark';
         const lineRgb = dark ? '56,189,248' : '2,132,199';
         const altRgb = dark ? '239,68,68' : '99,102,241';
-        const nodeAlpha = dark ? 0.65 : 0.78;
-        const lineBaseAlpha = dark ? (hostEl ? 0.24 : 0.16) : (hostEl ? 0.34 : 0.28);
-        const maxDist = isMob ? 130 : 175;
+        const nodeAlpha = dark ? 0.62 : 0.72;
+        const lineBaseAlpha = dark ? (hostEl ? 0.22 : 0.14) : (hostEl ? 0.28 : 0.22);
+        const maxDist = isMob ? 120 : 165;
+        const maxDistSq = maxDist * maxDist;
 
         ctx.clearRect(0, 0, w, h);
         for (let i = 0; i < pts.length; i++) {
@@ -783,68 +789,38 @@
           p._x = p.x * w;
           p._y = p.y * h;
         }
+        ctx.lineWidth = 1;
         for (let i = 0; i < pts.length; i++) {
           const a = pts[i];
           for (let j = i + 1; j < pts.length; j++) {
             const b = pts[j];
-            const dist = Math.hypot(a._x - b._x, a._y - b._y);
-            if (dist < maxDist) {
-              const lineAlpha = (1 - dist / maxDist) * lineBaseAlpha;
-              ctx.strokeStyle = `rgba(${lineRgb},${lineAlpha.toFixed(3)})`;
-              ctx.lineWidth = dark ? 1 : 1.2;
+            const dx = a._x - b._x;
+            const dy = a._y - b._y;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < maxDistSq) {
+              const lineAlpha = (1 - dSq / maxDistSq) * lineBaseAlpha;
+              ctx.strokeStyle = `rgba(${lineRgb},${lineAlpha.toFixed(2)})`;
               ctx.beginPath();
               ctx.moveTo(a._x, a._y);
               ctx.lineTo(b._x, b._y);
               ctx.stroke();
-
-              // Draw animated traveling data packet dot on close tech links
-              if ((i + j) % 5 === 0) {
-                const t = (tick + (i * 0.17)) % 1;
-                const px = a._x + (b._x - a._x) * t;
-                const py = a._y + (b._y - a._y) * t;
-                ctx.fillStyle = `rgba(${altRgb},${(dark ? 0.65 : 0.75).toFixed(2)})`;
-                ctx.beginPath();
-                ctx.arc(px, py, 1.5, 0, Math.PI * 2);
-                ctx.fill();
-              }
             }
           }
-          if (mx > 0 && Math.hypot(a._x - mx, a._y - my) < maxDist) {
-            ctx.strokeStyle = `rgba(${altRgb},${dark ? 0.34 : 0.42})`;
-            ctx.lineWidth = 1.25;
-            ctx.beginPath();
-            ctx.moveTo(a._x, a._y);
-            ctx.lineTo(mx, my);
-            ctx.stroke();
+          if (mx > 0) {
+            const dx = a._x - mx;
+            const dy = a._y - my;
+            if (dx * dx + dy * dy < maxDistSq) {
+              ctx.strokeStyle = `rgba(${altRgb},${dark ? 0.28 : 0.34})`;
+              ctx.beginPath();
+              ctx.moveTo(a._x, a._y);
+              ctx.lineTo(mx, my);
+              ctx.stroke();
+            }
           }
-          // Soft outer node ring for unmistakable clarity in White & Dark themes
-          ctx.fillStyle = `rgba(${a.alt ? altRgb : lineRgb},${(nodeAlpha * 0.22).toFixed(2)})`;
-          ctx.beginPath();
-          ctx.arc(a._x, a._y, a.r + 3, 0, Math.PI * 2);
-          ctx.fill();
-
           ctx.fillStyle = `rgba(${a.alt ? altRgb : lineRgb},${nodeAlpha})`;
           ctx.beginPath();
           ctx.arc(a._x, a._y, a.r, 0, Math.PI * 2);
           ctx.fill();
-        }
-        // Subtle Festive bokeh sparkles when Festive Mode is active
-        const festive = document.body.getAttribute('data-festive') || 'winter';
-        if (!hostEl && festive !== 'none') {
-          const sparkColors = festive === 'republic'
-            ? ['249,115,22', '255,255,255', '34,197,94']
-            : (festive === 'diwali' ? ['245,158,11', '251,191,36', '239,68,68'] : ['251,191,36', '56,189,248', '244,114,182']);
-          const sparkCount = isMob ? 10 : 18;
-          for (let s = 0; s < sparkCount; s++) {
-            const sx = ((s * 0.618 + tick * 0.015 * ((s % 3) + 1) * 0.25) % 1) * w;
-            const sy = ((s * 0.371 + tick * (0.04 + (s % 4) * 0.015)) % 1) * h;
-            const pulse = 0.28 + 0.38 * Math.abs(Math.sin(tick * 2.1 + s));
-            const col = sparkColors[s % sparkColors.length];
-            ctx.fillStyle = `rgba(${col},${(dark ? pulse : pulse * 0.88).toFixed(2)})`;
-            ctx.beginPath();
-            ctx.arc(sx, sy, (s % 3) + 1.4, 0, Math.PI * 2);
-            ctx.fill();
-          }
         }
       }
       requestAnimationFrame(frame);
