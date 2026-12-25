@@ -1,16 +1,54 @@
 {
-  "name": "A.P. Enterprises — Enterprise IT Solutions & RMA Portal",
+  "id": "/ap-enterprises-app",
+  "name": "A.P. Enterprises — IT Solutions & RMA Portal",
   "short_name": "A.P. Enterprises",
-  "description": "Networking, CCTV Surveillance, Server & Hardware Repair, IT Rentals, AMC/CAMC & Live RMA Tracking in New Delhi since 2016.",
-  "start_url": "/index.html#home",
+  "description": "Networking, Cisco Switch/Router Repair, CCTV Surveillance, Server Repair, IT Rentals, AMC/CAMC & Live RMA Tracking in New Delhi since 2016.",
+  "start_url": "/?source=pwa",
+  "scope": "/",
   "display": "standalone",
-  "background_color": "#030508",
-  "theme_color": "#030508",
+  "orientation": "portrait-primary",
+  "background_color": "#04070e",
+  "theme_color": "#04070e",
+  "lang": "en-IN",
+  "categories": ["business", "utilities", "productivity"],
   "icons": [
     {
-      "src": "/assets/og-banner.jpg",
-      "sizes": "1200x630",
-      "type": "image/jpeg"
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Track RMA",
+      "short_name": "Track RMA",
+      "url": "/rma.html#track",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Register Repair",
+      "short_name": "New RMA",
+      "url": "/rma.html#register",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Request Service",
+      "short_name": "Contact",
+      "url": "/index.html#contact",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

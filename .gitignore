@@ -6,3 +6,6 @@ data/
 node_modules/
 .jwt_secret
 *.log
+mobile/node_modules/
+mobile/android/
+mobile/ios/

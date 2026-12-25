@@ -1,0 +1,22 @@
+{
+  "appId": "in.apenterprises.portal",
+  "appName": "A.P. Enterprises",
+  "webDir": "www",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "http://20.120.217.221",
+    "cleartext": true,
+    "allowNavigation": ["20.120.217.221"]
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 1800,
+      "backgroundColor": "#04070e",
+      "showSpinner": false
+    },
+    "StatusBar": {
+      "style": "DARK",
+      "backgroundColor": "#04070e"
+    }
+  }
+}

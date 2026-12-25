@@ -317,15 +317,15 @@
   }
 
   // ══════════════════════════════════════
-  // CAPTCHA + SMS OTP VERIFICATION
+  // 4-DIGIT CAPTCHA + EMAIL/GMAIL OTP VERIFICATION
   // ══════════════════════════════════════
   const captchaRegistry = new Map();
   const pendingOtpMap = new Map();
 
   function createCaptcha(canvasEl) {
-    const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+    const chars = '0123456789';
     let code = '';
-    for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+    for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
     const id = canvasEl.id || randomSalt();
     captchaRegistry.set(id, code);
 
@@ -337,7 +337,7 @@
       ctx.fillStyle = isDark ? '#15263b' : '#f1f5f9';
       ctx.fillRect(0, 0, w, h);
 
-      for (let i = 0; i < 6; i++) {
+      for (let i = 0; i < 4; i++) {
         ctx.strokeStyle = isDark ? 'rgba(98,212,255,0.28)' : 'rgba(21,101,192,0.22)';
         ctx.lineWidth = 1.4;
         ctx.beginPath();
@@ -345,24 +345,27 @@
         ctx.lineTo(Math.random() * w, Math.random() * h);
         ctx.stroke();
       }
-      for (let i = 0; i < 28; i++) {
-        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.15)';
+      for (let i = 0; i < 20; i++) {
+        ctx.fillStyle = isDark ? 'rgba(255,255,255,0.18)' : 'rgba(15,23,42,0.14)';
         ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2);
       }
 
       ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      const step = w / 5;
       for (let i = 0; i < code.length; i++) {
         ctx.save();
-        const x = 18 + i * 24;
-        const y = h / 2 + (Math.random() * 8 - 4);
-        const angle = (Math.random() - 0.5) * 0.42;
+        const x = step * (i + 1);
+        const y = h / 2 + (Math.random() * 6 - 3);
+        const angle = (Math.random() - 0.5) * 0.28;
         ctx.translate(x, y);
         ctx.rotate(angle);
-        ctx.font = 'bold 21px Rajdhani, Arial, sans-serif';
+        ctx.font = 'bold 25px Rajdhani, Arial, sans-serif';
         ctx.fillStyle = i % 2 === 0 ? (isDark ? '#7cc5ff' : '#0f172a') : '#c0392b';
-        ctx.fillText(code[i], -6, 0);
+        ctx.fillText(code[i], 0, 0);
         ctx.restore();
       }
+      ctx.textAlign = 'left';
     }
     return code;
   }
@@ -370,7 +373,7 @@
   function verifyCaptcha(canvasId, inputVal) {
     const expected = captchaRegistry.get(canvasId);
     if (!expected) return false;
-    return String(inputVal || '').trim().toUpperCase() === expected;
+    return String(inputVal || '').trim() === expected;
   }
 
   async function requestSignupOtp({ name, phone, email, password, confirmPassword, captchaId, captchaInput }) {
@@ -380,13 +383,13 @@
     const cleanEmail = String(email || '').trim().toLowerCase();
 
     if (!cleanName || cleanName.length < 2) return { ok: false, error: 'Please enter your full name (at least 2 characters).' };
-    if (normPhone.length < 10) return { ok: false, error: 'Please enter a valid 10-digit phone number.' };
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Please enter a valid email address.' };
+    if (cleanPhone && normPhone.length < 10) return { ok: false, error: 'Enter a valid 10-digit phone number or leave it blank.' };
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Please enter a valid Gmail / email address.' };
     const pwErr = validatePassword(password);
     if (pwErr) return { ok: false, error: pwErr };
     if (confirmPassword !== undefined && password !== confirmPassword) return { ok: false, error: 'Passwords do not match.' };
     if (captchaId && !verifyCaptcha(captchaId, captchaInput)) {
-      return { ok: false, error: 'Incorrect CAPTCHA code. Please try again.' };
+      return { ok: false, error: 'Incorrect 4-digit CAPTCHA code. Please try again.' };
     }
 
     if (hasLiveBackend()) {
@@ -399,16 +402,16 @@
           ok: true,
           challengeToken: data.challengeToken,
           demoOtp: data.demoOtp || '',
-          message: data.message || `SMS OTP sent to ${maskPhone(cleanPhone)}`
+          message: data.message || `OTP sent to ${cleanEmail}. Check Inbox / Spam.`
         };
       } catch (err) {
-        return { ok: false, error: err.message || 'Unable to send SMS OTP.' };
+        return { ok: false, error: err.message || 'Unable to send Gmail OTP.' };
       }
     }
 
     const users = getUsers();
-    if (users.some((u) => u.email === cleanEmail || normalizePhone(u.phone) === normPhone)) {
-      return { ok: false, error: 'An account with this email or phone already exists. Please login instead.' };
+    if (users.some((u) => u.email === cleanEmail || (normPhone.length >= 10 && normalizePhone(u.phone) === normPhone))) {
+      return { ok: false, error: 'An account with this email already exists. Please login instead.' };
     }
 
     const otp = String(Math.floor(100000 + Math.random() * 900000));
@@ -426,14 +429,14 @@
       ok: true,
       challengeToken,
       demoOtp: otp,
-      message: `SMS verification code sent to ${maskPhone(cleanPhone)}. (Code: ${otp})`
+      message: `Email verification code sent to ${cleanEmail}. (Demo Code: ${otp})`
     };
   }
 
   async function completeSignupWithOtp({ challengeToken, otpCode }) {
     const cleanOtp = String(otpCode || '').trim();
     if (!/^\d{6}$/.test(cleanOtp)) {
-      return { ok: false, error: 'Please enter the 6-digit SMS verification code.' };
+      return { ok: false, error: 'Please enter the 6-digit Gmail OTP code.' };
     }
 
     if (hasLiveBackend()) {
@@ -451,10 +454,10 @@
 
     const entry = pendingOtpMap.get(challengeToken);
     if (!entry || Date.now() > entry.expiresAt) {
-      return { ok: false, error: 'OTP expired. Please request a new SMS code.' };
+      return { ok: false, error: 'OTP expired. Please request a new email code.' };
     }
     if (entry.otp !== cleanOtp) {
-      return { ok: false, error: 'Incorrect SMS OTP. Please check and try again.' };
+      return { ok: false, error: 'Incorrect OTP. Please check your Gmail and try again.' };
     }
     pendingOtpMap.delete(challengeToken);
 
@@ -475,7 +478,7 @@
     const cleanEmail = String(email || '').trim().toLowerCase();
 
     if (!cleanName || cleanName.length < 2) return { ok: false, error: 'Please enter your full name (at least 2 characters).' };
-    if (normPhone.length < 10) return { ok: false, error: 'Please enter a valid 10-digit phone number.' };
+    if (cleanPhone && normPhone.length < 10) return { ok: false, error: 'Enter a valid 10-digit phone number or leave it blank.' };
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Please enter a valid email address.' };
     const pwErr = validatePassword(password);
     if (pwErr) return { ok: false, error: pwErr };
@@ -495,8 +498,8 @@
     }
 
     const users = getUsers();
-    if (users.some((u) => u.email === cleanEmail || normalizePhone(u.phone) === normPhone)) {
-      return { ok: false, error: 'An account with this email or phone already exists. Please login instead.' };
+    if (users.some((u) => u.email === cleanEmail || (normPhone.length >= 10 && normalizePhone(u.phone) === normPhone))) {
+      return { ok: false, error: 'An account with this email already exists. Please login instead.' };
     }
 
     const salt = randomSalt();
@@ -559,7 +562,7 @@
   async function loginUnified({ identifier, password }) {
     const rawId = String(identifier || '').trim();
     const pw = String(password || '');
-    if (!rawId || !pw) return { ok: false, error: 'Please enter your Email / Phone / ID and password.' };
+    if (!rawId || !pw) return { ok: false, error: 'Please enter your Email or Account ID and password.' };
 
     if (isAdminIdentifier(rawId) || (hasLiveBackend() && /^AP[A-Z0-9_]+$/i.test(rawId))) {
       const adm = await verifyAdmin(rawId, pw);
@@ -599,13 +602,9 @@
 
     const lower = rawId.toLowerCase();
     const upper = rawId.toUpperCase();
-    const normPhone = normalizePhone(rawId);
     const users = getUsers();
     const user = users.find(
-      (u) =>
-        u.email === lower ||
-        u.userId.toUpperCase() === upper ||
-        (normPhone.length >= 10 && normalizePhone(u.phone) === normPhone)
+      (u) => u.email === lower || u.userId.toUpperCase() === upper
     );
 
     if (!user) {
@@ -983,8 +982,8 @@
           </div>
           <form id="apModalLoginForm">
             <div class="ap-auth-field">
-              <label for="ap-m-login-id">Email, Phone, or Account ID</label>
-              <input class="ap-auth-input" id="ap-m-login-id" type="text" placeholder="Enter registered email, mobile, or ID" autocomplete="username" required />
+              <label for="ap-m-login-id">Email or Account ID</label>
+              <input class="ap-auth-input" id="ap-m-login-id" type="text" placeholder="you@gmail.com or Account ID" autocomplete="email" required />
             </div>
             <div class="ap-auth-field">
               <label for="ap-m-login-pw">Password</label>
@@ -1007,12 +1006,12 @@
                 <input class="ap-auth-input" id="ap-m-reg-name" type="text" placeholder="Your full name" autocomplete="name" required />
               </div>
               <div class="ap-auth-field">
-                <label for="ap-m-reg-phone">Phone Number (SMS OTP) *</label>
-                <input class="ap-auth-input" id="ap-m-reg-phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel" required />
+                <label for="ap-m-reg-email">Gmail / Email Address (For OTP) *</label>
+                <input class="ap-auth-input" id="ap-m-reg-email" type="email" placeholder="you@gmail.com" autocomplete="email" required />
               </div>
               <div class="ap-auth-field">
-                <label for="ap-m-reg-email">Email Address *</label>
-                <input class="ap-auth-input" id="ap-m-reg-email" type="email" placeholder="you@example.com" autocomplete="email" required />
+                <label for="ap-m-reg-phone">Phone Number (Optional — for RMA calls)</label>
+                <input class="ap-auth-input" id="ap-m-reg-phone" type="tel" placeholder="10-digit mobile (optional)" autocomplete="tel" />
               </div>
               <div class="ap-auth-field">
                 <label for="ap-m-reg-pw">Password * (8+ chars, letters + numbers)</label>
@@ -1026,26 +1025,26 @@
                 <input class="ap-auth-input" id="ap-m-reg-pw2" type="password" placeholder="Re-enter password" autocomplete="new-password" required />
               </div>
               <div class="ap-auth-field">
-                <label for="ap-m-captcha-inp">Security CAPTCHA Verification *</label>
+                <label for="ap-m-captcha-inp">Security Verification (4-Digit CAPTCHA) *</label>
                 <div class="ap-captcha-row">
                   <canvas id="apModalCaptchaCanvas" class="ap-captcha-canvas" width="168" height="44"></canvas>
                   <button type="button" class="ap-captcha-refresh" id="apModalCaptchaRefresh" title="Refresh CAPTCHA">🔄</button>
                 </div>
-                <input class="ap-auth-input" id="ap-m-captcha-inp" type="text" placeholder="Enter 6-character code above" maxlength="6" autocomplete="off" required />
+                <input class="ap-auth-input" id="ap-m-captcha-inp" type="text" inputmode="numeric" placeholder="Enter 4-digit code above" maxlength="4" autocomplete="off" required />
               </div>
-              <button type="submit" class="ap-auth-submit">Send SMS Verification OTP 📱</button>
+              <button type="submit" class="ap-auth-submit">Send Gmail OTP ✉️</button>
             </div>
 
             <div id="apModalSignupStep2" style="display:none">
               <div class="ap-auth-profile" id="apModalOtpInfo"></div>
               <div class="ap-auth-field">
-                <label for="ap-m-otp-code">Enter 6-Digit SMS OTP *</label>
+                <label for="ap-m-otp-code">Enter 6-Digit Gmail OTP *</label>
                 <input class="ap-auth-input" id="ap-m-otp-code" type="text" inputmode="numeric" maxlength="6" placeholder="6-digit OTP" />
               </div>
               <button type="button" class="ap-auth-submit" id="apModalVerifyOtpBtn">Verify OTP &amp; Create Account ✅</button>
               <div class="ap-auth-row" style="margin-top:10px">
                 <button type="button" class="ap-auth-link" id="apModalBackStep1Btn">← Edit Details</button>
-                <button type="button" class="ap-auth-link" id="apModalResendOtpBtn">Resend SMS OTP</button>
+                <button type="button" class="ap-auth-link" id="apModalResendOtpBtn">Resend Gmail OTP</button>
               </div>
             </div>
           </form>
@@ -1159,10 +1158,10 @@
       document.getElementById('apModalSignupStep1').style.display = 'none';
       document.getElementById('apModalSignupStep2').style.display = 'block';
       document.getElementById('apModalOtpInfo').innerHTML = `
-        <strong>📱 SMS Verification</strong><br>${esc(res.message)}
+        <strong>✉️ Gmail OTP Verification</strong><br>${esc(res.message)}
       `;
       msg.className = 'ap-auth-msg success';
-      msg.textContent = 'OTP sent! Enter the 6-digit code below.';
+      msg.textContent = 'OTP sent to your email! Enter the 6-digit code below.';
     }
 
     document.getElementById('apModalSignupForm').addEventListener('submit', async (e) => {

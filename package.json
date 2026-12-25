@@ -9,7 +9,7 @@
   "scripts": {
     "start": "node server/index.js",
     "dev": "node --watch server/index.js",
-    "check": "node --check server/config.js && node --check server/crypto.js && node --check server/mailer.js && node --check server/metrics.js && node --check server/cache.js && node --check server/pg-store.js && node --check server/db.js && node --check server/index.js && node --check auth.js && node --check site-data.js && node --check clients-details.js && node --check tech-fx.js"
+    "check": "node --check server/config.js && node --check server/crypto.js && node --check server/mailer.js && node --check server/metrics.js && node --check server/cache.js && node --check server/pg-store.js && node --check server/db.js && node --check server/index.js && node --check auth.js && node --check site-data.js && node --check clients-details.js && node --check tech-fx.js && node --check pwa-install.js && node --check sw.js"
   },
   "optionalDependencies": {
     "ioredis": "^5.4.1",

@@ -744,6 +744,59 @@ async function handleApi(req, res, urlObj) {
       html: contactHtml,
       replyTo: isValidEmail(email) ? email : undefined
     }).catch(() => {});
+
+    // Send branded thank-you confirmation email directly to the customer
+    if (isValidEmail(email)) {
+      const ints = getStore('integrations', {});
+      const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+      if (smtpCfg) {
+        const custText = [
+          `Hello ${name},`,
+          ``,
+          `Thank you for contacting A.P. Enterprises! We have received your enquiry (#${info.lastInsertRowid}) for ${service}.`,
+          ``,
+          `Our team will call you within 24 business hours.`,
+          ``,
+          `Summary:`,
+          `- Reference ID: #${info.lastInsertRowid}`,
+          `- Service: ${service}`,
+          `- Phone: ${phone}`,
+          ``,
+          `Need urgent help? Call/WhatsApp: +91 98913 75767`,
+          `Office: 208 Raja House, Nehru Place, New Delhi 110019`,
+          ``,
+          `Warm regards,`,
+          `A.P. Enterprises Team`
+        ].join('\n');
+        const custHtml = `
+          <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;background:#ffffff;">
+            <div style="border-bottom:3px solid #c83228;padding-bottom:12px;margin-bottom:16px;">
+              <h2 style="margin:0;color:#0f172a;font-size:20px;">Thank you for contacting <span style="color:#c83228;">A.P. Enterprises</span></h2>
+              <p style="margin:4px 0 0;font-size:13px;color:#64748b;">Enterprise IT Solutions, Networking, CCTV &amp; RMA Portal</p>
+            </div>
+            <p style="font-size:14px;line-height:1.6;margin:0 0 12px;">Hello <strong>${escapeHtml(name)}</strong>,</p>
+            <p style="font-size:14px;line-height:1.6;margin:0 0 16px;">We have received your service request (<strong>#${info.lastInsertRowid}</strong>) regarding <strong>${escapeHtml(service)}</strong>. Our team will reach out to you within <strong>24 business hours</strong>.</p>
+            <div style="background:#f8fafc;border:1px solid #e2e8f0;border-radius:10px;padding:12px 16px;font-size:13px;margin-bottom:16px;">
+              <div><strong>Reference ID:</strong> #${info.lastInsertRowid}</div>
+              <div><strong>Service:</strong> ${escapeHtml(service)}</div>
+              <div><strong>Phone:</strong> ${escapeHtml(phone)}</div>
+            </div>
+            <p style="font-size:13px;line-height:1.6;margin:0 0 6px;"><strong>Urgent support:</strong> <a href="tel:+919891375767" style="color:#0284c7;">+91 98913 75767</a> &bull; <a href="https://wa.me/919891375767" style="color:#16a34a;">WhatsApp Us</a></p>
+            <p style="font-size:12px;color:#64748b;margin:0;">208 Raja House, Nehru Place, New Delhi 110019 (Mon–Sat, 9 AM – 7 PM)</p>
+          </div>
+        `;
+        sendSmtpMail(smtpCfg, {
+          to: email,
+          subject: `Thank you for contacting A.P. Enterprises — Enquiry #${info.lastInsertRowid}`,
+          text: custText,
+          html: custHtml,
+          replyTo: isValidEmail(smtpCfg.adminEmail) ? smtpCfg.adminEmail : undefined
+        }).catch((err) => {
+          console.error('[mail] customer thank-you failed:', err.message);
+        });
+      }
+    }
+
     return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Enquiry received.' });
   }
 
@@ -769,7 +822,7 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true });
   }
 
-  // ── CUSTOMER AUTH ──
+  // ── CUSTOMER AUTH (Email / Gmail OTP) ──
   if (m === 'POST' && p === '/api/auth/send-otp') {
     if (isRateLimited(`otp:${ip}`, 8, 60_000)) {
       return sendJson(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
@@ -782,13 +835,15 @@ async function handleApi(req, res, urlObj) {
     const password = String(body.password || '');
 
     if (name.length < 2) return sendJson(res, 400, { error: 'Full name is required.' });
-    if (phoneNorm.length < 10) return sendJson(res, 400, { error: 'Valid 10-digit phone number is required.' });
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { error: 'Valid email address is required.' });
+    if (phone && phoneNorm.length < 10) return sendJson(res, 400, { error: 'Enter a valid 10-digit phone number or leave it blank.' });
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return sendJson(res, 400, { error: 'Valid Gmail / email address is required.' });
     const pwErr = validatePassword(password);
     if (pwErr) return sendJson(res, 400, { error: pwErr });
 
-    const existing = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm);
-    if (existing) return sendJson(res, 409, { error: 'An account with this email or phone already exists.' });
+    const existing = phoneNorm.length >= 10
+      ? db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm)
+      : db.prepare('SELECT user_id FROM users WHERE email = ?').get(email);
+    if (existing) return sendJson(res, 409, { error: 'An account with this email already exists. Please login.' });
 
     const otp = randomOtp();
     const challengeToken = randomToken(24);
@@ -809,7 +864,7 @@ async function handleApi(req, res, urlObj) {
           html: `
             <div style="font-family:Arial,sans-serif;max-width:480px;padding:24px;border:1px solid #e2e8f0;border-radius:12px;color:#0f172a;">
               <h2 style="margin:0 0 8px;color:#0284c7;">A.P. Enterprises Verification</h2>
-              <p style="margin:0 0 16px;font-size:14px;">Hello ${escapeHtml(name)}, use this OTP to verify your account:</p>
+              <p style="margin:0 0 16px;font-size:14px;">Hello ${escapeHtml(name)}, use this OTP to verify your email and create your account:</p>
               <div style="font-size:32px;font-weight:800;letter-spacing:8px;text-align:center;padding:16px;background:#f1f5f9;border-radius:10px;color:#0f172a;">${escapeHtml(otp)}</div>
               <p style="margin:16px 0 0;font-size:12px;color:#64748b;">Valid for 5 minutes. If you didn't request this, ignore this email.</p>
             </div>
@@ -833,7 +888,7 @@ async function handleApi(req, res, urlObj) {
       ...(config.allowDemoOtp ? { demoOtp: otp } : {}),
       message: emailSent
         ? `OTP sent to ${maskEmail(email)}. Check Inbox / Spam.`
-        : `Verification code sent to ${maskPhone(phone)}. (Demo OTP: ${otp})`
+        : `Verification code sent to ${maskEmail(email)}. (Demo OTP: ${otp})`
     });
   }
 
@@ -855,14 +910,16 @@ async function handleApi(req, res, urlObj) {
     }
     db.prepare('DELETE FROM otp_challenges WHERE token = ?').run(challengeToken);
 
-    const dup = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(row.email, row.phone_norm);
+    const dup = row.phone_norm && row.phone_norm.length >= 10
+      ? db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(row.email, row.phone_norm)
+      : db.prepare('SELECT user_id FROM users WHERE email = ?').get(row.email);
     if (dup) return sendJson(res, 409, { error: 'Account already exists. Please login.' });
 
     const userId = nextUserId();
     db.prepare(`
       INSERT INTO users (user_id, name, email, phone, phone_norm, phone_verified, password_hash)
       VALUES (?, ?, ?, ?, ?, 1, ?)
-    `).run(userId, row.name, row.email, row.phone, row.phone_norm, row.password_hash);
+    `).run(userId, row.name, row.email, row.phone || '', row.phone_norm || '', row.password_hash);
     const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
     const sess = issueSession(user, 'user');
     return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
@@ -879,19 +936,24 @@ async function handleApi(req, res, urlObj) {
     const email = String(body.email || '').trim().toLowerCase();
     const password = String(body.password || '');
 
-    if (name.length < 2 || phoneNorm.length < 10 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
-      return sendJson(res, 400, { error: 'Valid name, 10-digit phone, and email are required.' });
+    if (name.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      return sendJson(res, 400, { error: 'Valid name and email address are required.' });
+    }
+    if (phone && phoneNorm.length < 10) {
+      return sendJson(res, 400, { error: 'Enter a valid 10-digit phone number or leave it blank.' });
     }
     const pwErr = validatePassword(password);
     if (pwErr) return sendJson(res, 400, { error: pwErr });
-    const dup = db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm);
-    if (dup) return sendJson(res, 409, { error: 'An account with this email or phone already exists.' });
+    const dup = phoneNorm.length >= 10
+      ? db.prepare('SELECT user_id FROM users WHERE email = ? OR phone_norm = ?').get(email, phoneNorm)
+      : db.prepare('SELECT user_id FROM users WHERE email = ?').get(email);
+    if (dup) return sendJson(res, 409, { error: 'An account with this email already exists.' });
 
     const userId = nextUserId();
     db.prepare(`
       INSERT INTO users (user_id, name, email, phone, phone_norm, phone_verified, password_hash)
       VALUES (?, ?, ?, ?, ?, 0, ?)
-    `).run(userId, name, email, phone, phoneNorm, hashPassword(password));
+    `).run(userId, name, email, phone || '', phoneNorm || '', hashPassword(password));
     const user = db.prepare('SELECT * FROM users WHERE user_id = ?').get(userId);
     const sess = issueSession(user, 'user');
     return sendJson(res, 201, { ok: true, user: sess.user, token: sess.token }, sess.cookies);
@@ -904,7 +966,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const rawId = String(body.identifier || '').trim();
     const pw = String(body.password || '');
-    if (!rawId || !pw) return sendJson(res, 400, { error: 'Identifier and password are required.' });
+    if (!rawId || !pw) return sendJson(res, 400, { error: 'Email or Account ID and password are required.' });
 
     // Support unified login for admin IDs too
     const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(rawId.toUpperCase());
@@ -915,13 +977,12 @@ async function handleApi(req, res, urlObj) {
 
     const lower = rawId.toLowerCase();
     const upper = rawId.toUpperCase();
-    const phoneNorm = normalizePhone(rawId);
     const user = db.prepare(
-      'SELECT * FROM users WHERE email = ? OR UPPER(user_id) = ? OR (LENGTH(?) = 10 AND phone_norm = ?)'
-    ).get(lower, upper, phoneNorm, phoneNorm);
+      'SELECT * FROM users WHERE email = ? OR UPPER(user_id) = ?'
+    ).get(lower, upper);
 
     if (!user || !verifyPassword(pw, user.password_hash)) {
-      return sendJson(res, 401, { error: 'Invalid credentials or account not found.' });
+      return sendJson(res, 401, { error: 'Invalid email/ID or password.' });
     }
     const sess = issueSession(user, 'user');
     return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
@@ -1094,7 +1155,8 @@ async function handleApi(req, res, urlObj) {
       return db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ? OR UPPER(user_id) = ? ORDER BY updated_at_ms DESC LIMIT 1').get(q, q) || null;
     });
     if (!row) return sendJson(res, 404, { error: 'RMA not found.' });
-    const isOwner = auth && auth.type === 'user' && (auth.sub === row.user_id || normalizePhone(auth.phone) === row.phone_norm);
+    const authPhone = auth ? normalizePhone(auth.phone) : '';
+    const isOwner = auth && auth.type === 'user' && (auth.sub === row.user_id || (authPhone.length >= 10 && authPhone === row.phone_norm));
     const mapped = mapRmaRow(row, Boolean(isOwner || isAdm || row.status === 'ready' || row.status === 'delivered'));
     if (!isOwner && !isAdm) mapped.phone = maskPhone(mapped.phone);
     return sendJson(res, 200, mapped);
@@ -1243,7 +1305,7 @@ async function handleApi(req, res, urlObj) {
 }
 
 // ── Safe Static File Server ──
-const BLOCKED_PREFIXES = ['/server/', '/data/', '/deploy/', '/.env', '/.git', '/package.json', '/Dockerfile', '/docker-compose', '/nginx.conf', '/AWS_FREE_TIER_DEPLOY.md'];
+const BLOCKED_PREFIXES = ['/server/', '/data/', '/deploy/', '/mobile/', '/k8s/', '/helm/', '/argocd/', '/loadtest/', '/observability/', '/.github/', '/.env', '/.git', '/package.json', '/Dockerfile', '/docker-compose', '/nginx.conf', '/AWS_FREE_TIER_DEPLOY.md'];
 
 function serveStatic(req, res, urlObj) {
   let reqPath = decodeURIComponent(urlObj.pathname);

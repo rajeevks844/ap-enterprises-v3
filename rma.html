@@ -19,11 +19,19 @@
 <meta name="twitter:title" content="RMA Tracking Portal | A.P. Enterprises">
 <meta name="twitter:description" content="Live IT repair status, hardware RMA registration &amp; digital bill vault by A.P. Enterprises.">
 <meta name="twitter:image" content="/assets/og-banner.jpg">
+<link rel="canonical" href="http://20.120.217.221/rma.html">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="AI Search Summary (llms.txt)">
 <link rel="manifest" href="./manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AP RMA Portal">
+<link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: https:; connect-src 'self' https:;">
+<link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%230a1628' stroke='%23c83228' stroke-width='4'/><text x='18' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ffffff'>A</text><text x='50' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ef4444'>P</text></svg>">
 <title>RMA Tracking Portal | A.P. Enterprises — New Delhi</title>
-<script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"A.P. Enterprises RMA Tracking Portal","applicationCategory":"BusinessApplication","operatingSystem":"Web","url":"/rma.html","provider":{"@type":"LocalBusiness","name":"A.P. Enterprises","telephone":"+91-9891375767","address":{"@type":"PostalAddress","streetAddress":"208 Raja House, Nehru Place","addressLocality":"New Delhi","postalCode":"110019","addressCountry":"IN"}}}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"A.P. Enterprises RMA Tracking Portal","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","url":"http://20.120.217.221/rma.html","provider":{"@type":"LocalBusiness","name":"A.P. Enterprises","telephone":"+91-9891375767","email":"rajeevks844@gmail.com","address":{"@type":"PostalAddress","streetAddress":"208 Raja House, Nehru Place","addressLocality":"New Delhi","addressRegion":"DL","postalCode":"110019","addressCountry":"IN"}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"http://20.120.217.221/"},{"@type":"ListItem","position":2,"name":"RMA Tracking Portal","item":"http://20.120.217.221/rma.html"}]}]}</script>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--navy:#0f172a;--blue:#1d4ed8;--accent:#0284c7;--red:#c83228;--gold:#f59e0b;--light:#f8fafc;--white:#ffffff;--gray:#1e293b;--card-bg:#f1f5f9;--border:#cbd5e1;--green:#16a34a;--orange:#ea580c;--panel:#ffffff;--panel-soft:#f1f5f9;--heading:#090d16;--nav-bg:rgba(7,13,24,.94);--shadow:0 18px 42px rgba(15,23,42,.08)}
@@ -366,8 +374,8 @@ footer span{color:#e74c3c}
             </div>
             <form id="portalLoginForm">
               <div class="rma-form-group" style="margin-bottom:12px">
-                <label class="rma-label" for="p-login-id">Email, Phone, or Account ID</label>
-                <input class="rma-input" id="p-login-id" type="text" placeholder="Enter registered email, mobile, or ID" autocomplete="username" required>
+                <label class="rma-label" for="p-login-id">Email or Account ID</label>
+                <input class="rma-input" id="p-login-id" type="text" placeholder="you@gmail.com or Account ID" autocomplete="email" required>
               </div>
               <div class="rma-form-group" style="margin-bottom:10px">
                 <label class="rma-label" for="p-login-pw">Password</label>
@@ -386,12 +394,12 @@ footer span{color:#e74c3c}
                   <input class="rma-input" id="p-reg-name" type="text" placeholder="Full Name" autocomplete="name" required>
                 </div>
                 <div class="rma-form-group" style="margin-bottom:10px">
-                  <label class="rma-label" for="p-reg-phone">Phone Number (For SMS OTP) *</label>
-                  <input class="rma-input" id="p-reg-phone" type="tel" placeholder="10-digit mobile number" autocomplete="tel" required>
+                  <label class="rma-label" for="p-reg-email">Gmail / Email Address (For OTP) *</label>
+                  <input class="rma-input" id="p-reg-email" type="email" placeholder="you@gmail.com" autocomplete="email" required>
                 </div>
                 <div class="rma-form-group" style="margin-bottom:10px">
-                  <label class="rma-label" for="p-reg-email">Email Address *</label>
-                  <input class="rma-input" id="p-reg-email" type="email" placeholder="you@example.com" autocomplete="email" required>
+                  <label class="rma-label" for="p-reg-phone">Phone Number (Optional — for RMA calls)</label>
+                  <input class="rma-input" id="p-reg-phone" type="tel" placeholder="10-digit mobile (optional)" autocomplete="tel">
                 </div>
                 <div class="rma-form-group" style="margin-bottom:10px">
                   <label class="rma-label" for="p-reg-pw">Password * (8+ chars, letters &amp; numbers)</label>
@@ -402,24 +410,24 @@ footer span{color:#e74c3c}
                   <input class="rma-input" id="p-reg-pw2" type="password" placeholder="Re-enter password" autocomplete="new-password" required>
                 </div>
                 <div class="rma-form-group" style="margin-bottom:13px">
-                  <label class="rma-label" for="p-reg-captcha">Security Verification (CAPTCHA) *</label>
+                  <label class="rma-label" for="p-reg-captcha">Security Verification (4-Digit CAPTCHA) *</label>
                   <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px;flex-wrap:wrap">
                     <canvas id="pCaptchaCanvas" width="168" height="44" style="border-radius:8px;border:1px solid var(--border);background:#f1f5f9"></canvas>
                     <button type="button" id="pRefreshCaptchaBtn" style="padding:8px 11px;border-radius:8px;border:1px solid var(--border);background:var(--panel-soft);color:var(--heading);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">🔄 Refresh</button>
                   </div>
-                  <input class="rma-input" id="p-reg-captcha" type="text" placeholder="Enter 6-character code above" autocomplete="off" required>
+                  <input class="rma-input" id="p-reg-captcha" type="text" inputmode="numeric" maxlength="4" placeholder="Enter 4-digit code above" autocomplete="off" required>
                 </div>
-                <button type="submit" class="rma-submit" style="width:100%">Verify &amp; Send SMS OTP 📱</button>
+                <button type="submit" class="rma-submit" style="width:100%">Send Gmail OTP ✉️</button>
               </div>
               <div id="pSignupStep2" style="display:none">
                 <div id="pOtpHintBox" style="background:rgba(2,132,199,.1);border:1px solid rgba(2,132,199,.28);border-radius:10px;padding:11px 13px;font-size:12.5px;color:var(--heading);margin-bottom:12px;line-height:1.55"></div>
                 <div class="rma-form-group" style="margin-bottom:13px">
-                  <label class="rma-label" for="p-reg-otp">Enter 6-Digit SMS OTP *</label>
+                  <label class="rma-label" for="p-reg-otp">Enter 6-Digit Gmail OTP *</label>
                   <input class="rma-input" id="p-reg-otp" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" autocomplete="one-time-code">
                 </div>
                 <div style="display:flex;gap:8px;flex-wrap:wrap">
                   <button type="button" id="pVerifyOtpBtn" class="rma-submit" style="flex:1">Verify OTP &amp; Create Account ✨</button>
-                  <button type="button" id="pResendOtpBtn" style="padding:10px 13px;border-radius:10px;border:1px solid var(--border);background:var(--panel-soft);color:var(--heading);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Resend OTP</button>
+                  <button type="button" id="pResendOtpBtn" style="padding:10px 13px;border-radius:10px;border:1px solid var(--border);background:var(--panel-soft);color:var(--heading);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Resend Gmail OTP</button>
                   <button type="button" id="pBackStep1Btn" style="padding:10px 13px;border-radius:10px;border:1px solid var(--border);background:transparent;color:var(--gray);cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">← Back</button>
                 </div>
               </div>
@@ -673,9 +681,10 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261206h" defer></script>
+<script src="./auth.js?v=20261225v4" defer></script>
 <script src="./site-data.js?v=20261206h" defer></script>
 <script src="./tech-fx.js?v=20261225fast" defer></script>
+<script src="./pwa-install.js?v=20261225v4" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
 
@@ -1514,9 +1523,9 @@ async function sendPortalSignupOtp() {
   portalOtpChallengeToken = res.challengeToken;
   document.getElementById('pSignupStep1').style.display = 'none';
   document.getElementById('pSignupStep2').style.display = 'block';
-  document.getElementById('pOtpHintBox').innerHTML = `<strong>📱 SMS Verification</strong><br>${esc(res.message)}`;
+  document.getElementById('pOtpHintBox').innerHTML = `<strong>✉️ Gmail OTP Verification</strong><br>${esc(res.message)}`;
   msg.className = 'rma-msg success';
-  msg.textContent = 'OTP sent! Enter the 6-digit code to finish signup.';
+  msg.textContent = 'OTP sent to your Gmail! Enter the 6-digit code to finish signup.';
 }
 
 document.getElementById('portalSignupForm').addEventListener('submit', async (e) => {

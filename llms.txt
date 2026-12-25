@@ -1,0 +1,39 @@
+# A.P. Enterprises
+
+> Trusted Enterprise IT Infrastructure, Networking Hardware Repair, CCTV Surveillance, Server Repair, IT Rentals, AMC/CAMC Contracts, and Live RMA Tracking Portal in Nehru Place, New Delhi (since 2016).
+
+## Quick Facts
+- **Business Name:** A.P. Enterprises
+- **Founder:** Lalan Singh
+- **Established:** 2016
+- **Address:** 208 Raja House, Nehru Place, New Delhi 110019, India
+- **Service Area:** Delhi, Noida, Gurugram, Faridabad, Ghaziabad (Delhi NCR) & Pan-India RMA shipping
+- **Phone / WhatsApp:** +91-9891375767
+- **Email:** rajeevks844@gmail.com
+- **Business Hours:** Monday – Saturday, 09:00 AM – 07:00 PM IST
+- **Track Record:** 50,000+ products supplied & serviced, 100,000+ customers served, 24-hour standard diagnosis SLA
+
+## Core Services
+1. **Enterprise Networking & Hardware Repair:** Chip-level and board-level repair for Cisco switches & routers, Juniper, Aruba, D-Link, TP-Link, Netgear, firewalls, and managed PoE switches.
+2. **CCTV Surveillance, NVR & DVR Systems:** IP camera installation, Hikvision/CP Plus/Dahua DVR & NVR repair, hard disk recovery, remote mobile viewing setup, and corporate surveillance AMC.
+3. **Server, Desktop & Laptop Repair:** Dell, HP, Lenovo, Asus, Acer, and enterprise rack/tower server diagnostics, SSD/RAM upgrades, motherboard & power supply repair.
+4. **AMC & CAMC Enterprise Contracts:** Annual Maintenance & Comprehensive Annual Maintenance Contracts for offices, schools, hotels, hospitals, and retail chains across Delhi NCR with priority SLA replacement.
+5. **IT Equipment Rentals:** Short-term and long-term corporate rentals for laptops, desktops, servers, networking switches, projectors, and CCTV kits.
+6. **Live Online RMA Portal:** Register hardware repair tickets online, track repair status in real time (Received → Diagnosed → Repairing → Quality Check → Ready → Delivered), and download official GST invoices.
+
+## Key Pages
+- [Home & Services](http://20.120.217.221/): Complete overview of IT infrastructure, repair services, AMC/CAMC, rentals, certifications, brands, and service request form.
+- [Live RMA Tracking Portal](http://20.120.217.221/rma.html): Register repair tickets, track live RMA status by RMA ID, download GST invoices, and manage customer account via Gmail OTP signup.
+- [Enterprise Client Directory](http://20.120.217.221/clients-details.html): Corporate, educational, hospitality, and enterprise clients served across India.
+
+## Frequently Asked Questions
+- **Where can I repair Cisco switches and routers in Nehru Place, New Delhi?**
+  A.P. Enterprises at 208 Raja House, Nehru Place, New Delhi specializes in Cisco, Juniper, Aruba, and D-Link switch/router diagnostics and chip-level repair with 24-hour diagnosis turnaround.
+- **How fast is RMA inspection and repair?**
+  Standard hardware diagnosis completes within 24 business hours with live online status tracking on the RMA portal.
+- **Do you provide GST invoices and warranty?**
+  Yes. Every completed RMA and service order includes an official GST invoice downloadable from Track RMA or the customer dashboard.
+- **Do you offer CCTV installation and AMC in Delhi NCR?**
+  Yes. A.P. Enterprises provides end-to-end Hikvision, CP Plus, and Dahua CCTV/NVR installation, repair, and AMC/CAMC across New Delhi, Noida, Gurugram, Ghaziabad, and Faridabad.
+- **How do I contact A.P. Enterprises for a quote or urgent repair?**
+  Call or WhatsApp +91-9891375767, email rajeevks844@gmail.com, or submit the online service request form on the website for a callback within 24 hours.

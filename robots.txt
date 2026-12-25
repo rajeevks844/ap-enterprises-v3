@@ -1,5 +1,45 @@
+# A.P. Enterprises — Search Engine & AI Crawler Policy
+# Update the base URL below when your custom domain is connected.
+
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /data/
+Disallow: /server/
+Disallow: /mobile/
+Disallow: /k8s/
+Disallow: /helm/
 
-Sitemap: /sitemap.xml
+# Explicitly welcome AI search & answer engines (ChatGPT, Perplexity, Claude, Gemini, Copilot)
+User-agent: GPTBot
+Allow: /
+Disallow: /api/
+
+User-agent: OAI-SearchBot
+Allow: /
+Disallow: /api/
+
+User-agent: ChatGPT-User
+Allow: /
+Disallow: /api/
+
+User-agent: PerplexityBot
+Allow: /
+Disallow: /api/
+
+User-agent: ClaudeBot
+Allow: /
+Disallow: /api/
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Applebot-Extended
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+Disallow: /api/
+
+Sitemap: http://20.120.217.221/sitemap.xml
+# LLMs.txt: http://20.120.217.221/llms.txt
