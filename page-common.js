@@ -75,6 +75,7 @@ window.APPage = (() => {
         <a href="./enquiries.html">📩 Enquiries Inbox</a>
         <a href="./admin-settings.html">⚙️ Admin Settings</a>
         <a href="./profile.html">👤 My Profile</a>
+        <a href="./security.html">🛡️ Security (2FA / Passkeys)</a>
         <a href="./index.html#contact">📞 Contact Us</a>
       </div>
     `;

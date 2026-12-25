@@ -378,10 +378,22 @@ footer span{color:#e74c3c}
                 <input class="rma-input" id="p-login-pw" type="password" placeholder="Enter password" autocomplete="current-password" required>
               </div>
               <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;font-size:12.5px">
-                <span style="color:var(--gray)">Secure portal access</span>
+                <span style="color:var(--gray)">Protected by 2FA &amp; lockout</span>
                 <button type="button" id="portalOpenResetBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-family:inherit;font-size:12.5px">Reset Password →</button>
               </div>
               <button type="submit" class="rma-submit" style="width:100%">Sign In 🔓</button>
+              <button type="button" id="portalPasskeyBtn" class="rma-submit" style="width:100%;margin-top:9px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0">🔑 Sign in with Passkey</button>
+            </form>
+            <form id="portalMfaForm" style="display:none">
+              <div id="portalMfaInfo" style="background:rgba(2,132,199,.1);border:1px solid rgba(2,132,199,.28);border-radius:10px;padding:11px 13px;font-size:12.5px;color:var(--heading);margin-bottom:12px;line-height:1.55">🔐 Enter the 6-digit code from your Authenticator app (or a backup code).</div>
+              <div class="rma-form-group" style="margin-bottom:13px">
+                <label class="rma-label" for="p-mfa-code">Authenticator 6-Digit / Backup Code *</label>
+                <input class="rma-input" id="p-mfa-code" type="text" placeholder="123456 or XXXX-XXXX" autocomplete="one-time-code" required>
+              </div>
+              <button type="submit" class="rma-submit" style="width:100%">Verify 2FA &amp; Sign In ✅</button>
+              <div style="text-align:center;margin-top:10px">
+                <button type="button" id="portalMfaBackBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-family:inherit;font-size:12.5px">← Back to Login</button>
+              </div>
             </form>
             <form id="portalSignupForm" style="display:none">
               <div id="pSignupStep1">
@@ -432,18 +444,37 @@ footer span{color:#e74c3c}
               <div class="rma-form-group" style="margin-bottom:11px">
                 <label class="rma-label" for="p-rst-type">Account Type</label>
                 <select class="rma-input" id="p-rst-type">
-                  <option value="customer">Customer Account</option>
-                  <option value="admin">Admin Account</option>
+                  <option value="customer">Customer Account (Gmail OTP Required)</option>
+                  <option value="admin">Admin Account (Current Password Required)</option>
                 </select>
               </div>
               <div id="pRstCustomerFields">
-                <div class="rma-form-group" style="margin-bottom:11px">
-                  <label class="rma-label" for="p-rst-email">Registered Email *</label>
-                  <input class="rma-input" id="p-rst-email" type="email" placeholder="you@example.com">
+                <div id="pRstCustStep1">
+                  <div class="rma-form-group" style="margin-bottom:12px">
+                    <label class="rma-label" for="p-rst-email">Registered Gmail / Email *</label>
+                    <input class="rma-input" id="p-rst-email" type="email" placeholder="you@gmail.com">
+                  </div>
+                  <button type="button" id="pRstSendOtpBtn" class="rma-submit" style="width:100%">Send 6-Digit Reset OTP ✉️</button>
                 </div>
-                <div class="rma-form-group" style="margin-bottom:11px">
-                  <label class="rma-label" for="p-rst-phone">Registered Phone *</label>
-                  <input class="rma-input" id="p-rst-phone" type="tel" placeholder="10-digit mobile number">
+                <div id="pRstCustStep2" style="display:none">
+                  <div id="pRstOtpHint" style="background:rgba(2,132,199,.1);border:1px solid rgba(2,132,199,.28);border-radius:10px;padding:11px 13px;font-size:12.5px;color:var(--heading);margin-bottom:12px;line-height:1.55"></div>
+                  <div class="rma-form-group" style="margin-bottom:11px">
+                    <label class="rma-label" for="p-rst-otp">6-Digit Gmail OTP *</label>
+                    <input class="rma-input" id="p-rst-otp" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" autocomplete="one-time-code">
+                  </div>
+                  <div class="rma-form-group" style="margin-bottom:11px">
+                    <label class="rma-label" for="p-rst-pw">New Password * (8+ chars, letters &amp; numbers)</label>
+                    <input class="rma-input" id="p-rst-pw" type="password" placeholder="New password" autocomplete="new-password">
+                  </div>
+                  <div class="rma-form-group" style="margin-bottom:14px">
+                    <label class="rma-label" for="p-rst-pw2">Confirm New Password *</label>
+                    <input class="rma-input" id="p-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+                  </div>
+                  <button type="submit" class="rma-submit" style="width:100%">Verify OTP &amp; Reset Password 🔑</button>
+                  <div style="display:flex;justify-content:space-between;margin-top:9px">
+                    <button type="button" id="pRstBackStep1Btn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;font-family:inherit;font-size:12px">← Change Email</button>
+                    <button type="button" id="pRstResendOtpBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;font-family:inherit;font-size:12px">Resend OTP</button>
+                  </div>
                 </div>
               </div>
               <div id="pRstAdminFields" style="display:none">
@@ -455,16 +486,16 @@ footer span{color:#e74c3c}
                   <label class="rma-label" for="p-rst-admcur">Current Password *</label>
                   <input class="rma-input" id="p-rst-admcur" type="password" placeholder="Current password">
                 </div>
+                <div class="rma-form-group" style="margin-bottom:11px">
+                  <label class="rma-label" for="p-rst-admpw">New Password *</label>
+                  <input class="rma-input" id="p-rst-admpw" type="password" placeholder="New password" autocomplete="new-password">
+                </div>
+                <div class="rma-form-group" style="margin-bottom:14px">
+                  <label class="rma-label" for="p-rst-admpw2">Confirm New Password *</label>
+                  <input class="rma-input" id="p-rst-admpw2" type="password" placeholder="Confirm new password" autocomplete="new-password">
+                </div>
+                <button type="submit" class="rma-submit" style="width:100%">Update Admin Password 🔑</button>
               </div>
-              <div class="rma-form-group" style="margin-bottom:11px">
-                <label class="rma-label" for="p-rst-pw">New Password * (8+ chars, letters &amp; numbers)</label>
-                <input class="rma-input" id="p-rst-pw" type="password" placeholder="New password" autocomplete="new-password" required>
-              </div>
-              <div class="rma-form-group" style="margin-bottom:14px">
-                <label class="rma-label" for="p-rst-pw2">Confirm New Password *</label>
-                <input class="rma-input" id="p-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password" required>
-              </div>
-              <button type="submit" class="rma-submit" style="width:100%">Update Password 🔑</button>
               <div style="text-align:center;margin-top:10px">
                 <button type="button" id="portalBackLoginBtn" style="background:none;border:none;color:var(--blue);font-weight:700;cursor:pointer;text-decoration:underline;font-family:inherit;font-size:12.5px">← Back to Login</button>
               </div>
@@ -686,10 +717,10 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v7" defer></script>
+<script src="./auth.js?v=20261225v10" defer></script>
 <script src="./site-data.js?v=20261225v9" defer></script>
 <script src="./tech-fx.js?v=20261225v9" defer></script>
-<script src="./quick-nav.js?v=20261225v7" defer></script>
+<script src="./quick-nav.js?v=20261225v10" defer></script>
 <script src="./pwa-install.js?v=20261225v4" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
@@ -1451,13 +1482,18 @@ function renderPortalCaptcha() {
   }
 }
 
+let portalResetChallengeToken = '';
+let portalPendingMfaToken = '';
+
 document.querySelectorAll('[data-portal-auth]').forEach(btn => {
   btn.addEventListener('click', () => {
     const mode = btn.getAttribute('data-portal-auth');
     document.querySelectorAll('[data-portal-auth]').forEach(b => b.classList.toggle('active', b === btn));
     document.getElementById('portalLoginForm').style.display = mode === 'login' ? 'block' : 'none';
+    document.getElementById('portalMfaForm').style.display = 'none';
     document.getElementById('portalSignupForm').style.display = mode === 'signup' ? 'block' : 'none';
     document.getElementById('portalResetForm').style.display = 'none';
+    portalPendingMfaToken = '';
     if (mode === 'signup') {
       document.getElementById('pSignupStep1').style.display = 'block';
       document.getElementById('pSignupStep2').style.display = 'none';
@@ -1477,7 +1513,11 @@ document.getElementById('pBackStep1Btn').addEventListener('click', () => {
 });
 
 document.getElementById('portalOpenResetBtn').addEventListener('click', () => {
+  portalResetChallengeToken = '';
+  document.getElementById('pRstCustStep1').style.display = 'block';
+  document.getElementById('pRstCustStep2').style.display = 'none';
   document.getElementById('portalLoginForm').style.display = 'none';
+  document.getElementById('portalMfaForm').style.display = 'none';
   document.getElementById('portalSignupForm').style.display = 'none';
   document.getElementById('portalResetForm').style.display = 'block';
   const msg = document.getElementById('portal-auth-msg');
@@ -1485,6 +1525,9 @@ document.getElementById('portalOpenResetBtn').addEventListener('click', () => {
   msg.textContent = '';
 });
 document.getElementById('portalBackLoginBtn').addEventListener('click', () => {
+  document.querySelector('[data-portal-auth="login"]').click();
+});
+document.getElementById('portalMfaBackBtn').addEventListener('click', () => {
   document.querySelector('[data-portal-auth="login"]').click();
 });
 document.getElementById('p-rst-type').addEventListener('change', (e) => {
@@ -1506,7 +1549,50 @@ document.getElementById('portalLoginForm').addEventListener('submit', async (e) 
     msg.textContent = res.error;
     return;
   }
+  if (res.mfaRequired && res.mfaToken) {
+    portalPendingMfaToken = res.mfaToken;
+    document.getElementById('portalLoginForm').style.display = 'none';
+    document.getElementById('portalMfaForm').style.display = 'block';
+    document.getElementById('portalMfaInfo').innerHTML = `<strong>🔐 2FA Required (${esc(res.label || 'Account')})</strong><br>${esc(res.message || 'Enter your 6-digit Authenticator code or backup code.')}`;
+    document.getElementById('p-mfa-code').value = '';
+    document.getElementById('p-mfa-code').focus();
+    msg.className = 'rma-msg success';
+    msg.textContent = 'Password verified! Enter your Authenticator / backup code.';
+    return;
+  }
   document.getElementById('p-login-pw').value = '';
+  renderPortalView();
+});
+
+document.getElementById('portalMfaForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  const res = await window.APAuth.verifyMfaLogin({
+    mfaToken: portalPendingMfaToken,
+    code: document.getElementById('p-mfa-code').value
+  });
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
+  portalPendingMfaToken = '';
+  document.getElementById('p-mfa-code').value = '';
+  document.getElementById('p-login-pw').value = '';
+  renderPortalView();
+});
+
+document.getElementById('portalPasskeyBtn').addEventListener('click', async () => {
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  msg.textContent = 'Waiting for Passkey verification…';
+  const res = await window.APAuth.loginWithPasskey(document.getElementById('p-login-id').value);
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
   renderPortalView();
 });
 
@@ -1559,6 +1645,31 @@ document.getElementById('pVerifyOtpBtn').addEventListener('click', async () => {
   renderPortalView();
 });
 
+async function sendPortalResetOtp() {
+  const msg = document.getElementById('portal-auth-msg');
+  msg.className = 'rma-msg';
+  msg.textContent = 'Sending 6-digit OTP to your Gmail…';
+  const res = await window.APAuth.requestResetOtp(document.getElementById('p-rst-email').value);
+  if (!res.ok) {
+    msg.className = 'rma-msg error';
+    msg.textContent = res.error;
+    return;
+  }
+  portalResetChallengeToken = res.challengeToken;
+  document.getElementById('pRstCustStep1').style.display = 'none';
+  document.getElementById('pRstCustStep2').style.display = 'block';
+  document.getElementById('pRstOtpHint').innerHTML = `<strong>✉️ Gmail OTP Required</strong><br>${esc(res.message)}`;
+  msg.className = 'rma-msg success';
+  msg.textContent = 'Check your Gmail Inbox / Spam for the 6-digit reset OTP.';
+}
+document.getElementById('pRstSendOtpBtn').addEventListener('click', sendPortalResetOtp);
+document.getElementById('pRstResendOtpBtn').addEventListener('click', sendPortalResetOtp);
+document.getElementById('pRstBackStep1Btn').addEventListener('click', () => {
+  portalResetChallengeToken = '';
+  document.getElementById('pRstCustStep2').style.display = 'none';
+  document.getElementById('pRstCustStep1').style.display = 'block';
+});
+
 document.getElementById('portalResetForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = document.getElementById('portal-auth-msg');
@@ -1568,12 +1679,12 @@ document.getElementById('portalResetForm').addEventListener('submit', async (e) 
     ? await window.APAuth.resetAdminPassword({
         adminId: document.getElementById('p-rst-admid').value,
         currentPassword: document.getElementById('p-rst-admcur').value,
-        newPassword: document.getElementById('p-rst-pw').value,
-        confirmPassword: document.getElementById('p-rst-pw2').value
+        newPassword: document.getElementById('p-rst-admpw').value,
+        confirmPassword: document.getElementById('p-rst-admpw2').value
       })
     : await window.APAuth.resetUserPassword({
-        email: document.getElementById('p-rst-email').value,
-        phone: document.getElementById('p-rst-phone').value,
+        challengeToken: portalResetChallengeToken,
+        otp: document.getElementById('p-rst-otp').value,
         newPassword: document.getElementById('p-rst-pw').value,
         confirmPassword: document.getElementById('p-rst-pw2').value
       });
@@ -1582,9 +1693,12 @@ document.getElementById('portalResetForm').addEventListener('submit', async (e) 
     msg.textContent = res.error;
     return;
   }
+  portalResetChallengeToken = '';
   msg.className = 'rma-msg success';
   msg.textContent = '✅ ' + res.message;
   document.getElementById('portalResetForm').reset();
+  document.getElementById('pRstCustStep1').style.display = 'block';
+  document.getElementById('pRstCustStep2').style.display = 'none';
   setTimeout(() => document.querySelector('[data-portal-auth="login"]').click(), 1200);
 });
 

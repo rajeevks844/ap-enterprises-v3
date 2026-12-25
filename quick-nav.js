@@ -106,6 +106,7 @@
         <a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>
         ${(isSuper || isSub) ? '<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Edit Site</button>' : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
+        <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
         <button type="button" class="ap-qb-btn danger" data-qb="logout">🚪 Logout</button>
       `;
     } else {
@@ -118,6 +119,7 @@
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track RMA</a>
         <a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>
         <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ My Profile</a>
+        <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
         <button type="button" class="ap-qb-btn danger" data-qb="logout">🚪 Logout</button>
       `;
     }

@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Security Center — 2FA, Passkeys & Activity Log | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v8">
+  <style>
+    .sec-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 18px; }
+    .sec-badge {
+      display: inline-flex; align-items: center; gap: 6px; padding: 4px 11px; border-radius: 999px;
+      font-size: 11px; font-weight: 800; letter-spacing: .4px; text-transform: uppercase;
+    }
+    .sec-badge.on { background: rgba(34, 197, 94, 0.16); color: #22c55e; border: 1px solid rgba(34, 197, 94, 0.38); }
+    .sec-badge.off { background: rgba(245, 158, 11, 0.16); color: #f59e0b; border: 1px solid rgba(245, 158, 11, 0.38); }
+    .sec-badge.info { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.35); }
+    .sec-qr-box {
+      display: inline-block; padding: 12px; background: #fff; border-radius: 14px;
+      border: 2px solid rgba(2, 132, 199, 0.35); box-shadow: 0 10px 28px rgba(0, 0, 0, 0.25);
+      margin: 10px 0;
+    }
+    .sec-secret {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800;
+      letter-spacing: 1.5px; word-break: break-all; padding: 10px 12px; border-radius: 10px;
+      background: rgba(15, 23, 42, 0.72); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3);
+      margin: 8px 0;
+    }
+    body[data-theme="light"] .sec-secret { background: #e0f2fe; color: #0369a1; }
+    .sec-backup-grid {
+      display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin: 12px 0;
+    }
+    .sec-backup-code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 14px; font-weight: 800;
+      text-align: center; padding: 8px; border-radius: 8px;
+      background: rgba(245, 158, 11, 0.12); border: 1px dashed rgba(245, 158, 11, 0.45);
+      color: var(--pg-text); letter-spacing: 1px;
+    }
+    .sec-pk-item {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+      padding: 11px 13px; border-radius: 12px; background: rgba(148, 163, 184, 0.08);
+      border: 1px solid var(--pg-border); margin-bottom: 9px;
+    }
+    .sec-warn {
+      padding: 11px 13px; border-radius: 10px; font-size: 12.5px; line-height: 1.5; margin: 10px 0;
+      background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.38); color: var(--pg-text);
+    }
+    .sec-log-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .sec-log-table th, .sec-log-table td { padding: 9px 10px; border-bottom: 1px solid var(--pg-border); text-align: left; }
+    .sec-log-table th { font-size: 11px; text-transform: uppercase; letter-spacing: .5px; color: var(--pg-muted); }
+    .sec-log-wrap { overflow-x: auto; }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="secGate" style="display:none"></div>
+    <div id="secMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">High Security Center</span>
+          <h1>🛡️ Security, 2FA &amp; Passkeys</h1>
+          <p id="secMetaLine">Protect your account with Authenticator App (TOTP), Passkeys (Fingerprint / Face ID), and session controls.</p>
+        </div>
+        <button type="button" id="secLogoutAllBtn" class="pg-btn pg-btn-danger">🚪 Logout All Devices</button>
+      </div>
+
+      <div class="sec-grid">
+        <!-- 1. AUTHENTICATOR APP (TOTP 2FA) -->
+        <section class="pg-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h3 style="margin:0">📱 Authenticator App (2FA)</h3>
+            <span id="totpStatusBadge" class="sec-badge off">Checking…</span>
+          </div>
+          <p style="font-size:13px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">
+            Use Google Authenticator, Microsoft Authenticator, or Authy to require a 6-digit code at every login. QR code is rendered <strong>100% locally</strong> — your secret never leaves this device.
+          </p>
+
+          <!-- Disabled State -->
+          <div id="totpOffPanel" style="display:none">
+            <button type="button" id="totpStartBtn" class="pg-btn pg-btn-primary">🔐 Set Up Authenticator 2FA</button>
+          </div>
+
+          <!-- Setup Wizard -->
+          <div id="totpSetupPanel" style="display:none">
+            <p style="font-size:12.5px;margin:0 0 6px;font-weight:700">1. Scan this QR code in your Authenticator app:</p>
+            <div style="text-align:center">
+              <div class="sec-qr-box" id="totpQrContainer"></div>
+            </div>
+            <p style="font-size:12px;color:var(--pg-muted);margin:6px 0 4px">Or enter this setup key manually:</p>
+            <div class="sec-secret" id="totpSecretText"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+              <button type="button" id="totpCopySecretBtn" class="pg-btn pg-btn-ghost">📋 Copy Key</button>
+              <a id="totpDeepLink" class="pg-btn pg-btn-ghost" href="#">📲 Open App</a>
+            </div>
+            <form id="totpVerifyForm">
+              <div class="pg-field" style="margin-bottom:10px">
+                <label class="pg-label" for="totpVerifyCode">2. Enter the 6-digit code from your app:</label>
+                <input class="pg-input" id="totpVerifyCode" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 123456" autocomplete="one-time-code" required>
+              </div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <button type="submit" class="pg-btn pg-btn-primary">✅ Verify &amp; Enable 2FA</button>
+                <button type="button" id="totpCancelSetupBtn" class="pg-btn pg-btn-ghost">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <!-- Backup Codes (shown once after enabling) -->
+          <div id="totpBackupPanel" style="display:none;margin-top:14px">
+            <div class="sec-warn">
+              <strong>⚠️ Save these 8 single-use backup codes right now!</strong> They will NOT be shown again. Use one if you ever lose your phone.
+            </div>
+            <div class="sec-backup-grid" id="totpBackupGrid"></div>
+            <button type="button" id="totpCopyBackupBtn" class="pg-btn pg-btn-ghost">📋 Copy All Backup Codes</button>
+          </div>
+
+          <!-- Enabled State -->
+          <div id="totpOnPanel" style="display:none">
+            <p style="font-size:13px;margin:0 0 10px">
+              ✅ Two-Factor Authentication is <strong>ACTIVE</strong>.
+              <span id="totpBackupCount" style="color:var(--pg-muted)"></span>
+            </p>
+            <details style="margin-top:10px">
+              <summary style="cursor:pointer;font-size:12.5px;font-weight:800;color:#ef4444">Disable Authenticator 2FA…</summary>
+              <form id="totpDisableForm" style="margin-top:10px">
+                <div class="pg-field" style="margin-bottom:8px">
+                  <label class="pg-label" for="totpDisPw">Current Password *</label>
+                  <input class="pg-input" id="totpDisPw" type="password" required>
+                </div>
+                <div class="pg-field" style="margin-bottom:10px">
+                  <label class="pg-label" for="totpDisCode">6-Digit Authenticator or Backup Code *</label>
+                  <input class="pg-input" id="totpDisCode" type="text" placeholder="123456 or XXXX-XXXX" required>
+                </div>
+                <button type="submit" class="pg-btn pg-btn-danger">Disable 2FA</button>
+              </form>
+            </details>
+          </div>
+          <div class="pg-msg" id="totpMsg"></div>
+        </section>
+
+        <!-- 2. PASSKEYS (WEBAUTHN / FIDO2) -->
+        <section class="pg-card">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h3 style="margin:0">🔑 Passkeys (Biometric Login)</h3>
+            <span id="pkEnvBadge" class="sec-badge info">Checking…</span>
+          </div>
+          <p style="font-size:13px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">
+            Sign in instantly with <strong>Fingerprint, Face ID, or Windows Hello</strong> — phishing-resistant FIDO2/WebAuthn hardware security.
+          </p>
+
+          <div id="pkHttpWarning" class="sec-warn" style="display:none">
+            <strong>ℹ️ HTTPS Required for Passkeys:</strong> You are currently on a plain HTTP address. Browsers only activate Fingerprint / Face ID Passkeys over <strong>HTTPS</strong> (once your domain + SSL certificate is connected) or <code>localhost</code>. Meanwhile, <strong>Authenticator 2FA &amp; Gmail OTP Reset work right now!</strong>
+          </div>
+
+          <form id="pkRegisterForm" style="margin-bottom:14px">
+            <div class="pg-field" style="margin-bottom:9px">
+              <label class="pg-label" for="pkLabelInput">Passkey Device Name</label>
+              <input class="pg-input" id="pkLabelInput" type="text" maxlength="60" placeholder="e.g. My iPhone / Work Laptop">
+            </div>
+            <button type="submit" id="pkRegisterBtn" class="pg-btn pg-btn-primary">➕ Register This Device Passkey</button>
+          </form>
+
+          <div id="pkList"></div>
+          <div class="pg-msg" id="pkMsg"></div>
+        </section>
+      </div>
+
+      <!-- 3. RECENT SECURITY ACTIVITY LOG -->
+      <section class="pg-card">
+        <h3>📜 Recent Security Activity Log</h3>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">
+          Every login, failed attempt, 2FA change, password reset, and passkey action is audited below.
+        </p>
+        <div class="sec-log-wrap">
+          <table class="sec-log-table">
+            <thead>
+              <tr>
+                <th>Time (UTC)</th>
+                <th>Event</th>
+                <th>IP</th>
+                <th>Details</th>
+              </tr>
+            </thead>
+            <tbody id="secLogBody">
+              <tr><td colspan="4" style="color:var(--pg-muted)">Loading security logs…</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="pg-msg" id="secMsg"></div>
+      </section>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./qr-local.js?v=20261225v10" defer></script>
+  <script src="./auth.js?v=20261225v10" defer></script>
+  <script src="./site-data.js?v=20261225v9" defer></script>
+  <script src="./tech-fx.js?v=20261225v9" defer></script>
+  <script src="./page-common.js?v=20261225v10" defer></script>
+  <script src="./quick-nav.js?v=20261225v10" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('security.html');
+
+    const b64uToBuf = (b64u) => {
+      let s = String(b64u).replace(/-/g, '+').replace(/_/g, '/');
+      while (s.length % 4) s += '=';
+      const bin = atob(s);
+      const out = new Uint8Array(bin.length);
+      for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+      return out.buffer;
+    };
+    const bufToB64u = (buf) => {
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+    };
+
+    const setMsg = (id, cls, text) => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.className = 'pg-msg' + (cls ? ' ' + cls : '');
+      el.textContent = text;
+    };
+
+    const passkeySupported = Boolean(window.isSecureContext && window.PublicKeyCredential && navigator.credentials);
+    const pkBadge = document.getElementById('pkEnvBadge');
+    const pkWarn = document.getElementById('pkHttpWarning');
+    const pkBtn = document.getElementById('pkRegisterBtn');
+    if (passkeySupported) {
+      pkBadge.className = 'sec-badge on';
+      pkBadge.textContent = 'Ready';
+    } else {
+      pkBadge.className = 'sec-badge off';
+      pkBadge.textContent = 'Needs HTTPS';
+      pkWarn.style.display = 'block';
+      pkBtn.disabled = true;
+      pkBtn.style.opacity = '0.55';
+    }
+
+    let currentSecret = '';
+    let latestBackupCodes = [];
+
+    const eventLabel = (ev) => ({
+      login_success: '✅ Login Success',
+      login_failed: '⚠️ Failed Login',
+      admin_login_success: '👑 Admin Login',
+      admin_login_failed: '⚠️ Admin Login Failed',
+      mfa_login_success: '🔐 2FA Login Success',
+      mfa_login_failed: '❌ 2FA Code Failed',
+      mfa_backup_code_used: '🧾 Backup Code Used',
+      totp_enabled: '🟢 2FA Enabled',
+      totp_disabled: '🟠 2FA Disabled',
+      password_changed: '🔑 Password Changed',
+      admin_password_changed: '🔑 Admin Password Changed',
+      password_reset_otp_sent: '✉️ Reset OTP Sent',
+      password_reset_otp_failed: '❌ Reset OTP Failed',
+      password_reset_otp_success: '✅ Password Reset (OTP)',
+      passkey_registered: '🔑 Passkey Added',
+      passkey_deleted: '🗑️ Passkey Removed',
+      passkey_login_success: '🔑 Passkey Login',
+      passkey_login_failed: '❌ Passkey Login Failed',
+      logout_all_devices: '🚪 Logout All Devices'
+    }[ev] || ev);
+
+    async function loadStatus() {
+      const res = await fetch(`${P.baseUrl()}/api/security/status`, {
+        credentials: 'include', headers: P.headers()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setMsg('secMsg', 'err', data.error || 'Could not load security settings.');
+        return;
+      }
+
+      const badge = document.getElementById('totpStatusBadge');
+      const offPanel = document.getElementById('totpOffPanel');
+      const onPanel = document.getElementById('totpOnPanel');
+      const setupPanel = document.getElementById('totpSetupPanel');
+      if (data.totpEnabled) {
+        badge.className = 'sec-badge on';
+        badge.textContent = 'Enabled';
+        offPanel.style.display = 'none';
+        setupPanel.style.display = 'none';
+        onPanel.style.display = 'block';
+        document.getElementById('totpBackupCount').textContent = `(${data.backupCodesRemaining || 0} backup codes remaining)`;
+      } else {
+        badge.className = 'sec-badge off';
+        badge.textContent = 'Not Enabled';
+        onPanel.style.display = 'none';
+        if (setupPanel.style.display !== 'block') offPanel.style.display = 'block';
+      }
+
+      const pkList = document.getElementById('pkList');
+      if (!data.passkeys || !data.passkeys.length) {
+        pkList.innerHTML = '<div style="font-size:12.5px;color:var(--pg-muted)">No passkeys registered yet.</div>';
+      } else {
+        pkList.innerHTML = data.passkeys.map((k) => `
+          <div class="sec-pk-item">
+            <div>
+              <div style="font-weight:800;font-size:13.5px">🔑 ${P.esc(k.label)}</div>
+              <div style="font-size:11.5px;color:var(--pg-muted)">Added ${P.esc(k.createdAt)} ${k.lastUsedAt ? '• Last used ' + P.esc(k.lastUsedAt) : ''}</div>
+            </div>
+            <button type="button" class="pg-btn pg-btn-danger" data-del-pk="${P.esc(k.id)}" style="padding:6px 10px;font-size:12px">Remove</button>
+          </div>
+        `).join('');
+        pkList.querySelectorAll('[data-del-pk]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            if (!confirm('Remove this passkey from your account?')) return;
+            const r = await fetch(`${P.baseUrl()}/api/security/passkey/${encodeURIComponent(btn.dataset.delPk)}`, {
+              method: 'DELETE', credentials: 'include', headers: P.headers()
+            });
+            const d = await r.json().catch(() => ({}));
+            setMsg('pkMsg', r.ok ? 'ok' : 'err', d.message || d.error || '');
+            loadStatus();
+          });
+        });
+      }
+
+      const logBody = document.getElementById('secLogBody');
+      if (!data.logs || !data.logs.length) {
+        logBody.innerHTML = '<tr><td colspan="4" style="color:var(--pg-muted)">No security events recorded yet.</td></tr>';
+      } else {
+        logBody.innerHTML = data.logs.map((l) => `
+          <tr>
+            <td style="white-space:nowrap">${P.esc(l.created_at)}</td>
+            <td style="font-weight:700;white-space:nowrap">${P.esc(eventLabel(l.event))}</td>
+            <td style="font-family:monospace;font-size:11.5px">${P.esc(l.ip || '-')}</td>
+            <td>${P.esc(l.detail || '')}</td>
+          </tr>
+        `).join('');
+      }
+    }
+
+    document.getElementById('totpStartBtn').addEventListener('click', async () => {
+      setMsg('totpMsg', '', 'Generating local secret…');
+      const res = await fetch(`${P.baseUrl()}/api/security/totp/setup`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg('totpMsg', 'err', data.error || 'Setup failed.'); return; }
+      currentSecret = data.secret;
+      document.getElementById('totpSecretText').textContent = data.secret;
+      document.getElementById('totpDeepLink').href = data.otpauthUri;
+      const qrBox = document.getElementById('totpQrContainer');
+      if (window.APQr && window.APQr.toSvg) {
+        try {
+          qrBox.innerHTML = window.APQr.toSvg(data.otpauthUri, 204);
+        } catch {
+          qrBox.innerHTML = '<div style="color:#0f172a;font-size:12px;padding:12px">Use the manual key below in your Authenticator app.</div>';
+        }
+      }
+      document.getElementById('totpOffPanel').style.display = 'none';
+      document.getElementById('totpSetupPanel').style.display = 'block';
+      document.getElementById('totpBackupPanel').style.display = 'none';
+      setMsg('totpMsg', '', '');
+    });
+
+    document.getElementById('totpCancelSetupBtn').addEventListener('click', () => {
+      document.getElementById('totpSetupPanel').style.display = 'none';
+      document.getElementById('totpOffPanel').style.display = 'block';
+    });
+
+    document.getElementById('totpCopySecretBtn').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(currentSecret); setMsg('totpMsg', 'ok', 'Setup key copied!'); } catch {}
+    });
+
+    document.getElementById('totpVerifyForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const code = document.getElementById('totpVerifyCode').value.trim();
+      const res = await fetch(`${P.baseUrl()}/api/security/totp/verify-enable`, {
+        method: 'POST', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ code })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg('totpMsg', 'err', data.error || 'Verification failed.'); return; }
+      latestBackupCodes = data.backupCodes || [];
+      document.getElementById('totpBackupGrid').innerHTML = latestBackupCodes.map((c) => `<div class="sec-backup-code">${P.esc(c)}</div>`).join('');
+      document.getElementById('totpBackupPanel').style.display = 'block';
+      document.getElementById('totpVerifyCode').value = '';
+      setMsg('totpMsg', 'ok', '✅ ' + data.message);
+      loadStatus();
+    });
+
+    document.getElementById('totpCopyBackupBtn').addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(latestBackupCodes.join('\n'));
+        setMsg('totpMsg', 'ok', 'All 8 backup codes copied!');
+      } catch {}
+    });
+
+    document.getElementById('totpDisableForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const res = await fetch(`${P.baseUrl()}/api/security/totp/disable`, {
+        method: 'POST', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          currentPassword: document.getElementById('totpDisPw').value,
+          code: document.getElementById('totpDisCode').value.trim()
+        })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { setMsg('totpMsg', 'err', data.error || 'Failed to disable 2FA.'); return; }
+      document.getElementById('totpDisableForm').reset();
+      document.getElementById('totpBackupPanel').style.display = 'none';
+      setMsg('totpMsg', 'ok', 'Authenticator 2FA disabled.');
+      loadStatus();
+    });
+
+    document.getElementById('pkRegisterForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!passkeySupported) return;
+      const label = document.getElementById('pkLabelInput').value.trim() || 'My Passkey';
+      setMsg('pkMsg', '', 'Starting Passkey registration…');
+      try {
+        const optRes = await fetch(`${P.baseUrl()}/api/security/passkey/register/options`, {
+          method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' })
+        });
+        const optData = await optRes.json().catch(() => ({}));
+        if (!optRes.ok) throw new Error(optData.error || 'Could not start registration.');
+        const opts = optData.options;
+        const pubOpts = {
+          challenge: b64uToBuf(opts.challenge),
+          rp: opts.rp,
+          user: { ...opts.user, id: b64uToBuf(opts.user.id) },
+          pubKeyCredParams: opts.pubKeyCredParams,
+          timeout: opts.timeout,
+          attestation: opts.attestation,
+          authenticatorSelection: opts.authenticatorSelection,
+          excludeCredentials: (opts.excludeCredentials || []).map((c) => ({ ...c, id: b64uToBuf(c.id) }))
+        };
+        const cred = await navigator.credentials.create({ publicKey: pubOpts });
+        if (!cred) throw new Error('Passkey creation cancelled.');
+        const verRes = await fetch(`${P.baseUrl()}/api/security/passkey/register/verify`, {
+          method: 'POST', credentials: 'include',
+          headers: P.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            challenge: opts.challenge,
+            label,
+            response: {
+              clientDataJSON: bufToB64u(cred.response.clientDataJSON),
+              attestationObject: bufToB64u(cred.response.attestationObject),
+              transports: cred.response.getTransports ? cred.response.getTransports() : []
+            }
+          })
+        });
+        const verData = await verRes.json().catch(() => ({}));
+        if (!verRes.ok) throw new Error(verData.error || 'Verification failed.');
+        document.getElementById('pkLabelInput').value = '';
+        setMsg('pkMsg', 'ok', '✅ ' + verData.message);
+        loadStatus();
+      } catch (err) {
+        setMsg('pkMsg', 'err', err.message || 'Passkey registration failed.');
+      }
+    });
+
+    document.getElementById('secLogoutAllBtn').addEventListener('click', async () => {
+      if (!confirm('Sign out from ALL devices (including this one)?')) return;
+      const res = await fetch(`${P.baseUrl()}/api/security/logout-all`, {
+        method: 'POST', credentials: 'include', headers: P.headers()
+      });
+      if (res.ok) {
+        if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession(true);
+        location.href = './rma.html#account';
+      }
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess) {
+        document.getElementById('secMain').style.display = 'none';
+        P.showGate('secGate', 'Sign In to Manage Security', 'Sign in with your Customer or Admin account to enable Authenticator 2FA, register Passkeys, and view security activity.');
+        return;
+      }
+      document.getElementById('secGate').style.display = 'none';
+      document.getElementById('secMain').style.display = 'block';
+      document.getElementById('secMetaLine').textContent = `${sess.isAdmin ? (sess.label || sess.adminId) + ' (Admin)' : (sess.name || sess.email)} • Protected by PBKDF2/scrypt + OTP + 2FA`;
+      loadStatus();
+    });
+  });
+  </script>
+</body>
+</html>

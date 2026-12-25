@@ -537,6 +537,9 @@
           body: JSON.stringify({ adminId: id, password: pw })
         });
         recordAttempt('admin', true);
+        if (data.mfaRequired && data.mfaToken) {
+          return { ok: true, mfaRequired: true, mfaToken: data.mfaToken, isAdmin: true, label: data.label || id, message: data.message };
+        }
         return { ok: true, role: data.role, label: data.label, adminId: id, token: data.token };
       } catch (err) {
         recordAttempt('admin', false);
@@ -567,6 +570,7 @@
     if (isAdminIdentifier(rawId) || (hasLiveBackend() && /^AP[A-Z0-9_]+$/i.test(rawId))) {
       const adm = await verifyAdmin(rawId, pw);
       if (adm.ok) {
+        if (adm.mfaRequired) return adm;
         const session = setSession({
           userId: adm.adminId,
           adminId: adm.adminId,
@@ -592,8 +596,11 @@
           body: JSON.stringify({ identifier: rawId, password: pw })
         });
         recordAttempt('user', true);
+        if (data.mfaRequired && data.mfaToken) {
+          return { ok: true, mfaRequired: true, mfaToken: data.mfaToken, isAdmin: Boolean(data.isAdmin), label: data.label || rawId, message: data.message };
+        }
         const session = setSession(data.user, data.token);
-        return { ok: true, user: session, isAdmin: false };
+        return { ok: true, user: session, isAdmin: Boolean(data.isAdmin) };
       } catch (err) {
         recordAttempt('user', false);
         return { ok: false, error: err.message || 'Invalid credentials.' };
@@ -623,45 +630,126 @@
     return { ok: true, user: session, isAdmin: false };
   }
 
-  async function resetUserPassword({ email, phone, newPassword, confirmPassword }) {
-    const cleanEmail = String(email || '').trim().toLowerCase();
-    const normPhone = normalizePhone(phone);
-    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
-      return { ok: false, error: 'Please enter your registered email address.' };
+  async function verifyMfaLogin({ mfaToken, code }) {
+    if (!mfaToken || !String(code || '').trim()) {
+      return { ok: false, error: 'Enter the 6-digit Authenticator code or a backup code.' };
     }
-    if (normPhone.length < 10) {
-      return { ok: false, error: 'Please enter your registered 10-digit phone number.' };
+    try {
+      const data = await apiRequest('/api/auth/mfa/verify', {
+        method: 'POST',
+        body: JSON.stringify({ mfaToken, code: String(code).trim() })
+      });
+      const session = setSession(data.user, data.token);
+      return { ok: true, user: session, isAdmin: Boolean(data.isAdmin) };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Invalid 2FA code.' };
+    }
+  }
+
+  function pkB64uToBuf(b64u) {
+    let s = String(b64u).replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    const bin = atob(s);
+    const out = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+    return out.buffer;
+  }
+
+  function pkBufToB64u(buf) {
+    const bytes = new Uint8Array(buf);
+    let bin = '';
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/g, '');
+  }
+
+  async function loginWithPasskey(identifier = '') {
+    if (!window.isSecureContext || !window.PublicKeyCredential || !navigator.credentials) {
+      return { ok: false, error: 'Passkeys require HTTPS (once your domain + SSL is connected) or localhost. Use Password + Authenticator 2FA for now.' };
+    }
+    if (!hasLiveBackend()) {
+      return { ok: false, error: 'Passkey login requires the live backend server.' };
+    }
+    try {
+      const optData = await apiRequest('/api/auth/passkey/login/options', {
+        method: 'POST',
+        body: JSON.stringify({ identifier: String(identifier || '').trim() })
+      });
+      const opts = optData.options;
+      const publicKey = {
+        challenge: pkB64uToBuf(opts.challenge),
+        rpId: opts.rpId,
+        timeout: opts.timeout,
+        userVerification: opts.userVerification || 'preferred'
+      };
+      if (Array.isArray(opts.allowCredentials) && opts.allowCredentials.length) {
+        publicKey.allowCredentials = opts.allowCredentials.map((c) => ({ ...c, id: pkB64uToBuf(c.id) }));
+      }
+      const cred = await navigator.credentials.get({ publicKey });
+      if (!cred) return { ok: false, error: 'Passkey sign-in cancelled.' };
+      const verData = await apiRequest('/api/auth/passkey/login/verify', {
+        method: 'POST',
+        body: JSON.stringify({
+          challenge: opts.challenge,
+          id: pkBufToB64u(cred.rawId),
+          response: {
+            clientDataJSON: pkBufToB64u(cred.response.clientDataJSON),
+            authenticatorData: pkBufToB64u(cred.response.authenticatorData),
+            signature: pkBufToB64u(cred.response.signature),
+            userHandle: cred.response.userHandle ? pkBufToB64u(cred.response.userHandle) : null
+          }
+        })
+      });
+      const session = setSession(verData.user, verData.token);
+      return { ok: true, user: session, isAdmin: Boolean(verData.isAdmin) };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Passkey sign-in failed.' };
+    }
+  }
+
+  async function requestResetOtp(email) {
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
+      return { ok: false, error: 'Please enter your registered Gmail / email address.' };
+    }
+    if (!hasLiveBackend()) {
+      return { ok: false, error: 'Password reset OTP requires the live server with Gmail SMTP.' };
+    }
+    try {
+      const data = await apiRequest('/api/auth/reset-password/send-otp', {
+        method: 'POST',
+        body: JSON.stringify({ email: cleanEmail })
+      });
+      return { ok: true, challengeToken: data.challengeToken, message: data.message, demoOtp: data.demoOtp };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Could not send reset OTP.' };
+    }
+  }
+
+  async function resetUserPassword({ challengeToken, otp, newPassword, confirmPassword }) {
+    const cleanOtp = String(otp || '').trim();
+    if (!challengeToken) {
+      return { ok: false, error: 'Please request a 6-digit Gmail OTP first.' };
+    }
+    if (!/^\d{6}$/.test(cleanOtp)) {
+      return { ok: false, error: 'Enter the 6-digit OTP sent to your Gmail.' };
     }
     const pwErr = validatePassword(newPassword);
     if (pwErr) return { ok: false, error: pwErr };
     if (confirmPassword !== undefined && newPassword !== confirmPassword) {
       return { ok: false, error: 'Passwords do not match.' };
     }
-
-    if (hasLiveBackend()) {
-      try {
-        const data = await apiRequest('/api/auth/reset-password', {
-          method: 'POST',
-          body: JSON.stringify({ email: cleanEmail, phone: String(phone || '').trim(), newPassword })
-        });
-        return { ok: true, message: data.message || 'Password updated successfully.' };
-      } catch (err) {
-        return { ok: false, error: err.message || 'Unable to reset password.' };
-      }
+    if (!hasLiveBackend()) {
+      return { ok: false, error: 'Password reset requires the live server.' };
     }
-
-    const users = getUsers();
-    const idx = users.findIndex((u) => u.email === cleanEmail && normalizePhone(u.phone) === normPhone);
-    if (idx < 0) {
-      return { ok: false, error: 'No account matches both that email and phone number.' };
+    try {
+      const data = await apiRequest('/api/auth/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ challengeToken, otp: cleanOtp, newPassword })
+      });
+      return { ok: true, message: data.message || 'Password updated successfully.' };
+    } catch (err) {
+      return { ok: false, error: err.message || 'Unable to reset password.' };
     }
-    const salt = randomSalt();
-    const hash = await sha256Hex(`${salt}:${newPassword}`);
-    users[idx].salt = salt;
-    users[idx].hash = hash;
-    users[idx].updatedAt = new Date().toISOString();
-    saveUsers(users);
-    return { ok: true, message: 'Password reset successful! You can now log in with your new password.' };
   }
 
   async function resetAdminPassword({ adminId, currentPassword, newPassword, confirmPassword }) {
@@ -993,10 +1081,23 @@
               </div>
             </div>
             <div class="ap-auth-row">
-              <span style="font-size:12px;color:var(--gray,#64748b)">Secure portal access</span>
+              <span style="font-size:12px;color:var(--gray,#64748b)">Protected by 2FA &amp; lockout</span>
               <button type="button" class="ap-auth-link" id="apOpenResetBtn">Reset Password →</button>
             </div>
             <button type="submit" class="ap-auth-submit">Sign In</button>
+            <button type="button" id="apModalPasskeyBtn" class="ap-auth-submit" style="margin-top:8px;background:rgba(15,23,42,0.88);border:1px solid rgba(56,189,248,0.4);color:#e2e8f0">🔑 Sign in with Passkey</button>
+          </form>
+
+          <form id="apModalMfaForm" style="display:none">
+            <div class="ap-auth-profile" id="apModalMfaInfo">🔐 Enter the 6-digit code from your Authenticator app (or an 8-character backup code).</div>
+            <div class="ap-auth-field">
+              <label for="ap-m-mfa-code">Authenticator 6-Digit / Backup Code *</label>
+              <input class="ap-auth-input" id="ap-m-mfa-code" type="text" placeholder="123456 or XXXX-XXXX" autocomplete="one-time-code" required />
+            </div>
+            <button type="submit" class="ap-auth-submit">Verify 2FA &amp; Sign In ✅</button>
+            <div style="text-align:center;margin-top:10px">
+              <button type="button" class="ap-auth-link" id="apMfaBackBtn">← Cancel &amp; Back to Login</button>
+            </div>
           </form>
 
           <form id="apModalSignupForm" style="display:none">
@@ -1053,27 +1154,40 @@
             <div class="ap-auth-field">
               <label for="ap-m-rst-type">Account Type</label>
               <select class="ap-auth-input" id="ap-m-rst-type">
-                <option value="customer">Customer Account</option>
-                <option value="admin">Admin Account</option>
+                <option value="customer">Customer Account (Gmail OTP Required)</option>
+                <option value="admin">Admin Account (Current Password Required)</option>
               </select>
             </div>
             <div id="apRstCustomerFields">
-              <div class="ap-auth-field"><label for="ap-m-rst-email">Registered Email *</label><input class="ap-auth-input" id="ap-m-rst-email" type="email" placeholder="you@example.com" /></div>
-              <div class="ap-auth-field"><label for="ap-m-rst-phone">Registered Phone *</label><input class="ap-auth-input" id="ap-m-rst-phone" type="tel" placeholder="10-digit mobile number" /></div>
+              <div id="apRstCustStep1">
+                <div class="ap-auth-field"><label for="ap-m-rst-email">Registered Gmail / Email *</label><input class="ap-auth-input" id="ap-m-rst-email" type="email" placeholder="you@gmail.com" /></div>
+                <button type="button" class="ap-auth-submit" id="apRstSendOtpBtn">Send 6-Digit Reset OTP ✉️</button>
+              </div>
+              <div id="apRstCustStep2" style="display:none">
+                <div class="ap-auth-profile" id="apRstOtpInfo"></div>
+                <div class="ap-auth-field"><label for="ap-m-rst-otp">6-Digit Gmail OTP *</label><input class="ap-auth-input" id="ap-m-rst-otp" type="text" inputmode="numeric" maxlength="6" placeholder="e.g. 482910" autocomplete="one-time-code" /></div>
+                <div class="ap-auth-field">
+                  <label for="ap-m-rst-pw">New Password * (8+ chars, letters + numbers)</label>
+                  <div class="ap-auth-pw-wrap">
+                    <input class="ap-auth-input" id="ap-m-rst-pw" type="password" placeholder="New password" autocomplete="new-password" />
+                    <button type="button" class="ap-pw-eye" data-toggle-pw="ap-m-rst-pw" aria-label="Show password">👁️</button>
+                  </div>
+                </div>
+                <div class="ap-auth-field"><label for="ap-m-rst-pw2">Confirm New Password *</label><input class="ap-auth-input" id="ap-m-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password" /></div>
+                <button type="submit" class="ap-auth-submit">Verify OTP &amp; Reset Password 🔑</button>
+                <div class="ap-auth-row" style="margin-top:8px">
+                  <button type="button" class="ap-auth-link" id="apRstBackStep1Btn">← Change Email</button>
+                  <button type="button" class="ap-auth-link" id="apRstResendOtpBtn">Resend OTP</button>
+                </div>
+              </div>
             </div>
             <div id="apRstAdminFields" style="display:none">
               <div class="ap-auth-field"><label for="ap-m-rst-admid">Authorized ID *</label><input class="ap-auth-input" id="ap-m-rst-admid" type="text" placeholder="Enter Account ID" /></div>
               <div class="ap-auth-field"><label for="ap-m-rst-admcur">Current Password *</label><input class="ap-auth-input" id="ap-m-rst-admcur" type="password" placeholder="Current password" /></div>
+              <div class="ap-auth-field"><label for="ap-m-rst-admpw">New Password *</label><input class="ap-auth-input" id="ap-m-rst-admpw" type="password" placeholder="New strong password" autocomplete="new-password" /></div>
+              <div class="ap-auth-field"><label for="ap-m-rst-admpw2">Confirm New Password *</label><input class="ap-auth-input" id="ap-m-rst-admpw2" type="password" placeholder="Confirm new password" autocomplete="new-password" /></div>
+              <button type="submit" class="ap-auth-submit">Update Admin Password 🔑</button>
             </div>
-            <div class="ap-auth-field">
-              <label for="ap-m-rst-pw">New Password * (8+ chars, letters + numbers)</label>
-              <div class="ap-auth-pw-wrap">
-                <input class="ap-auth-input" id="ap-m-rst-pw" type="password" placeholder="New password" autocomplete="new-password" required />
-                <button type="button" class="ap-pw-eye" data-toggle-pw="ap-m-rst-pw" aria-label="Show password">👁️</button>
-              </div>
-            </div>
-            <div class="ap-auth-field"><label for="ap-m-rst-pw2">Confirm New Password *</label><input class="ap-auth-input" id="ap-m-rst-pw2" type="password" placeholder="Confirm new password" autocomplete="new-password" required /></div>
-            <button type="submit" class="ap-auth-submit">Update Password</button>
             <div style="text-align:center;margin-top:10px">
               <button type="button" class="ap-auth-link" id="apBackToLoginBtn">← Back to Login</button>
             </div>
@@ -1089,6 +1203,8 @@
     document.body.appendChild(modal);
 
     let activeChallengeToken = '';
+    let activeResetToken = '';
+    let pendingMfaToken = '';
     const capCanvas = document.getElementById('apModalCaptchaCanvas');
     const refreshCap = () => createCaptcha(capCanvas);
     refreshCap();
@@ -1102,8 +1218,17 @@
         if (btn.getAttribute('data-auth-tab') === 'signup') refreshCap();
       });
     });
-    document.getElementById('apOpenResetBtn').addEventListener('click', () => switchModalAuthTab('reset'));
+    document.getElementById('apOpenResetBtn').addEventListener('click', () => {
+      activeResetToken = '';
+      document.getElementById('apRstCustStep1').style.display = 'block';
+      document.getElementById('apRstCustStep2').style.display = 'none';
+      switchModalAuthTab('reset');
+    });
     document.getElementById('apBackToLoginBtn').addEventListener('click', () => switchModalAuthTab('login'));
+    document.getElementById('apMfaBackBtn').addEventListener('click', () => {
+      pendingMfaToken = '';
+      switchModalAuthTab('login');
+    });
     document.getElementById('ap-m-rst-type').addEventListener('change', (e) => {
       const isAdm = e.target.value === 'admin';
       document.getElementById('apRstCustomerFields').style.display = isAdm ? 'none' : 'block';
@@ -1130,9 +1255,56 @@
         msg.textContent = res.error;
         return;
       }
+      if (res.mfaRequired && res.mfaToken) {
+        pendingMfaToken = res.mfaToken;
+        document.getElementById('apModalLoginForm').style.display = 'none';
+        document.getElementById('apModalMfaForm').style.display = 'block';
+        document.getElementById('apModalMfaInfo').innerHTML = `<strong>🔐 2FA Required (${esc(res.label || 'Account')})</strong><br>${esc(res.message || 'Enter your 6-digit Authenticator code or backup code.')}`;
+        document.getElementById('ap-m-mfa-code').value = '';
+        document.getElementById('ap-m-mfa-code').focus();
+        msg.className = 'ap-auth-msg success';
+        msg.textContent = 'Password verified! Complete 2FA below.';
+        return;
+      }
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.isAdmin ? `Signed in as ${res.user.label}!` : `Welcome back, ${res.user.name}!`;
       document.getElementById('ap-m-login-pw').value = '';
+      setTimeout(() => closeAuthModal(), 650);
+    });
+
+    document.getElementById('apModalMfaForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('apModalAuthMsg');
+      msg.className = 'ap-auth-msg';
+      const res = await verifyMfaLogin({
+        mfaToken: pendingMfaToken,
+        code: document.getElementById('ap-m-mfa-code').value
+      });
+      if (!res.ok) {
+        msg.className = 'ap-auth-msg error';
+        msg.textContent = res.error;
+        return;
+      }
+      pendingMfaToken = '';
+      document.getElementById('ap-m-mfa-code').value = '';
+      document.getElementById('ap-m-login-pw').value = '';
+      msg.className = 'ap-auth-msg success';
+      msg.textContent = res.isAdmin ? `2FA Verified! Signed in as ${res.user.label}.` : `2FA Verified! Welcome back, ${res.user.name}.`;
+      setTimeout(() => closeAuthModal(), 650);
+    });
+
+    document.getElementById('apModalPasskeyBtn').addEventListener('click', async () => {
+      const msg = document.getElementById('apModalAuthMsg');
+      msg.className = 'ap-auth-msg';
+      msg.textContent = 'Waiting for Passkey verification…';
+      const res = await loginWithPasskey(document.getElementById('ap-m-login-id').value);
+      if (!res.ok) {
+        msg.className = 'ap-auth-msg error';
+        msg.textContent = res.error;
+        return;
+      }
+      msg.className = 'ap-auth-msg success';
+      msg.textContent = res.isAdmin ? `Passkey verified! Signed in as ${res.user.label}.` : `Passkey verified! Welcome back, ${res.user.name}.`;
       setTimeout(() => closeAuthModal(), 650);
     });
 
@@ -1194,6 +1366,31 @@
       setTimeout(() => closeAuthModal(), 800);
     });
 
+    async function sendModalResetOtp() {
+      const msg = document.getElementById('apModalAuthMsg');
+      msg.className = 'ap-auth-msg';
+      msg.textContent = 'Sending 6-digit OTP to your Gmail…';
+      const res = await requestResetOtp(document.getElementById('ap-m-rst-email').value);
+      if (!res.ok) {
+        msg.className = 'ap-auth-msg error';
+        msg.textContent = res.error;
+        return;
+      }
+      activeResetToken = res.challengeToken;
+      document.getElementById('apRstCustStep1').style.display = 'none';
+      document.getElementById('apRstCustStep2').style.display = 'block';
+      document.getElementById('apRstOtpInfo').innerHTML = `<strong>✉️ Gmail OTP Required</strong><br>${esc(res.message)}`;
+      msg.className = 'ap-auth-msg success';
+      msg.textContent = 'Check your Gmail Inbox / Spam for the 6-digit reset OTP.';
+    }
+    document.getElementById('apRstSendOtpBtn').addEventListener('click', sendModalResetOtp);
+    document.getElementById('apRstResendOtpBtn').addEventListener('click', sendModalResetOtp);
+    document.getElementById('apRstBackStep1Btn').addEventListener('click', () => {
+      activeResetToken = '';
+      document.getElementById('apRstCustStep2').style.display = 'none';
+      document.getElementById('apRstCustStep1').style.display = 'block';
+    });
+
     document.getElementById('apModalResetForm').addEventListener('submit', async (e) => {
       e.preventDefault();
       const msg = document.getElementById('apModalAuthMsg');
@@ -1203,12 +1400,12 @@
         ? await resetAdminPassword({
             adminId: document.getElementById('ap-m-rst-admid').value,
             currentPassword: document.getElementById('ap-m-rst-admcur').value,
-            newPassword: document.getElementById('ap-m-rst-pw').value,
-            confirmPassword: document.getElementById('ap-m-rst-pw2').value
+            newPassword: document.getElementById('ap-m-rst-admpw').value,
+            confirmPassword: document.getElementById('ap-m-rst-admpw2').value
           })
         : await resetUserPassword({
-            email: document.getElementById('ap-m-rst-email').value,
-            phone: document.getElementById('ap-m-rst-phone').value,
+            challengeToken: activeResetToken,
+            otp: document.getElementById('ap-m-rst-otp').value,
             newPassword: document.getElementById('ap-m-rst-pw').value,
             confirmPassword: document.getElementById('ap-m-rst-pw2').value
           });
@@ -1217,10 +1414,13 @@
         msg.textContent = res.error;
         return;
       }
+      activeResetToken = '';
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.message;
       document.getElementById('apModalResetForm').reset();
-      setTimeout(() => switchModalAuthTab('login'), 1100);
+      document.getElementById('apRstCustStep1').style.display = 'block';
+      document.getElementById('apRstCustStep2').style.display = 'none';
+      setTimeout(() => switchModalAuthTab('login'), 1200);
     });
 
     document.addEventListener('keydown', (e) => {
@@ -1237,10 +1437,12 @@
       b.classList.toggle('active', b.getAttribute('data-auth-tab') === (tab === 'signup' ? 'signup' : 'login'));
     });
     const lf = document.getElementById('apModalLoginForm');
+    const mf = document.getElementById('apModalMfaForm');
     const sf = document.getElementById('apModalSignupForm');
     const rf = document.getElementById('apModalResetForm');
     const msg = document.getElementById('apModalAuthMsg');
     if (lf) lf.style.display = tab === 'login' ? 'block' : 'none';
+    if (mf) mf.style.display = 'none';
     if (sf) sf.style.display = tab === 'signup' ? 'block' : 'none';
     if (rf) rf.style.display = tab === 'reset' ? 'block' : 'none';
     if (msg) {
@@ -1604,6 +1806,9 @@
     signupUser,
     loginUser: loginUnified,
     loginUnified,
+    verifyMfaLogin,
+    loginWithPasskey,
+    requestResetOtp,
     resetUserPassword,
     verifyAdmin,
     resetAdminPassword,

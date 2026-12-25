@@ -121,6 +121,70 @@ db.exec(`
 
   CREATE INDEX IF NOT EXISTS idx_clients_group ON clients(group_tag);
   CREATE INDEX IF NOT EXISTS idx_clients_email ON clients(email);
+
+  CREATE TABLE IF NOT EXISTS password_reset_otps (
+    token TEXT PRIMARY KEY,
+    email TEXT NOT NULL,
+    user_id TEXT NOT NULL,
+    otp_hash TEXT NOT NULL,
+    attempts INTEGER NOT NULL DEFAULT 0,
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+  CREATE INDEX IF NOT EXISTS idx_pw_reset_email ON password_reset_otps(email);
+
+  CREATE TABLE IF NOT EXISTS mfa_totp (
+    subject_id TEXT NOT NULL,
+    subject_type TEXT NOT NULL CHECK(subject_type IN ('user', 'admin')),
+    secret_enc TEXT NOT NULL,
+    enabled INTEGER NOT NULL DEFAULT 0,
+    backup_hashes_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    verified_at TEXT,
+    PRIMARY KEY(subject_id, subject_type)
+  );
+
+  CREATE TABLE IF NOT EXISTS webauthn_credentials (
+    cred_id TEXT PRIMARY KEY,
+    subject_id TEXT NOT NULL,
+    subject_type TEXT NOT NULL CHECK(subject_type IN ('user', 'admin')),
+    public_key_spki TEXT NOT NULL,
+    alg INTEGER NOT NULL,
+    counter INTEGER NOT NULL DEFAULT 0,
+    label TEXT NOT NULL DEFAULT 'Passkey',
+    transports_json TEXT NOT NULL DEFAULT '[]',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    last_used_at TEXT
+  );
+  CREATE INDEX IF NOT EXISTS idx_webauthn_subject ON webauthn_credentials(subject_id, subject_type);
+
+  CREATE TABLE IF NOT EXISTS security_challenges (
+    challenge TEXT PRIMARY KEY,
+    purpose TEXT NOT NULL,
+    subject_id TEXT NOT NULL DEFAULT '',
+    subject_type TEXT NOT NULL DEFAULT '',
+    expires_at INTEGER NOT NULL,
+    created_at INTEGER NOT NULL
+  );
+
+  CREATE TABLE IF NOT EXISTS security_audit_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    event TEXT NOT NULL,
+    actor_id TEXT NOT NULL DEFAULT '',
+    actor_type TEXT NOT NULL DEFAULT '',
+    ip TEXT NOT NULL DEFAULT '',
+    user_agent TEXT NOT NULL DEFAULT '',
+    detail TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_sec_audit_actor ON security_audit_logs(actor_id, actor_type, id DESC);
+
+  CREATE TABLE IF NOT EXISTS login_lockouts (
+    key TEXT PRIMARY KEY,
+    fails INTEGER NOT NULL DEFAULT 0,
+    locked_until INTEGER NOT NULL DEFAULT 0,
+    updated_at INTEGER NOT NULL
+  );
 `);
 
 function normalizePhone(phone) {
@@ -242,6 +306,9 @@ function cleanupExpiredTokens() {
   try {
     db.prepare('DELETE FROM refresh_tokens WHERE expires_at < ? OR revoked = 1').run(now);
     db.prepare('DELETE FROM otp_challenges WHERE expires_at < ?').run(now);
+    db.prepare('DELETE FROM password_reset_otps WHERE expires_at < ?').run(now);
+    db.prepare('DELETE FROM security_challenges WHERE expires_at < ?').run(now);
+    db.prepare('DELETE FROM login_lockouts WHERE locked_until < ? AND updated_at < ?').run(now, now - 24 * 60 * 60_000);
   } catch {}
 }
 

@@ -20,6 +20,23 @@ const pgStore = require('./pg-store');
 const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } = require('./mailer');
 const { SHARE_TEMPLATES, applyTemplateTokens, renderBrandedEmailHtml, renderRichEmailHtml, SITE_URL, PHONE, ADDRESS } = require('./templates');
 const { generateAiReply } = require('./ai-agent');
+const {
+  encryptSecret,
+  decryptSecret,
+  generateTotpSecret,
+  verifyTotp,
+  buildOtpAuthUri,
+  generateBackupCodes,
+  consumeBackupCode,
+  bufToBase64Url,
+  verifyRegistrationResponse,
+  verifyAuthenticationResponse,
+  logSecurityEvent,
+  getRecentAuditLogs,
+  checkAccountLockout,
+  recordLoginFailure,
+  clearLoginFailures
+} = require('./security');
 
 let appStarted = false;
 let isDraining = false;
@@ -245,7 +262,7 @@ function getAuthPayload(req) {
   if (authHeader.startsWith('Bearer ')) {
     const token = authHeader.slice(7).trim();
     const payload = verifyJwt(token, config.jwtSecret);
-    if (payload) return payload;
+    if (payload && !payload.purpose) return payload;
   }
   // Fallback to checking refresh cookie for same-origin requests with valid session
   const cookies = parseCookies(req);
@@ -283,12 +300,43 @@ function getAuthPayload(req) {
   return null;
 }
 
+function getExpectedRp(req) {
+  const rawHost = String(req.headers['x-forwarded-host'] || req.headers.host || 'localhost').split(',')[0].trim();
+  const rpId = rawHost.replace(/:\d+$/, '').replace(/^\[|\]$/g, '').toLowerCase() || 'localhost';
+  const proto = String(req.headers['x-forwarded-proto'] || (config.cookieSecure ? 'https' : 'http')).split(',')[0].trim().toLowerCase();
+  const allowed = new Set([`${proto}://${rawHost}`, `https://${rpId}`, `http://${rawHost}`]);
+  for (const o of (config.allowedOrigins || [])) allowed.add(o.replace(/\/+$/, ''));
+  const originHeader = String(req.headers.origin || '').replace(/\/+$/, '');
+  if (originHeader) {
+    try {
+      const u = new URL(originHeader);
+      if (u.hostname.toLowerCase() === rpId && (u.protocol === 'https:' || u.hostname === 'localhost' || u.hostname === '127.0.0.1')) {
+        allowed.add(originHeader);
+      }
+    } catch {}
+  }
+  return { rpId, allowedOrigins: Array.from(allowed) };
+}
+
+function isTotpEnabled(subjectId, subjectType) {
+  const row = db.prepare('SELECT enabled FROM mfa_totp WHERE subject_id = ? AND subject_type = ?').get(subjectId, subjectType);
+  return Boolean(row && row.enabled === 1);
+}
+
+function uaOf(req) {
+  return String(req.headers['user-agent'] || '').slice(0, 180);
+}
+
 const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/login',
   '/api/auth/signup',
   '/api/auth/send-otp',
   '/api/auth/verify-signup',
   '/api/auth/reset-password',
+  '/api/auth/reset-password/send-otp',
+  '/api/auth/mfa/verify',
+  '/api/auth/passkey/login/options',
+  '/api/auth/passkey/login/verify',
   '/api/auth/refresh',
   '/api/auth/logout',
   '/api/rma/admin/login',
@@ -1263,22 +1311,67 @@ async function handleApi(req, res, urlObj) {
     const pw = String(body.password || '');
     if (!rawId || !pw) return sendJson(res, 400, { error: 'Email or Account ID and password are required.' });
 
+    const lower = rawId.toLowerCase();
+    const upper = rawId.toUpperCase();
+    const lockKey = `login:${lower}`;
+    const waitSec = checkAccountLockout(db, lockKey);
+    if (waitSec > 0) {
+      return sendJson(res, 429, { error: `Account temporarily locked due to repeated failed attempts. Try again in ${waitSec}s.` });
+    }
+
     // Support unified login for admin IDs too
-    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(rawId.toUpperCase());
-    if (adm && verifyPassword(pw, adm.password_hash)) {
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(upper);
+    if (adm) {
+      if (!verifyPassword(pw, adm.password_hash)) {
+        const lk = recordLoginFailure(db, lockKey);
+        logSecurityEvent(db, { event: 'login_failed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+        return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
+          error: lk.waitSec > 0 ? `Too many failed attempts. Locked for ${lk.waitSec}s.` : 'Invalid email/ID or password.'
+        });
+      }
+      clearLoginFailures(db, lockKey);
+      if (isTotpEnabled(adm.admin_id, 'admin')) {
+        const mfaToken = signJwt({ sub: adm.admin_id, type: 'admin', purpose: 'mfa' }, config.jwtSecret, 5 * 60);
+        return sendJson(res, 200, {
+          ok: true,
+          mfaRequired: true,
+          mfaToken,
+          isAdmin: true,
+          label: adm.label,
+          message: 'Enter the 6-digit code from your Authenticator app (or a backup code).'
+        });
+      }
+      logSecurityEvent(db, { event: 'login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Password login' });
       const sess = issueSession(adm, 'admin');
       return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: true }, sess.cookies);
     }
 
-    const lower = rawId.toLowerCase();
-    const upper = rawId.toUpperCase();
     const user = db.prepare(
       'SELECT * FROM users WHERE email = ? OR UPPER(user_id) = ?'
     ).get(lower, upper);
 
     if (!user || !verifyPassword(pw, user.password_hash)) {
-      return sendJson(res, 401, { error: 'Invalid email/ID or password.' });
+      const lk = recordLoginFailure(db, lockKey);
+      if (user) {
+        logSecurityEvent(db, { event: 'login_failed', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+      }
+      return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
+        error: lk.waitSec > 0 ? `Too many failed attempts. Locked for ${lk.waitSec}s.` : 'Invalid email/ID or password.'
+      });
     }
+    clearLoginFailures(db, lockKey);
+    if (isTotpEnabled(user.user_id, 'user')) {
+      const mfaToken = signJwt({ sub: user.user_id, type: 'user', purpose: 'mfa' }, config.jwtSecret, 5 * 60);
+      return sendJson(res, 200, {
+        ok: true,
+        mfaRequired: true,
+        mfaToken,
+        isAdmin: false,
+        label: user.name,
+        message: 'Enter the 6-digit code from your Authenticator app (or a backup code).'
+      });
+    }
+    logSecurityEvent(db, { event: 'login_success', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: 'Password login' });
     const sess = issueSession(user, 'user');
     return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
   }
@@ -1359,6 +1452,7 @@ async function handleApi(req, res, urlObj) {
     }
 
     let nextPwHash = usr.password_hash;
+    let pwChanged = false;
     if (body.newPassword) {
       const curPw = String(body.currentPassword || '');
       if (!curPw || !verifyPassword(curPw, usr.password_hash)) {
@@ -1367,6 +1461,7 @@ async function handleApi(req, res, urlObj) {
       const pwErr = validatePassword(String(body.newPassword));
       if (pwErr) return sendJson(res, 400, { error: pwErr });
       nextPwHash = hashPassword(String(body.newPassword));
+      pwChanged = true;
     }
 
     db.prepare(`
@@ -1374,6 +1469,11 @@ async function handleApi(req, res, urlObj) {
       SET name = ?, phone = ?, phone_norm = ?, password_hash = ?, updated_at = datetime('now')
       WHERE user_id = ?
     `).run(nextName, nextPhone, nextPhoneNorm, nextPwHash, usr.user_id);
+
+    if (pwChanged) {
+      db.prepare("UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = 'user'").run(usr.user_id);
+      logSecurityEvent(db, { event: 'password_changed', actorId: usr.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: 'Changed via Profile page; all old sessions revoked' });
+    }
 
     const updated = db.prepare('SELECT * FROM users WHERE user_id = ?').get(usr.user_id);
     const sess = issueSession(updated, 'user');
@@ -1392,21 +1492,497 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true }, clearCookies);
   }
 
+  // ── PASSWORD RESET (STRICT 2-STEP GMAIL OTP — NO PHONE BYPASS!) ──
+  if (m === 'POST' && p === '/api/auth/reset-password/send-otp') {
+    if (isRateLimited(`rstotp:${ip}`, 5, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many OTP requests. Please wait a minute.' });
+    }
+    const body = await readJsonBody(req);
+    const email = String(body.email || '').trim().toLowerCase();
+    if (!isValidEmail(email)) {
+      return sendJson(res, 400, { error: 'Please enter a valid registered Gmail / email address.' });
+    }
+    if (isRateLimited(`rstemail:${email}`, 3, 5 * 60_000)) {
+      return sendJson(res, 429, { error: 'Too many reset OTP requests for this email. Please wait 5 minutes.' });
+    }
+
+    const user = db.prepare('SELECT user_id, name, email FROM users WHERE email = ?').get(email);
+    const challengeToken = randomToken(24);
+
+    if (!user) {
+      // Prevent account enumeration while returning a valid-looking token
+      return sendJson(res, 200, {
+        ok: true,
+        challengeToken,
+        emailSent: false,
+        message: `If an account is registered for ${maskEmail(email)}, a 6-digit reset OTP has been sent. Check Inbox / Spam.`
+      });
+    }
+
+    // Invalidate any previous pending reset OTPs for this user
+    db.prepare('DELETE FROM password_reset_otps WHERE user_id = ?').run(user.user_id);
+
+    const otp = randomOtp();
+    db.prepare(`
+      INSERT INTO password_reset_otps (token, email, user_id, otp_hash, attempts, expires_at, created_at)
+      VALUES (?, ?, ?, ?, 0, ?, ?)
+    `).run(challengeToken, email, user.user_id, sha256(otp), Date.now() + 5 * 60_000, Date.now());
+
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    let emailSent = false;
+    if (smtpCfg) {
+      try {
+        const html = renderBrandedEmailHtml({
+          badge: 'SECURITY VERIFICATION',
+          title: 'Password Reset OTP',
+          subtitle: 'Use this one-time code to reset your A.P. Enterprises password.',
+          greeting: `Hello ${user.name || 'Customer'},`,
+          paragraphs: [
+            'We received a request to reset your A.P. Enterprises portal password. Enter the 6-digit verification code below:',
+            `<div style="font-size:32px;font-weight:900;letter-spacing:9px;text-align:center;padding:18px;background:#0f172a;color:#38bdf8;border-radius:12px;margin:10px 0;">${escapeHtml(otp)}</div>`,
+            'This OTP expires in 5 minutes and can only be used once. If you did not request this reset, ignore this email — your password will stay unchanged.'
+          ],
+          accentFrom: '#dc2626',
+          accentTo: '#0284c7'
+        });
+        await sendSmtpMail(smtpCfg, {
+          to: email,
+          subject: `${otp} is your A.P. Enterprises password reset code`,
+          text: `Hello ${user.name},\n\nYour A.P. Enterprises password reset OTP is: ${otp}\n\nValid for 5 minutes. Do not share this code.\nIf you did not request a reset, ignore this email.\n`,
+          html
+        });
+        emailSent = true;
+      } catch (err) {
+        console.error('[mail] Reset OTP send failed:', err.message);
+        db.prepare('DELETE FROM password_reset_otps WHERE token = ?').run(challengeToken);
+        return sendJson(res, 502, { error: `Unable to send reset OTP email: ${err.message}` });
+      }
+    } else if (!config.allowDemoOtp) {
+      db.prepare('DELETE FROM password_reset_otps WHERE token = ?').run(challengeToken);
+      return sendJson(res, 503, { error: 'OTP email delivery is not configured yet. Please enable SMTP in Admin Settings or .env.' });
+    }
+
+    logSecurityEvent(db, { event: 'password_reset_otp_sent', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Reset OTP sent to ${maskEmail(email)}` });
+
+    return sendJson(res, 200, {
+      ok: true,
+      challengeToken,
+      emailSent,
+      ...(config.allowDemoOtp ? { demoOtp: otp } : {}),
+      message: emailSent
+        ? `6-digit reset OTP sent to ${maskEmail(email)}. Check Inbox / Spam.`
+        : `Reset OTP generated for ${maskEmail(email)}. (Demo OTP: ${otp})`
+    });
+  }
+
   if (m === 'POST' && p === '/api/auth/reset-password') {
     if (isRateLimited(`rst:${ip}`, 8, 60_000)) {
       return sendJson(res, 429, { error: 'Too many reset attempts. Please wait.' });
     }
     const body = await readJsonBody(req);
-    const email = String(body.email || '').trim().toLowerCase();
-    const phoneNorm = normalizePhone(body.phone);
+    const challengeToken = String(body.challengeToken || '').trim();
+    const otp = String(body.otp || '').trim();
     const newPassword = String(body.newPassword || '');
+
+    if (!challengeToken || !/^\d{6}$/.test(otp)) {
+      return sendJson(res, 400, { error: 'Valid 6-digit Gmail OTP verification is strictly required to reset your password.' });
+    }
     const pwErr = validatePassword(newPassword);
     if (pwErr) return sendJson(res, 400, { error: pwErr });
-    const user = db.prepare('SELECT * FROM users WHERE email = ? AND phone_norm = ?').get(email, phoneNorm);
-    if (!user) return sendJson(res, 404, { error: 'No account matches both that email and phone number.' });
-    db.prepare('UPDATE users SET password_hash = ?, updated_at = datetime(\'now\') WHERE user_id = ?').run(hashPassword(newPassword), user.user_id);
-    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'user\'').run(user.user_id);
-    return sendJson(res, 200, { ok: true, message: 'Password reset successful! You can now log in.' });
+
+    const row = db.prepare('SELECT * FROM password_reset_otps WHERE token = ?').get(challengeToken);
+    if (!row || Date.now() > row.expires_at) {
+      if (row) db.prepare('DELETE FROM password_reset_otps WHERE token = ?').run(challengeToken);
+      return sendJson(res, 400, { error: 'Invalid or expired OTP session. Please request a fresh Gmail OTP.' });
+    }
+    if (row.attempts >= 5) {
+      db.prepare('DELETE FROM password_reset_otps WHERE token = ?').run(challengeToken);
+      return sendJson(res, 429, { error: 'Too many wrong OTP attempts. Please request a new reset OTP.' });
+    }
+    if (!timingSafeMatch(sha256(otp), row.otp_hash)) {
+      db.prepare('UPDATE password_reset_otps SET attempts = attempts + 1 WHERE token = ?').run(challengeToken);
+      logSecurityEvent(db, { event: 'password_reset_otp_failed', actorId: row.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Wrong OTP attempt ${row.attempts + 1}/5` });
+      return sendJson(res, 400, { error: 'Incorrect 6-digit OTP code. Please try again.' });
+    }
+
+    // Consume OTP single-use & revoke ALL active sessions
+    db.prepare('DELETE FROM password_reset_otps WHERE user_id = ?').run(row.user_id);
+    db.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE user_id = ?").run(hashPassword(newPassword), row.user_id);
+    db.prepare("UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = 'user'").run(row.user_id);
+    clearLoginFailures(db, `login:${String(row.email).toLowerCase()}`);
+    clearLoginFailures(db, `login:${String(row.user_id).toLowerCase()}`);
+    logSecurityEvent(db, { event: 'password_reset_otp_success', actorId: row.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: 'Password reset via Gmail OTP; all sessions revoked' });
+
+    // Best-effort security alert email
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (smtpCfg && isValidEmail(row.email)) {
+      sendSmtpMail(smtpCfg, {
+        to: row.email,
+        subject: 'Security Alert: Your A.P. Enterprises password was changed',
+        text: `Your A.P. Enterprises account password was just reset via Gmail OTP. All previous sessions were signed out.\nIf this wasn't you, please contact us immediately at +91-9891375767.\n`,
+        html: renderBrandedEmailHtml({
+          badge: 'SECURITY ALERT',
+          title: 'Password Changed Successfully',
+          subtitle: 'All previous device sessions have been signed out.',
+          greeting: 'Security Notice,',
+          paragraphs: [
+            'Your A.P. Enterprises portal password was just reset using a verified 6-digit Gmail OTP.',
+            'For your protection, all active sessions on other devices were automatically logged out.',
+            'If you did NOT perform this change, please contact A.P. Enterprises support immediately.'
+          ],
+          accentFrom: '#0f172a',
+          accentTo: '#dc2626'
+        })
+      }).catch((err) => console.error('[mail] password change alert failed:', err.message));
+    }
+
+    return sendJson(res, 200, { ok: true, message: 'Password reset successful! All previous sessions signed out. You can now log in.' });
+  }
+
+  // ── MFA (TOTP 2FA / BACKUP CODE) LOGIN VERIFICATION ──
+  if (m === 'POST' && p === '/api/auth/mfa/verify') {
+    if (isRateLimited(`mfa:${ip}`, 15, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many MFA verification attempts. Please wait.' });
+    }
+    const body = await readJsonBody(req);
+    const mfaToken = String(body.mfaToken || '').trim();
+    const code = String(body.code || '').trim();
+    const payload = verifyJwt(mfaToken, config.jwtSecret);
+    if (!payload || payload.purpose !== 'mfa' || !payload.sub || !payload.type) {
+      return sendJson(res, 401, { error: 'MFA challenge expired or invalid. Please sign in again.' });
+    }
+    const lockKey = `mfa:${payload.type}:${payload.sub}`;
+    const waitSec = checkAccountLockout(db, lockKey);
+    if (waitSec > 0) {
+      return sendJson(res, 429, { error: `Too many wrong 2FA codes. Try again in ${waitSec}s.` });
+    }
+
+    const row = db.prepare('SELECT * FROM mfa_totp WHERE subject_id = ? AND subject_type = ? AND enabled = 1').get(payload.sub, payload.type);
+    if (!row) return sendJson(res, 400, { error: 'Two-factor authentication is not enabled for this account.' });
+
+    let verifiedMethod = '';
+    const secret = decryptSecret(row.secret_enc, config.jwtSecret);
+    if (verifyTotp(secret, code)) {
+      verifiedMethod = 'totp';
+    } else {
+      const backupRes = consumeBackupCode(code, row.backup_hashes_json);
+      if (backupRes.ok) {
+        db.prepare('UPDATE mfa_totp SET backup_hashes_json = ? WHERE subject_id = ? AND subject_type = ?').run(backupRes.remainingJson, payload.sub, payload.type);
+        verifiedMethod = 'backup';
+      }
+    }
+
+    if (!verifiedMethod) {
+      const lk = recordLoginFailure(db, lockKey);
+      logSecurityEvent(db, { event: 'mfa_login_failed', actorId: payload.sub, actorType: payload.type, ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+      return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
+        error: lk.waitSec > 0 ? `Too many wrong codes. Locked for ${lk.waitSec}s.` : 'Invalid 6-digit Authenticator code or backup code.'
+      });
+    }
+
+    clearLoginFailures(db, lockKey);
+    if (payload.type === 'admin') {
+      const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(payload.sub);
+      if (!adm) return sendJson(res, 401, { error: 'Admin account not found.' });
+      logSecurityEvent(db, { event: verifiedMethod === 'backup' ? 'mfa_backup_code_used' : 'mfa_login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Signed in via ${verifiedMethod}` });
+      const sess = issueSession(adm, 'admin');
+      return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: true, role: adm.role, label: adm.label, adminId: adm.admin_id }, sess.cookies);
+    }
+    const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(payload.sub);
+    if (!usr) return sendJson(res, 401, { error: 'Account not found.' });
+    logSecurityEvent(db, { event: verifiedMethod === 'backup' ? 'mfa_backup_code_used' : 'mfa_login_success', actorId: usr.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Signed in via ${verifiedMethod}` });
+    const sess = issueSession(usr, 'user');
+    return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
+  }
+
+  // ── PASSKEY (WEBAUTHN / FIDO2) PUBLIC LOGIN ──
+  if (m === 'POST' && p === '/api/auth/passkey/login/options') {
+    if (isRateLimited(`pkopt:${ip}`, 20, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many passkey requests. Please wait.' });
+    }
+    const body = await readJsonBody(req);
+    const identifier = String(body.identifier || '').trim();
+    const { rpId } = getExpectedRp(req);
+    let allowCredentials = [];
+    let subjectId = '';
+    let subjectType = '';
+
+    if (identifier) {
+      const adm = db.prepare('SELECT admin_id FROM admins WHERE admin_id = ?').get(identifier.toUpperCase());
+      const usr = adm ? null : db.prepare('SELECT user_id FROM users WHERE email = ? OR UPPER(user_id) = ?').get(identifier.toLowerCase(), identifier.toUpperCase());
+      if (adm) { subjectId = adm.admin_id; subjectType = 'admin'; }
+      else if (usr) { subjectId = usr.user_id; subjectType = 'user'; }
+      if (subjectId) {
+        const rows = db.prepare('SELECT cred_id, transports_json FROM webauthn_credentials WHERE subject_id = ? AND subject_type = ?').all(subjectId, subjectType);
+        allowCredentials = rows.map((r) => {
+          let transports = [];
+          try { transports = JSON.parse(r.transports_json || '[]'); } catch {}
+          return { type: 'public-key', id: r.cred_id, ...(transports.length ? { transports } : {}) };
+        });
+      }
+    }
+
+    const challenge = bufToBase64Url(require('node:crypto').randomBytes(32));
+    db.prepare(`
+      INSERT INTO security_challenges (challenge, purpose, subject_id, subject_type, expires_at, created_at)
+      VALUES (?, 'webauthn_login', ?, ?, ?, ?)
+    `).run(challenge, subjectId, subjectType, Date.now() + 5 * 60_000, Date.now());
+
+    return sendJson(res, 200, {
+      ok: true,
+      options: {
+        challenge,
+        rpId,
+        timeout: 60000,
+        userVerification: 'preferred',
+        ...(allowCredentials.length ? { allowCredentials } : {})
+      }
+    });
+  }
+
+  if (m === 'POST' && p === '/api/auth/passkey/login/verify') {
+    if (isRateLimited(`pkver:${ip}`, 15, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many passkey attempts. Please wait.' });
+    }
+    const body = await readJsonBody(req);
+    const challenge = String(body.challenge || '').trim();
+    const credId = String(body.id || '').trim();
+    const chRow = db.prepare("SELECT * FROM security_challenges WHERE challenge = ? AND purpose = 'webauthn_login'").get(challenge);
+    if (!chRow || Date.now() > chRow.expires_at) {
+      if (chRow) db.prepare('DELETE FROM security_challenges WHERE challenge = ?').run(challenge);
+      return sendJson(res, 400, { error: 'Passkey challenge expired. Please try again.' });
+    }
+    db.prepare('DELETE FROM security_challenges WHERE challenge = ?').run(challenge);
+
+    const cred = db.prepare('SELECT * FROM webauthn_credentials WHERE cred_id = ?').get(credId);
+    if (!cred) {
+      return sendJson(res, 401, { error: 'This Passkey is not registered on A.P. Enterprises.' });
+    }
+    const { rpId, allowedOrigins } = getExpectedRp(req);
+    let verified;
+    try {
+      verified = verifyAuthenticationResponse({
+        response: body.response,
+        expectedChallenge: challenge,
+        expectedRpId: rpId,
+        allowedOrigins,
+        publicKeySpki: cred.public_key_spki,
+        alg: cred.alg,
+        storedCounter: cred.counter
+      });
+    } catch (err) {
+      logSecurityEvent(db, { event: 'passkey_login_failed', actorId: cred.subject_id, actorType: cred.subject_type, ip, userAgent: uaOf(req), detail: err.message });
+      return sendJson(res, 401, { error: err.message || 'Passkey verification failed.' });
+    }
+
+    db.prepare("UPDATE webauthn_credentials SET counter = ?, last_used_at = datetime('now') WHERE cred_id = ?").run(verified.newCounter, cred.cred_id);
+
+    if (cred.subject_type === 'admin') {
+      const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(cred.subject_id);
+      if (!adm) return sendJson(res, 401, { error: 'Admin account not found.' });
+      logSecurityEvent(db, { event: 'passkey_login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Passkey: ${cred.label}` });
+      const sess = issueSession(adm, 'admin');
+      return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: true, role: adm.role, label: adm.label, adminId: adm.admin_id }, sess.cookies);
+    }
+    const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(cred.subject_id);
+    if (!usr) return sendJson(res, 401, { error: 'Account not found.' });
+    logSecurityEvent(db, { event: 'passkey_login_success', actorId: usr.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Passkey: ${cred.label}` });
+    const sess = issueSession(usr, 'user');
+    return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: false }, sess.cookies);
+  }
+
+  // ── AUTHENTICATED SECURITY CENTER (TOTP 2FA, PASSKEYS, AUDIT LOG, LOGOUT ALL) ──
+  if (m === 'GET' && p === '/api/security/status') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const totp = db.prepare('SELECT enabled, backup_hashes_json, verified_at FROM mfa_totp WHERE subject_id = ? AND subject_type = ?').get(auth.sub, auth.type);
+    let backupRemaining = 0;
+    if (totp && totp.enabled) {
+      try { backupRemaining = JSON.parse(totp.backup_hashes_json || '[]').length; } catch {}
+    }
+    const passkeys = db.prepare('SELECT cred_id, label, alg, created_at, last_used_at FROM webauthn_credentials WHERE subject_id = ? AND subject_type = ? ORDER BY created_at DESC').all(auth.sub, auth.type);
+    const logs = getRecentAuditLogs(db, auth.sub, auth.type, 25);
+    return sendJson(res, 200, {
+      ok: true,
+      totpEnabled: Boolean(totp && totp.enabled === 1),
+      totpVerifiedAt: totp ? totp.verified_at : null,
+      backupCodesRemaining: backupRemaining,
+      passkeys: passkeys.map((k) => ({ id: k.cred_id, label: k.label, alg: k.alg, createdAt: k.created_at, lastUsedAt: k.last_used_at })),
+      logs
+    });
+  }
+
+  if (m === 'POST' && p === '/api/security/totp/setup') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const secret = generateTotpSecret(20);
+    const secretEnc = encryptSecret(secret, config.jwtSecret);
+    const accountName = auth.type === 'admin' ? `${auth.sub} (Admin)` : (auth.email || auth.sub);
+    db.prepare(`
+      INSERT INTO mfa_totp (subject_id, subject_type, secret_enc, enabled, backup_hashes_json)
+      VALUES (?, ?, ?, 0, '[]')
+      ON CONFLICT(subject_id, subject_type) DO UPDATE SET secret_enc = excluded.secret_enc, enabled = 0, verified_at = NULL
+    `).run(auth.sub, auth.type, secretEnc);
+    return sendJson(res, 200, {
+      ok: true,
+      secret,
+      accountName,
+      issuer: 'A.P. Enterprises',
+      otpauthUri: buildOtpAuthUri({ secret, accountName, issuer: 'A.P. Enterprises' })
+    });
+  }
+
+  if (m === 'POST' && p === '/api/security/totp/verify-enable') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const body = await readJsonBody(req);
+    const code = String(body.code || '').trim();
+    const row = db.prepare('SELECT * FROM mfa_totp WHERE subject_id = ? AND subject_type = ?').get(auth.sub, auth.type);
+    if (!row) return sendJson(res, 400, { error: 'Start Authenticator setup first.' });
+    const secret = decryptSecret(row.secret_enc, config.jwtSecret);
+    if (!verifyTotp(secret, code)) {
+      return sendJson(res, 400, { error: 'Invalid 6-digit code. Check your phone time sync and try again.' });
+    }
+    const { plain, hashes } = generateBackupCodes(8);
+    db.prepare(`
+      UPDATE mfa_totp
+      SET enabled = 1, backup_hashes_json = ?, verified_at = datetime('now')
+      WHERE subject_id = ? AND subject_type = ?
+    `).run(JSON.stringify(hashes), auth.sub, auth.type);
+    logSecurityEvent(db, { event: 'totp_enabled', actorId: auth.sub, actorType: auth.type, ip, userAgent: uaOf(req), detail: 'Authenticator 2FA enabled + 8 backup codes issued' });
+    return sendJson(res, 200, {
+      ok: true,
+      backupCodes: plain,
+      message: 'Authenticator 2FA enabled! Save these 8 backup codes somewhere safe.'
+    });
+  }
+
+  if (m === 'POST' && p === '/api/security/totp/disable') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const body = await readJsonBody(req);
+    const currentPassword = String(body.currentPassword || '');
+    const code = String(body.code || '').trim();
+    const acct = auth.type === 'admin'
+      ? db.prepare('SELECT password_hash FROM admins WHERE admin_id = ?').get(auth.sub)
+      : db.prepare('SELECT password_hash FROM users WHERE user_id = ?').get(auth.sub);
+    if (!acct || !verifyPassword(currentPassword, acct.password_hash)) {
+      return sendJson(res, 401, { error: 'Current password is incorrect.' });
+    }
+    const row = db.prepare('SELECT * FROM mfa_totp WHERE subject_id = ? AND subject_type = ? AND enabled = 1').get(auth.sub, auth.type);
+    if (!row) return sendJson(res, 400, { error: 'Authenticator 2FA is not enabled.' });
+    const secret = decryptSecret(row.secret_enc, config.jwtSecret);
+    const okTotp = verifyTotp(secret, code);
+    const okBackup = !okTotp && consumeBackupCode(code, row.backup_hashes_json).ok;
+    if (!okTotp && !okBackup) {
+      return sendJson(res, 401, { error: 'Enter a valid 6-digit Authenticator code or backup code.' });
+    }
+    db.prepare('DELETE FROM mfa_totp WHERE subject_id = ? AND subject_type = ?').run(auth.sub, auth.type);
+    logSecurityEvent(db, { event: 'totp_disabled', actorId: auth.sub, actorType: auth.type, ip, userAgent: uaOf(req), detail: 'Authenticator 2FA disabled' });
+    return sendJson(res, 200, { ok: true, message: 'Authenticator 2FA disabled.' });
+  }
+
+  if (m === 'POST' && p === '/api/security/passkey/register/options') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const { rpId } = getExpectedRp(req);
+    const challenge = bufToBase64Url(require('node:crypto').randomBytes(32));
+    db.prepare(`
+      INSERT INTO security_challenges (challenge, purpose, subject_id, subject_type, expires_at, created_at)
+      VALUES (?, 'webauthn_register', ?, ?, ?, ?)
+    `).run(challenge, auth.sub, auth.type, Date.now() + 5 * 60_000, Date.now());
+    const existing = db.prepare('SELECT cred_id, transports_json FROM webauthn_credentials WHERE subject_id = ? AND subject_type = ?').all(auth.sub, auth.type);
+    const excludeCredentials = existing.map((r) => {
+      let transports = [];
+      try { transports = JSON.parse(r.transports_json || '[]'); } catch {}
+      return { type: 'public-key', id: r.cred_id, ...(transports.length ? { transports } : {}) };
+    });
+    const userName = auth.type === 'admin' ? auth.sub : (auth.email || auth.sub);
+    const displayName = auth.type === 'admin' ? `${auth.label || auth.sub} (Admin)` : (auth.name || auth.sub);
+    return sendJson(res, 200, {
+      ok: true,
+      options: {
+        challenge,
+        rp: { name: 'A.P. Enterprises', id: rpId },
+        user: {
+          id: bufToBase64Url(Buffer.from(`${auth.type}:${auth.sub}`, 'utf8')),
+          name: userName,
+          displayName
+        },
+        pubKeyCredParams: [
+          { type: 'public-key', alg: -7 },
+          { type: 'public-key', alg: -257 }
+        ],
+        timeout: 60000,
+        attestation: 'none',
+        authenticatorSelection: {
+          residentKey: 'preferred',
+          userVerification: 'preferred'
+        },
+        excludeCredentials
+      }
+    });
+  }
+
+  if (m === 'POST' && p === '/api/security/passkey/register/verify') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const body = await readJsonBody(req);
+    const challenge = String(body.challenge || '').trim();
+    const label = String(body.label || 'My Passkey').trim().slice(0, 60) || 'My Passkey';
+    const chRow = db.prepare("SELECT * FROM security_challenges WHERE challenge = ? AND purpose = 'webauthn_register' AND subject_id = ? AND subject_type = ?").get(challenge, auth.sub, auth.type);
+    if (!chRow || Date.now() > chRow.expires_at) {
+      if (chRow) db.prepare('DELETE FROM security_challenges WHERE challenge = ?').run(challenge);
+      return sendJson(res, 400, { error: 'Registration challenge expired. Please try again.' });
+    }
+    db.prepare('DELETE FROM security_challenges WHERE challenge = ?').run(challenge);
+
+    const { rpId, allowedOrigins } = getExpectedRp(req);
+    let parsed;
+    try {
+      parsed = verifyRegistrationResponse({
+        response: body.response,
+        expectedChallenge: challenge,
+        expectedRpId: rpId,
+        allowedOrigins
+      });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message || 'Passkey registration failed.' });
+    }
+
+    const dup = db.prepare('SELECT cred_id FROM webauthn_credentials WHERE cred_id = ?').get(parsed.credId);
+    if (dup) return sendJson(res, 409, { error: 'This Passkey is already registered.' });
+
+    db.prepare(`
+      INSERT INTO webauthn_credentials (cred_id, subject_id, subject_type, public_key_spki, alg, counter, label, transports_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(parsed.credId, auth.sub, auth.type, parsed.publicKeySpki, parsed.alg, parsed.counter, label, JSON.stringify(parsed.transports));
+    logSecurityEvent(db, { event: 'passkey_registered', actorId: auth.sub, actorType: auth.type, ip, userAgent: uaOf(req), detail: `Registered passkey: ${label}` });
+    return sendJson(res, 201, { ok: true, id: parsed.credId, label, message: `Passkey "${label}" registered!` });
+  }
+
+  const pkDelMatch = p.match(/^\/api\/security\/passkey\/([^/]+)$/);
+  if (m === 'DELETE' && pkDelMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    const credId = decodeURIComponent(pkDelMatch[1]);
+    db.prepare('DELETE FROM webauthn_credentials WHERE cred_id = ? AND subject_id = ? AND subject_type = ?').run(credId, auth.sub, auth.type);
+    logSecurityEvent(db, { event: 'passkey_deleted', actorId: auth.sub, actorType: auth.type, ip, userAgent: uaOf(req), detail: 'Deleted a registered passkey' });
+    return sendJson(res, 200, { ok: true, message: 'Passkey removed.' });
+  }
+
+  if (m === 'POST' && p === '/api/security/logout-all') {
+    const auth = getAuthPayload(req);
+    if (!auth) return sendJson(res, 401, { error: 'Please sign in first.' });
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = ?').run(auth.sub, auth.type);
+    logSecurityEvent(db, { event: 'logout_all_devices', actorId: auth.sub, actorType: auth.type, ip, userAgent: uaOf(req), detail: 'Revoked all active device sessions' });
+    const clearCookies = [
+      cookieStr('ap_refresh', '', { httpOnly: true, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 }),
+      cookieStr('ap_csrf', '', { httpOnly: false, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 })
+    ];
+    return sendJson(res, 200, { ok: true, message: 'Logged out from all devices!' }, clearCookies);
   }
 
   // ── ADMIN AUTH & MANAGEMENT ──
@@ -1417,10 +1993,36 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const adminId = String(body.adminId || '').trim().toUpperCase();
     const password = String(body.password || '');
+    const lockKey = `login:${adminId.toLowerCase()}`;
+    const waitSec = checkAccountLockout(db, lockKey);
+    if (waitSec > 0) {
+      return sendJson(res, 429, { error: `Admin account temporarily locked. Try again in ${waitSec}s.` });
+    }
     const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
     if (!adm || !verifyPassword(password, adm.password_hash)) {
-      return sendJson(res, 401, { error: 'Invalid admin credentials.' });
+      const lk = recordLoginFailure(db, lockKey);
+      if (adm) {
+        logSecurityEvent(db, { event: 'admin_login_failed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+      }
+      return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
+        error: lk.waitSec > 0 ? `Too many failed attempts. Locked for ${lk.waitSec}s.` : 'Invalid admin credentials.'
+      });
     }
+    clearLoginFailures(db, lockKey);
+    if (isTotpEnabled(adm.admin_id, 'admin')) {
+      const mfaToken = signJwt({ sub: adm.admin_id, type: 'admin', purpose: 'mfa' }, config.jwtSecret, 5 * 60);
+      return sendJson(res, 200, {
+        ok: true,
+        mfaRequired: true,
+        mfaToken,
+        isAdmin: true,
+        role: adm.role,
+        label: adm.label,
+        adminId: adm.admin_id,
+        message: 'Enter the 6-digit code from your Authenticator app (or a backup code).'
+      });
+    }
+    logSecurityEvent(db, { event: 'admin_login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password login' });
     const sess = issueSession(adm, 'admin');
     return sendJson(res, 200, { ok: true, role: adm.role, label: adm.label, adminId: adm.admin_id, token: sess.token, user: sess.user }, sess.cookies);
   }
@@ -1438,6 +2040,7 @@ async function handleApi(req, res, urlObj) {
     }
     db.prepare('UPDATE admins SET password_hash = ?, updated_at = datetime(\'now\') WHERE admin_id = ?').run(hashPassword(newPassword), adminId);
     db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(adminId);
+    logSecurityEvent(db, { event: 'admin_password_changed', actorId: adminId, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password updated; all sessions revoked' });
     return sendJson(res, 200, { ok: true, message: `Password updated for ${adminId}. Please sign in with your new password.` });
   }
 
