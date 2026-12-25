@@ -18,6 +18,8 @@ const cache = require('./cache');
 const metrics = require('./metrics');
 const pgStore = require('./pg-store');
 const { resolveSmtpConfig, sendSmtpMail, isValidEmail, maskEmail, escapeHtml } = require('./mailer');
+const { SHARE_TEMPLATES, applyTemplateTokens, SITE_URL, PHONE, ADDRESS } = require('./templates');
+const { generateAiReply } = require('./ai-agent');
 
 let appStarted = false;
 let isDraining = false;
@@ -291,7 +293,8 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/logout',
   '/api/rma/admin/login',
   '/api/rma/admin/reset-password',
-  '/api/contact'
+  '/api/contact',
+  '/api/ai/chat'
 ]);
 
 function requireCsrfIfCookieAuth(req, pathname) {
@@ -797,6 +800,15 @@ async function handleApi(req, res, urlObj) {
       }
     }
 
+    if (isValidEmail(email)) {
+      const existingCli = db.prepare('SELECT id FROM clients WHERE LOWER(email) = ?').get(email.toLowerCase());
+      if (!existingCli) {
+        db.prepare(
+          'INSERT INTO clients (name, company, email, phone, group_tag, notes, source, created_by, thank_you_sent) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)'
+        ).run(name, '', email.toLowerCase(), phone, 'new', `Contact enquiry: ${service}`, 'contact_form', 'system', 1);
+      }
+    }
+
     return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Enquiry received.' });
   }
 
@@ -820,6 +832,298 @@ async function handleApi(req, res, urlObj) {
     }
     db.prepare('UPDATE contacts SET status = ? WHERE id = ?').run(status, Number(contactPatch[1]));
     return sendJson(res, 200, { ok: true });
+  }
+
+  // ── SHARE TEMPLATES (10 Offer / Festival / Welcome / Service Templates) ──
+  if (m === 'GET' && p === '/api/share-templates') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    return sendJson(res, 200, { ok: true, templates: SHARE_TEMPLATES, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
+  }
+
+  // ── CLIENTS GROUP & TEAM MANAGEMENT ──
+  if (m === 'GET' && p === '/api/clients') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const groupFilter = String(urlObj.searchParams.get('group') || 'all').trim().toLowerCase();
+    const rows = groupFilter && groupFilter !== 'all'
+      ? db.prepare('SELECT * FROM clients WHERE LOWER(group_tag) = ? ORDER BY id DESC LIMIT 500').all(groupFilter)
+      : db.prepare('SELECT * FROM clients ORDER BY id DESC LIMIT 500').all();
+    const countsRows = db.prepare('SELECT LOWER(group_tag) AS g, COUNT(*) AS c FROM clients GROUP BY LOWER(group_tag)').all();
+    const counts = { all: 0 };
+    for (const r of countsRows) {
+      counts[r.g || 'new'] = Number(r.c);
+      counts.all += Number(r.c);
+    }
+    return sendJson(res, 200, { ok: true, clients: rows, counts });
+  }
+
+  if (m === 'POST' && p === '/api/clients') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Team edit access (Super Admin or Sub Admin) required.' });
+    }
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim();
+    const company = String(body.company || '').trim();
+    const email = String(body.email || '').trim().toLowerCase();
+    const phone = String(body.phone || '').trim();
+    const rawGroup = String(body.groupTag || 'new').trim().toLowerCase();
+    const groupTag = ['new', 'amc', 'corporate', 'vip', 'general'].includes(rawGroup) ? rawGroup : 'new';
+    const notes = String(body.notes || '').trim();
+    const sendThankYou = body.sendThankYou !== false;
+
+    if (name.length < 2) return sendJson(res, 400, { error: 'Client name is required.' });
+    if (email && !isValidEmail(email)) return sendJson(res, 400, { error: 'Enter a valid email address.' });
+    if (!email && normalizePhone(phone).length < 10) {
+      return sendJson(res, 400, { error: 'Enter at least an email address or 10-digit phone number.' });
+    }
+
+    if (email) {
+      const dup = db.prepare('SELECT id FROM clients WHERE LOWER(email) = ?').get(email);
+      if (dup) return sendJson(res, 409, { error: 'A client with this email already exists in the group.' });
+    }
+
+    let thankYouSent = 0;
+    let mailError = '';
+    if (sendThankYou && isValidEmail(email)) {
+      const ints = getStore('integrations', {});
+      const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+      if (smtpCfg) {
+        const tpl = SHARE_TEMPLATES[0];
+        const subj = applyTemplateTokens(tpl.subject, { name, company });
+        const text = applyTemplateTokens(tpl.body, { name, company });
+        const html = `
+          <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;background:#ffffff;">
+            <div style="display:flex;align-items:center;gap:12px;border-bottom:3px solid #c83228;padding-bottom:14px;margin-bottom:18px;">
+              <div>
+                <h2 style="margin:0;color:#0f172a;font-size:21px;">Thank You for Visiting <span style="color:#c83228;">A.P. Enterprises</span>!</h2>
+                <p style="margin:4px 0 0;font-size:12.5px;color:#64748b;">Enterprise IT Solutions, Networking, CCTV &amp; RMA Portal (Est. 2016)</p>
+              </div>
+            </div>
+            <p style="font-size:14.5px;line-height:1.65;white-space:pre-wrap;margin:0 0 18px;">${escapeHtml(text)}</p>
+            <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:16px;">
+              <a href="${SITE_URL}/rma.html" style="display:inline-block;padding:10px 16px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px;">Open RMA Portal</a>
+              <a href="https://wa.me/919891375767" style="display:inline-block;padding:10px 16px;background:#16a34a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:13px;">WhatsApp Us</a>
+            </div>
+            <p style="font-size:12px;color:#64748b;margin:0;">${escapeHtml(ADDRESS)} &bull; Mon–Sat 9 AM – 7 PM</p>
+          </div>
+        `;
+        try {
+          await sendSmtpMail(smtpCfg, {
+            to: email,
+            subject: subj,
+            text,
+            html,
+            replyTo: isValidEmail(smtpCfg.adminEmail) ? smtpCfg.adminEmail : undefined
+          });
+          thankYouSent = 1;
+        } catch (err) {
+          mailError = err.message;
+          console.error('[mail] client thank-you failed:', err.message);
+        }
+      } else {
+        mailError = 'SMTP is not enabled yet.';
+      }
+    }
+
+    const info = db.prepare(`
+      INSERT INTO clients (name, company, email, phone, group_tag, notes, source, created_by, thank_you_sent)
+      VALUES (?, ?, ?, ?, ?, ?, 'team', ?, ?)
+    `).run(name, company, email, phone, groupTag, notes, auth.sub || auth.label || 'team', thankYouSent);
+
+    const created = db.prepare('SELECT * FROM clients WHERE id = ?').get(Number(info.lastInsertRowid));
+    return sendJson(res, 201, {
+      ok: true,
+      client: created,
+      thankYouSent: Boolean(thankYouSent),
+      mailError
+    });
+  }
+
+  const clientDel = p.match(/^\/api\/clients\/(\d+)$/);
+  if (m === 'DELETE' && clientDel) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    db.prepare('DELETE FROM clients WHERE id = ?').run(Number(clientDel[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === 'POST' && p === '/api/clients/sync-existing') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    let added = 0;
+    const existsStmt = db.prepare('SELECT id FROM clients WHERE LOWER(email) = ?');
+    const insStmt = db.prepare(`
+      INSERT INTO clients (name, company, email, phone, group_tag, notes, source, created_by, thank_you_sent)
+      VALUES (?, '', ?, ?, 'new', ?, ?, ?, 0)
+    `);
+    const tryImport = (name, email, phone, note, source) => {
+      const em = String(email || '').trim().toLowerCase();
+      if (!isValidEmail(em)) return;
+      if (existsStmt.get(em)) return;
+      insStmt.run(String(name || 'Client').trim() || 'Client', em, String(phone || '').trim(), note, source, auth.sub || 'sync');
+      added++;
+    };
+    for (const u of db.prepare('SELECT name, email, phone FROM users').all()) {
+      tryImport(u.name, u.email, u.phone, 'Imported from registered portal account', 'signup');
+    }
+    for (const c of db.prepare('SELECT name, email, phone, service FROM contacts').all()) {
+      tryImport(c.name, c.email, c.phone, `Imported from enquiry (${c.service || 'General'})`, 'contact_form');
+    }
+    for (const r of db.prepare('SELECT customer_name, email, phone, device_type FROM rmas').all()) {
+      tryImport(r.customer_name, r.email, r.phone, `Imported from RMA (${r.device_type || 'Device'})`, 'rma');
+    }
+    return sendJson(res, 200, { ok: true, added, message: `${added} new client(s) synced into the Clients Group.` });
+  }
+
+  if (m === 'POST' && p === '/api/clients/broadcast') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const body = await readJsonBody(req);
+    const subjectTpl = String(body.subject || '').trim();
+    const bodyTpl = String(body.body || '').trim();
+    const group = String(body.group || 'all').trim().toLowerCase();
+    const clientIds = Array.isArray(body.clientIds) ? body.clientIds.map(Number).filter(Number.isFinite) : [];
+
+    if (!subjectTpl || !bodyTpl) {
+      return sendJson(res, 400, { error: 'Email Subject and Message are required.' });
+    }
+
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (!smtpCfg) {
+      return sendJson(res, 503, { error: 'SMTP is not configured yet. Enable SMTP Email first.' });
+    }
+
+    let targets;
+    if (clientIds.length > 0) {
+      const ph = clientIds.map(() => '?').join(',');
+      targets = db.prepare(`SELECT * FROM clients WHERE id IN (${ph}) AND email != ''`).all(...clientIds);
+    } else if (group && group !== 'all') {
+      targets = db.prepare("SELECT * FROM clients WHERE LOWER(group_tag) = ? AND email != ''").all(group);
+    } else {
+      targets = db.prepare("SELECT * FROM clients WHERE email != ''").all();
+    }
+
+    const unique = [];
+    const seen = new Set();
+    for (const c of targets) {
+      const em = String(c.email || '').trim().toLowerCase();
+      if (!isValidEmail(em) || seen.has(em)) continue;
+      seen.add(em);
+      unique.push(c);
+    }
+    if (!unique.length) {
+      return sendJson(res, 400, { error: 'No clients with valid email addresses found in this group.' });
+    }
+
+    let sent = 0;
+    let failed = 0;
+    const errors = [];
+    // Cap per-request batch to 100 to prevent request timeouts on Gmail SMTP
+    const batch = unique.slice(0, 100);
+    for (const c of batch) {
+      const subj = applyTemplateTokens(subjectTpl, c);
+      const text = applyTemplateTokens(bodyTpl, c);
+      const html = `
+        <div style="font-family:Arial,sans-serif;max-width:580px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;color:#0f172a;background:#ffffff;">
+          <div style="border-bottom:3px solid #c83228;padding-bottom:12px;margin-bottom:16px;">
+            <h2 style="margin:0;color:#0f172a;font-size:19px;">A.P. <span style="color:#c83228;">Enterprises</span></h2>
+            <p style="margin:3px 0 0;font-size:12px;color:#64748b;">Enterprise IT, Networking, CCTV &amp; RMA Portal</p>
+          </div>
+          <div style="font-size:14px;line-height:1.65;white-space:pre-wrap;margin-bottom:18px;">${escapeHtml(text)}</div>
+          <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:14px;">
+            <a href="${SITE_URL}" style="display:inline-block;padding:9px 15px;background:#0284c7;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:12.5px;">Visit Website</a>
+            <a href="https://wa.me/919891375767" style="display:inline-block;padding:9px 15px;background:#16a34a;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold;font-size:12.5px;">WhatsApp Us</a>
+          </div>
+          <p style="font-size:11.5px;color:#64748b;margin:0;">${escapeHtml(ADDRESS)} &bull; ${escapeHtml(PHONE)}</p>
+        </div>
+      `;
+      try {
+        await sendSmtpMail(smtpCfg, {
+          to: c.email,
+          subject: subj,
+          text,
+          html,
+          replyTo: isValidEmail(smtpCfg.adminEmail) ? smtpCfg.adminEmail : undefined
+        });
+        sent++;
+      } catch (err) {
+        failed++;
+        if (errors.length < 5) errors.push(`${c.email}: ${err.message}`);
+      }
+    }
+
+    return sendJson(res, 200, {
+      ok: true,
+      total: batch.length,
+      sent,
+      failed,
+      errors,
+      message: `Broadcast done: ${sent}/${batch.length} email(s) sent${failed ? `, ${failed} failed` : ''}.`
+    });
+  }
+
+  const rmaNotifyMail = p.match(/^\/api\/rma\/([^/]+)\/notify-email$/);
+  if (m === 'POST' && rmaNotifyMail) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
+      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    }
+    const rmaId = decodeURIComponent(rmaNotifyMail[1]).toUpperCase();
+    const row = db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ?').get(rmaId);
+    if (!row) return sendJson(res, 404, { error: 'RMA not found.' });
+    const rma = mapRmaRow(row, true);
+    if (!isValidEmail(rma.email)) {
+      return sendJson(res, 400, { error: 'This RMA has no valid customer email saved.' });
+    }
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (!smtpCfg) {
+      return sendJson(res, 503, { error: 'SMTP is not configured yet. Enable SMTP Email first.' });
+    }
+    const text = [
+      `Hello ${rma.customerName},`,
+      ``,
+      `Here is the latest update on your repair ticket ${rma.rmaId}:`,
+      `- Device: ${rma.deviceType} ${rma.brand || ''}`.trim(),
+      `- Current Status: ${String(rma.status || '').toUpperCase()}`,
+      `- Estimated Days: ${rma.estimatedDays || 0}`,
+      `- Repair Cost: ₹${rma.repairCost || 0}`,
+      `- Notes: ${rma.notes || 'Work in progress.'}`,
+      ``,
+      `Track live & download GST invoice: ${SITE_URL}/rma.html`,
+      `Call / WhatsApp: ${PHONE}`
+    ].join('\n');
+    try {
+      await sendSmtpMail(smtpCfg, {
+        to: rma.email,
+        subject: `RMA Update: ${rma.rmaId} — ${String(rma.status || '').toUpperCase()} | A.P. Enterprises`,
+        text
+      });
+      return sendJson(res, 200, { ok: true, message: `Update email sent to ${rma.email}!` });
+    } catch (err) {
+      return sendJson(res, 502, { error: `Failed to send email: ${err.message}` });
+    }
+  }
+
+  // ── REAL-TIME BILINGUAL AI AGENT (Hindi / Hinglish / English — Always Pro A.P. Enterprises) ──
+  if (m === 'POST' && p === '/api/ai/chat') {
+    if (isRateLimited(`ai:${ip}`, 30, 60_000)) {
+      return sendJson(res, 429, { error: 'Too many messages. Please wait a few seconds.' });
+    }
+    const body = await readJsonBody(req);
+    const message = String(body.message || '').trim();
+    if (!message) return sendJson(res, 400, { error: 'Please type your question.' });
+    const result = await generateAiReply(message, body.history || []);
+    return sendJson(res, 200, { ok: true, ...result });
   }
 
   // ── CUSTOMER AUTH (Email / Gmail OTP) ──

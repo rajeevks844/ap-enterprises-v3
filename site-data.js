@@ -19,7 +19,7 @@
   })();
 
   const DEFAULT_CONFIG = {
-    logoDataUrl: '',
+    logoDataUrl: './assets/ap-logo.png',
     brandTitle: 'A.P.',
     brandAccent: 'Enterprises',
     brandSub: 'IT Solutions Since 2016',
@@ -303,16 +303,13 @@
       if (el && val !== undefined) el.textContent = val;
     };
 
+    const logoSrc = cfg.logoDataUrl || './assets/ap-logo.png';
     document.querySelectorAll('.nav-logo').forEach((box) => {
-      box.innerHTML = cfg.logoDataUrl
-        ? `<img src="${cfg.logoDataUrl}" alt="Company Logo" style="width:100%;height:100%;object-fit:contain;padding:2px">`
-        : defaultLogoSvg(38);
+      box.innerHTML = `<img src="${logoSrc}" alt="A.P. Enterprises Logo" style="width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;padding:2px">`;
     });
     const heroWrap = document.querySelector('.hero-logo-wrap');
     if (heroWrap) {
-      heroWrap.innerHTML = cfg.logoDataUrl
-        ? `<img src="${cfg.logoDataUrl}" alt="Company Logo" style="width:155px;height:155px;object-fit:contain;border-radius:50%;background:#fff;padding:8px">`
-        : defaultLogoSvg(140);
+      heroWrap.innerHTML = `<img src="${logoSrc}" alt="A.P. Enterprises Logo" style="width:158px;height:158px;object-fit:contain;border-radius:50%;background:#fff;padding:10px;box-shadow:0 12px 32px rgba(2,6,23,.28)">`;
     }
     document.querySelectorAll('.nav-brand-text').forEach((el) => {
       el.innerHTML = `${esc(cfg.brandTitle)}<span>${esc(cfg.brandAccent.toUpperCase())}</span>`;

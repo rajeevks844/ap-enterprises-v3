@@ -11,14 +11,16 @@
 <meta property="og:site_name" content="A.P. Enterprises">
 <meta property="og:title" content="RMA Tracking Portal | A.P. Enterprises New Delhi">
 <meta property="og:description" content="Register repairs, track progress in real time, and download completed service invoices from A.P. Enterprises.">
-<meta property="og:image" content="/assets/og-banner.jpg">
+<meta property="og:url" content="http://20.120.217.221/rma.html">
+<meta property="og:image" content="http://20.120.217.221/assets/og-banner.jpg?v=20261225logo">
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A.P. Enterprises — IT Solutions, Networking, CCTV &amp; RMA Portal">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="RMA Tracking Portal | A.P. Enterprises">
 <meta name="twitter:description" content="Live IT repair status, hardware RMA registration &amp; digital bill vault by A.P. Enterprises.">
-<meta name="twitter:image" content="/assets/og-banner.jpg">
+<meta name="twitter:image" content="http://20.120.217.221/assets/og-banner.jpg?v=20261225logo">
 <link rel="canonical" href="http://20.120.217.221/rma.html">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="AI Search Summary (llms.txt)">
 <link rel="manifest" href="./manifest.webmanifest">
@@ -240,13 +242,7 @@ footer span{color:#e74c3c}
 <nav id="navbar">
   <a href="./index.html#home" class="nav-brand">
     <div class="nav-logo">
-      <svg width="38" height="38" viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-        <circle cx="50" cy="50" r="48" fill="white" stroke="#c0392b" stroke-width="3"/>
-        <path d="M 16 40 Q 50 6 84 40" fill="none" stroke="#c0392b" stroke-width="7" stroke-linecap="round"/>
-        <text x="9" y="74" font-family="Arial Black,sans-serif" font-weight="900" font-size="38" fill="#1a1a1a">A</text>
-        <text x="52" y="74" font-family="Arial Black,sans-serif" font-weight="900" font-size="38" fill="#c0392b">P</text>
-        <line x1="50" y1="28" x2="54" y2="82" stroke="#c0392b" stroke-width="3.5" stroke-linecap="round"/>
-      </svg>
+      <img src="./assets/ap-logo.png" alt="A.P. Enterprises Logo" style="width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;padding:2px">
     </div>
     <div>
       <div class="nav-brand-text">A.P.<span>ENTERPRISES</span></div>
@@ -682,8 +678,9 @@ footer span{color:#e74c3c}
 <footer id="siteFooter"></footer>
 
 <script src="./auth.js?v=20261225v4" defer></script>
-<script src="./site-data.js?v=20261206h" defer></script>
-<script src="./tech-fx.js?v=20261225fast" defer></script>
+<script src="./site-data.js?v=20261225v5" defer></script>
+<script src="./tech-fx.js?v=20261225v5" defer></script>
+<script src="./admin-clients.js?v=20261225v5" defer></script>
 <script src="./pwa-install.js?v=20261225v4" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
@@ -1080,10 +1077,12 @@ async function loadAdminContacts() {
           <div class="rli-device" style="font-weight:600">${esc(c.message||'—')}</div>
           <div class="rli-customer">📞 ${esc(c.phone)} &bull; ✉️ ${esc(c.email||'N/A')} &bull; ${esc(c.created_at||'')}</div>
         </div>
-        ${canEdit ? `<div class="rli-actions">
-          ${c.status !== 'contacted' ? `<button type="button" class="btn-sm btn-edit" data-contact-id="${c.id}" data-contact-status="contacted">Contacted</button>` : ''}
-          ${c.status !== 'resolved' ? `<button type="button" class="btn-sm" style="background:var(--green);color:#fff" data-contact-id="${c.id}" data-contact-status="resolved">Resolved</button>` : ''}
-        </div>` : ''}
+        <div class="rli-actions">
+          ${String(c.phone||'').replace(/[^\d]/g,'').length >= 10 ? `<a class="btn-sm" style="background:#16a34a;color:#fff;text-decoration:none" target="_blank" rel="noopener noreferrer" href="https://wa.me/91${esc(String(c.phone).replace(/[^\d]/g,'').slice(-10))}?text=${encodeURIComponent(`Hello ${c.name}, thank you for contacting A.P. Enterprises regarding ${c.service||'IT Services'}! How can we help?`)}">💬 WP</a>` : ''}
+          ${c.email && c.email !== 'N/A' ? `<a class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none" href="mailto:${esc(c.email)}?subject=${encodeURIComponent(`Re: ${c.service||'Service Request'} — A.P. Enterprises`)}">✉️ Mail</a>` : ''}
+          ${canEdit && c.status !== 'contacted' ? `<button type="button" class="btn-sm btn-edit" data-contact-id="${c.id}" data-contact-status="contacted">Contacted</button>` : ''}
+          ${canEdit && c.status !== 'resolved' ? `<button type="button" class="btn-sm" style="background:var(--green);color:#fff" data-contact-id="${c.id}" data-contact-status="resolved">Resolved</button>` : ''}
+        </div>
       </div>
     `).join('');
   } catch {
@@ -1264,7 +1263,7 @@ function renderAdminDashboard() {
       <div class="rli-actions">
         ${billHref ? `<a class="btn-sm" style="background:var(--green);color:#fff" href="${esc(billHref)}" download="${esc(r.billFileName || (r.rmaId + '-Bill'))}">📄 Bill</a>` : ''}
         <a class="btn-sm" style="background:#16a34a;color:#fff" href="${esc(buildWhatsAppUrl(r))}" target="_blank" rel="noopener noreferrer">💬 WP</a>
-        <a class="btn-sm" style="background:#c0392b;color:#fff" href="${esc(buildMailtoUrl(r))}">✉️ Mail</a>
+        ${canEdit && r.email ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff" data-action="notify-mail" data-id="${esc(r.rmaId)}" title="Send live update email to ${esc(r.email)}">📨 Mail Update</button>` : `<a class="btn-sm" style="background:#c0392b;color:#fff" href="${esc(buildMailtoUrl(r))}">✉️ Mail</a>`}
         ${canEdit ? `<button type="button" class="btn-sm btn-edit" data-action="edit" data-id="${esc(r.rmaId)}">✏️ Edit</button>` : ''}
         ${canDelete ? `<button type="button" class="btn-sm btn-delete" data-action="delete" data-id="${esc(r.rmaId)}">🗑️</button>` : ''}
       </div>
@@ -1686,12 +1685,34 @@ document.getElementById('portalMyRMAs').addEventListener('click', (e) => {
 
 document.getElementById('admin-search').addEventListener('input', renderAdminDashboard);
 document.getElementById('admin-filter-status').addEventListener('change', renderAdminDashboard);
-document.getElementById('rma-admin-list').addEventListener('click', (e) => {
+document.getElementById('rma-admin-list').addEventListener('click', async (e) => {
   const btn = e.target.closest('[data-action]');
   if (!btn) return;
   const id = btn.getAttribute('data-id');
-  if (btn.getAttribute('data-action') === 'edit') openEditModal(id);
-  if (btn.getAttribute('data-action') === 'delete') deleteRMA(id);
+  const action = btn.getAttribute('data-action');
+  if (action === 'edit') openEditModal(id);
+  if (action === 'delete') deleteRMA(id);
+  if (action === 'notify-mail') {
+    const msg = document.getElementById('admin-action-msg');
+    msg.className = 'rma-msg';
+    btn.disabled = true;
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/rma/${encodeURIComponent(id)}/notify-email`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: rmaReqHeaders()
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || 'Failed to send email');
+      msg.className = 'rma-msg success';
+      msg.textContent = `✅ ${data.message}`;
+    } catch (err) {
+      msg.className = 'rma-msg error';
+      msg.textContent = `❌ ${err.message}`;
+    } finally {
+      btn.disabled = false;
+    }
+  }
 });
 
 document.getElementById('edit-status').addEventListener('change', toggleEditBillSection);
