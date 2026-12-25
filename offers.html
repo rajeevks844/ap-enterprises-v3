@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>10 Offer &amp; Festival Templates | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v7">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="ofGate" style="display:none"></div>
+    <div id="ofMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Marketing &amp; Festival Studio</span>
+          <h1>🎨 10 Designer Offer &amp; Festival Templates</h1>
+          <p>Tap any color-themed card below to preview the exact branded HTML email, personalize with <code>{name}</code> &amp; <code>{company}</code>, and broadcast on Email or WhatsApp in 1 click.</p>
+        </div>
+        <a href="./clients-group.html" class="pg-btn pg-btn-ghost" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">👥 Clients Group</a>
+      </div>
+
+      <div class="pg-card">
+        <h3>1️⃣ Choose a Template</h3>
+        <div class="tpl-gallery" id="ofGallery"><p class="pg-sub">Loading 10 designer templates…</p></div>
+      </div>
+
+      <div class="pg-card">
+        <h3>2️⃣ Customize, Preview &amp; Send</h3>
+        <p class="pg-sub" id="ofTargetNote">Broadcast to an entire client group or share instantly on WhatsApp.</p>
+        <div class="tpl-split">
+          <div style="display:grid;gap:11px">
+            <div class="pg-field">
+              <label class="pg-label" for="ofGroup">Send To Group</label>
+              <select class="pg-select" id="ofGroup">
+                <option value="all">ALL Clients</option>
+                <option value="new">New Clients Only</option>
+                <option value="amc">AMC / CAMC</option>
+                <option value="corporate">Corporate</option>
+                <option value="vip">VIP</option>
+                <option value="general">General</option>
+              </select>
+            </div>
+            <div class="pg-field">
+              <label class="pg-label" for="ofSubject">Email Subject</label>
+              <input class="pg-input" id="ofSubject" type="text">
+            </div>
+            <div class="pg-field">
+              <label class="pg-label" for="ofBody">Email Message Body</label>
+              <textarea class="pg-textarea" id="ofBody" rows="6"></textarea>
+            </div>
+            <div class="pg-field">
+              <label class="pg-label" for="ofWp">WhatsApp Share Message</label>
+              <textarea class="pg-textarea" id="ofWp" rows="3" style="min-height:80px"></textarea>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="pg-btn pg-btn-primary" id="ofSendBtn">📨 Send 1-Click Broadcast Mail</button>
+              <a class="pg-btn pg-btn-green" id="ofWpBtn" target="_blank" rel="noopener noreferrer">💬 Share on WhatsApp</a>
+              <button type="button" class="pg-btn pg-btn-ghost" id="ofCopyBtn">📋 Copy Text</button>
+            </div>
+            <div class="pg-msg" id="ofMsg"></div>
+          </div>
+
+          <div class="tpl-preview-box">
+            <div class="tpl-preview-head">
+              <span>📧 Live Designer HTML Email Preview</span>
+              <span id="ofPreviewBadge" style="color:#38bdf8">Preview</span>
+            </div>
+            <iframe id="emailPreviewFrame" title="Email Preview" sandbox="allow-same-origin"></iframe>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v7" defer></script>
+  <script src="./site-data.js?v=20261225v7" defer></script>
+  <script src="./tech-fx.js?v=20261225v7" defer></script>
+  <script src="./page-common.js?v=20261225v7" defer></script>
+  <script src="./quick-nav.js?v=20261225v7" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('offers.html');
+    const params = new URLSearchParams(location.search);
+    const singleClientId = Number(params.get('id')) || 0;
+    const singleClientName = params.get('name') || '';
+    const singleClientEmail = params.get('email') || '';
+
+    let templates = [], activeId = '', siteUrl = location.origin;
+
+    const updateWp = () => {
+      const text = P.applyTokens(document.getElementById('ofWp').value || document.getElementById('ofBody').value, {
+        name: singleClientName || 'Sir/Ma’am',
+        company: 'your team'
+      });
+      document.getElementById('ofWpBtn').href = `https://wa.me/?text=${encodeURIComponent(text)}`;
+    };
+
+    const renderGallery = () => {
+      document.getElementById('ofGallery').innerHTML = templates.map(t => `
+        <button type="button" class="tpl-card${t.id===activeId?' active':''}" data-tid="${P.esc(t.id)}">
+          <div class="tpl-card-top" style="background:${P.esc(t.gradCss)}">
+            <span class="tpl-card-badge">${P.esc(t.badge||t.category)}</span>
+            <div class="tpl-card-title">${P.esc(t.title)}</div>
+          </div>
+          <div class="tpl-card-foot">
+            <span>${P.esc(t.category)}</span>
+            <span style="color:${t.id===activeId?'#0284c7':'var(--pg-muted)'}">${t.id===activeId?'✓ Active':'Preview →'}</span>
+          </div>
+        </button>
+      `).join('');
+    };
+
+    const pickTpl = (id) => {
+      const t = templates.find(x => x.id === id);
+      if (!t) return;
+      activeId = t.id;
+      document.getElementById('ofSubject').value = t.subject;
+      document.getElementById('ofBody').value = t.body;
+      document.getElementById('ofWp').value = t.whatsappText;
+      document.getElementById('ofPreviewBadge').textContent = t.badge || t.category;
+      document.getElementById('emailPreviewFrame').srcdoc = t.previewHtml || '';
+      updateWp();
+      renderGallery();
+    };
+
+    const load = async () => {
+      const res = await fetch(`${P.baseUrl()}/api/share-templates`, { credentials: 'include', headers: P.headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      templates = data.templates || [];
+      if (data.siteUrl) siteUrl = data.siteUrl;
+      if (templates.length) pickTpl(templates[0].id);
+      if (singleClientId && singleClientEmail) {
+        document.getElementById('ofTargetNote').innerHTML = `Sending directly to <strong>${P.esc(singleClientName || singleClientEmail)}</strong> (${P.esc(singleClientEmail)}) — <a href="./offers.html" style="color:var(--pg-blue)">switch to group broadcast</a>`;
+        document.getElementById('ofSendBtn').textContent = `📨 Send Mail to ${singleClientName || 'Client'}`;
+      }
+    };
+
+    document.getElementById('ofGallery').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-tid]');
+      if (b) pickTpl(b.getAttribute('data-tid'));
+    });
+    document.getElementById('ofWp').addEventListener('input', updateWp);
+    document.getElementById('ofBody').addEventListener('input', updateWp);
+    document.getElementById('ofCopyBtn').addEventListener('click', async () => {
+      const m = document.getElementById('ofMsg');
+      try {
+        await navigator.clipboard.writeText(P.applyTokens(document.getElementById('ofWp').value, { name: 'Sir/Ma’am', company: 'your team' }));
+        m.className = 'pg-msg ok'; m.textContent = '✅ WhatsApp share text copied!';
+      } catch {
+        m.className = 'pg-msg err'; m.textContent = 'Please copy manually from the box above.';
+      }
+    });
+    document.getElementById('ofSendBtn').addEventListener('click', async () => {
+      const m = document.getElementById('ofMsg');
+      const subject = document.getElementById('ofSubject').value.trim();
+      const body = document.getElementById('ofBody').value.trim();
+      const group = document.getElementById('ofGroup').value;
+      const payload = singleClientId ? { clientIds: [singleClientId], subject, body, templateId: activeId } : { group, subject, body, templateId: activeId };
+      if (!confirm(singleClientId ? `Send this designer email to ${singleClientEmail}?` : `Send this designer email to ALL clients in "${group.toUpperCase()}"?`)) return;
+      m.className = 'pg-msg'; m.textContent = '⏳ Sending designer email(s)…';
+      const btn = document.getElementById('ofSendBtn'); btn.disabled = true;
+      try {
+        const res = await fetch(`${P.baseUrl()}/api/clients/broadcast`, {
+          method: 'POST', credentials: 'include',
+          headers: P.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json().catch(() => ({}));
+        m.className = res.ok ? 'pg-msg ok' : 'pg-msg err';
+        m.textContent = res.ok ? `✅ ${data.message}` : `❌ ${data.error || 'Failed to send'}`;
+      } finally { btn.disabled = false; }
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('ofMain').style.display = 'none';
+        P.showGate('ofGate', 'Admin Access Required', 'Sign in with your Admin or Sub-Admin account to preview and send Offer & Festival templates.');
+        return;
+      }
+      document.getElementById('ofGate').style.display = 'none';
+      document.getElementById('ofMain').style.display = 'block';
+      load();
+    });
+  });
+  </script>
+</body>
+</html>

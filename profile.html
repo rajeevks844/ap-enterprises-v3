@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>My Profile | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v7">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="pfGate" style="display:none"></div>
+    <div id="pfMain" style="display:none;max-width:680px;margin:0 auto">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Customer Account</span>
+          <h1>👤 My Profile &amp; Security</h1>
+          <p id="pfMetaLine">Manage your name, contact phone, and account password.</p>
+        </div>
+        <a href="./rma.html#account" class="pg-btn pg-btn-primary">📦 My RMAs</a>
+      </div>
+
+      <div class="pg-card">
+        <h3>✏️ Edit Account Details</h3>
+        <form id="pfForm">
+          <div class="pg-field" style="margin-bottom:12px">
+            <label class="pg-label">Registered Gmail (Login ID)</label>
+            <input class="pg-input" id="pfEmail" type="email" disabled style="opacity:.7">
+          </div>
+          <div class="pg-grid" style="margin-bottom:12px">
+            <div class="pg-field">
+              <label class="pg-label" for="pfName">Full Name *</label>
+              <input class="pg-input" id="pfName" type="text" required>
+            </div>
+            <div class="pg-field">
+              <label class="pg-label" for="pfPhone">Phone / WhatsApp (Optional)</label>
+              <input class="pg-input" id="pfPhone" type="tel" placeholder="10-digit mobile number">
+            </div>
+          </div>
+          <div style="border-top:1px solid var(--pg-border);padding-top:14px;margin-top:6px;margin-bottom:14px">
+            <h3 style="font-size:18px;margin-bottom:6px">🔒 Change Password (Optional)</h3>
+            <div class="pg-grid">
+              <div class="pg-field">
+                <label class="pg-label" for="pfCurPw">Current Password</label>
+                <input class="pg-input" id="pfCurPw" type="password" autocomplete="current-password">
+              </div>
+              <div class="pg-field">
+                <label class="pg-label" for="pfNewPw">New Password</label>
+                <input class="pg-input" id="pfNewPw" type="password" placeholder="8+ chars, letters & numbers" autocomplete="new-password">
+              </div>
+            </div>
+          </div>
+          <div style="display:flex;gap:9px;flex-wrap:wrap">
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Save Changes</button>
+            <a href="./rma.html#register" class="pg-btn pg-btn-ghost">➕ Register New RMA</a>
+            <a href="./rma.html#track" class="pg-btn pg-btn-ghost">🔍 Track RMA</a>
+          </div>
+          <div class="pg-msg" id="pfMsg"></div>
+        </form>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v7" defer></script>
+  <script src="./site-data.js?v=20261225v7" defer></script>
+  <script src="./tech-fx.js?v=20261225v7" defer></script>
+  <script src="./page-common.js?v=20261225v7" defer></script>
+  <script src="./quick-nav.js?v=20261225v7" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('profile.html');
+
+    document.getElementById('pfForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('pfMsg');
+      m.className = 'pg-msg'; m.textContent = 'Saving…';
+      const payload = {
+        name: document.getElementById('pfName').value.trim(),
+        phone: document.getElementById('pfPhone').value.trim()
+      };
+      const newPw = document.getElementById('pfNewPw').value;
+      if (newPw) {
+        payload.currentPassword = document.getElementById('pfCurPw').value;
+        payload.newPassword = newPw;
+      }
+      const res = await fetch(`${P.baseUrl()}/api/auth/me`, {
+        method: 'PATCH', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { m.className = 'pg-msg err'; m.textContent = `❌ ${data.error || 'Update failed'}`; return; }
+      if (window.APAuth && window.APAuth.setSession) window.APAuth.setSession(data.user, data.token);
+      document.getElementById('pfCurPw').value = '';
+      document.getElementById('pfNewPw').value = '';
+      m.className = 'pg-msg ok'; m.textContent = '✅ Profile updated successfully!';
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess) {
+        document.getElementById('pfMain').style.display = 'none';
+        P.showGate('pfGate', 'Sign In to Edit Profile', 'Login with your customer Gmail account to view and edit your profile.');
+        return;
+      }
+      if (sess.isAdmin) {
+        location.href = './admin-settings.html';
+        return;
+      }
+      document.getElementById('pfGate').style.display = 'none';
+      document.getElementById('pfMain').style.display = 'block';
+      document.getElementById('pfMetaLine').textContent = `${sess.userId || ''} • Verified Gmail Account`;
+      document.getElementById('pfEmail').value = sess.email || '';
+      document.getElementById('pfName').value = sess.name || '';
+      document.getElementById('pfPhone').value = sess.phone || '';
+    });
+  });
+  </script>
+</body>
+</html>

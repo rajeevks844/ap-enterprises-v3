@@ -370,3 +370,145 @@ body[data-theme="dark"] .section-tag {
 .ap-fx-reveal {
   transition: opacity 0.28s ease, transform 0.28s ease !important;
 }
+
+/* ── Mobile / Phone UI Polish (Android & iPhone) ── */
+html, body {
+  max-width: 100%;
+  overflow-x: clip !important;
+}
+
+@media (max-width: 768px) {
+  nav#navbar {
+    padding: 0 12px !important;
+    gap: 8px !important;
+  }
+  nav .nav-logo {
+    width: 36px !important;
+    height: 36px !important;
+  }
+  nav .nav-brand-text {
+    font-size: 16.5px !important;
+  }
+  nav .nav-brand-sub {
+    font-size: 9px !important;
+    max-width: 120px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  nav .theme-toggle {
+    padding: 5px 8px !important;
+    font-size: 11px !important;
+  }
+  nav .nav-auth-btn {
+    padding: 5px 9px !important;
+    font-size: 11.5px !important;
+  }
+
+  /* Prevent iOS Safari auto-zoom on form input focus */
+  input, select, textarea,
+  .rma-input, .ap-auth-input, .ap-cms-input {
+    font-size: 16px !important;
+  }
+
+  /* Clean mobile stacking for hero, cards, RMA tabs & admin rows */
+  .hero-logo-col {
+    min-width: 0 !important;
+    width: 100% !important;
+    padding: 18px 14px !important;
+  }
+  .hero-logo-wrap {
+    width: 148px !important;
+    height: 148px !important;
+  }
+  .rma-tabs {
+    display: grid !important;
+    grid-template-columns: repeat(3, 1fr) !important;
+    gap: 6px !important;
+  }
+  .rma-tab {
+    padding: 9px 6px !important;
+    font-size: 11.5px !important;
+    text-align: center !important;
+    white-space: nowrap !important;
+    overflow: hidden !important;
+    text-overflow: ellipsis !important;
+  }
+  .rma-card {
+    padding: 16px 13px !important;
+    border-radius: 16px !important;
+  }
+  .rma-form-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .admin-header,
+  .user-summary-card {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+  }
+  .admin-stats-row {
+    grid-template-columns: repeat(2, 1fr) !important;
+    gap: 8px !important;
+  }
+  .admin-toolbar {
+    flex-direction: column !important;
+    gap: 8px !important;
+  }
+  .rma-list-item {
+    flex-direction: column !important;
+    align-items: stretch !important;
+    gap: 10px !important;
+    padding: 12px !important;
+  }
+  .rli-actions {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    width: 100% !important;
+    gap: 6px !important;
+  }
+  .rli-actions .btn-sm,
+  .rli-actions a.btn-sm {
+    flex: 1 1 auto !important;
+    text-align: center !important;
+    justify-content: center !important;
+    min-height: 36px !important;
+  }
+
+  /* AI Advisor fits cleanly inside phone screens */
+  #apTechBotWrap {
+    right: 10px !important;
+    bottom: 10px !important;
+    left: auto !important;
+  }
+  .ap-bot-panel {
+    width: calc(100vw - 20px) !important;
+    max-width: 420px !important;
+    max-height: 78vh !important;
+  }
+  .ap-bot-trigger {
+    padding: 6px 11px 6px 6px !important;
+    gap: 7px !important;
+  }
+  .ap-bot-trigger-txt strong {
+    font-size: 12px !important;
+  }
+  .ap-bot-trigger-txt span {
+    font-size: 9.5px !important;
+  }
+  #apPwaBanner {
+    left: 10px !important;
+    right: 10px !important;
+    bottom: 72px !important;
+    max-width: none !important;
+  }
+}
+
+@media (max-width: 400px) {
+  .rma-tabs {
+    grid-template-columns: 1fr !important;
+  }
+  .nav-brand-sub {
+    display: none !important;
+  }
+}
+

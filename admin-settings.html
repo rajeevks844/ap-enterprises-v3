@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Admin Settings Hub | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v7">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="stGate" style="display:none"></div>
+    <div id="stMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Super Admin Console</span>
+          <h1>⚙️ Settings, SMTP &amp; Integrations</h1>
+          <p>Manage Gmail SMTP, WhatsApp/Telegram alerts, Site Branding CMS, Admin Accounts, Domain/DNS, and live system health in one clean place.</p>
+        </div>
+        <span class="pg-badge ok" id="stHealthBadge">Checking server…</span>
+      </div>
+
+      <!-- Quick Admin Launchers -->
+      <div class="pg-grid" style="margin-bottom:18px">
+        <button type="button" class="pg-card" style="text-align:left;cursor:pointer;margin:0" onclick="window.APSite && window.APSite.openCMS('brand')">
+          <h3>🛠️ Edit Site &amp; Logo</h3><p class="pg-sub" style="margin:0">Update hero text, logo, services, clients &amp; brands.</p>
+        </button>
+        <button type="button" class="pg-card" style="text-align:left;cursor:pointer;margin:0" onclick="window.APSite && window.APSite.openCMS('domain')">
+          <h3>🌐 Domain &amp; DNS</h3><p class="pg-sub" style="margin:0">Configure your Hostinger domain, SSL &amp; redirects.</p>
+        </button>
+        <button type="button" class="pg-card" style="text-align:left;cursor:pointer;margin:0" onclick="window.APAuth && window.APAuth.openAdminManagerModal ? window.APAuth.openAdminManagerModal() : (window.APSite && window.APSite.openCMS('admins'))">
+          <h3>👥 Admin Accounts</h3><p class="pg-sub" style="margin:0">Manage Super Admin, Sub-Admin &amp; Viewer team accounts.</p>
+        </button>
+        <a href="./clients-group.html" class="pg-card" style="text-decoration:none;color:inherit;margin:0">
+          <h3>👥 Clients Group</h3><p class="pg-sub" style="margin:0">Add clients, auto Thank-You emails &amp; sync leads.</p>
+        </a>
+      </div>
+
+      <!-- SMTP Form -->
+      <div class="pg-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <h3 style="margin:0">✉️ SMTP Email Settings (Gmail App Password)</h3>
+          <label style="font-size:13px;font-weight:800;display:flex;align-items:center;gap:6px;cursor:pointer">
+            <input type="checkbox" id="smtpEn" style="width:18px;height:18px"> Enable SMTP
+          </label>
+        </div>
+        <div class="pg-grid">
+          <div class="pg-field"><label class="pg-label">SMTP Host</label><input class="pg-input" id="smtpHost" value="smtp.gmail.com"></div>
+          <div class="pg-field"><label class="pg-label">Port</label><input class="pg-input" id="smtpPort" type="number" value="465"></div>
+          <div class="pg-field"><label class="pg-label">User Email</label><input class="pg-input" id="smtpUser" placeholder="rajeevks844@gmail.com"></div>
+          <div class="pg-field"><label class="pg-label">App Password (16-char)</label><input class="pg-input" id="smtpPass" type="password" placeholder="Leave blank to keep saved"></div>
+          <div class="pg-field"><label class="pg-label">From Email</label><input class="pg-input" id="smtpFrom" placeholder="rajeevks844@gmail.com"></div>
+          <div class="pg-field"><label class="pg-label">Admin Notification Email</label><input class="pg-input" id="smtpAdmin" placeholder="rajeevks844@gmail.com"></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px;align-items:center">
+          <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px;margin-right:auto">
+            <input type="checkbox" id="smtpSec" checked> SSL/TLS (port 465)
+          </label>
+          <button type="button" class="pg-btn pg-btn-primary" id="saveIntBtn">💾 Save Settings</button>
+          <button type="button" class="pg-btn pg-btn-green" id="testSmtpBtn">📨 Send Test Email</button>
+        </div>
+        <div class="pg-msg" id="stMsg"></div>
+      </div>
+
+      <!-- Telegram & WhatsApp -->
+      <div class="pg-grid">
+        <div class="pg-card" style="margin:0">
+          <h3>🤖 Telegram Bot Alerts</h3>
+          <div class="pg-field" style="margin-bottom:10px"><label class="pg-label">Bot Token</label><input class="pg-input" id="tgToken" type="password" placeholder="Leave blank to keep saved"></div>
+          <div class="pg-field" style="margin-bottom:10px"><label class="pg-label">Chat ID</label><input class="pg-input" id="tgChat" placeholder="-100..."></div>
+          <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px"><input type="checkbox" id="tgEn"> Enable Telegram</label>
+        </div>
+        <div class="pg-card" style="margin:0">
+          <h3>💬 WhatsApp Webhook Alerts</h3>
+          <div class="pg-field" style="margin-bottom:10px"><label class="pg-label">Admin Phone</label><input class="pg-input" id="wpPhone" value="9891375767"></div>
+          <div class="pg-field" style="margin-bottom:10px"><label class="pg-label">Webhook URL</label><input class="pg-input" id="wpUrl" placeholder="https://..."></div>
+          <label style="font-size:12.5px;font-weight:700;display:flex;align-items:center;gap:6px"><input type="checkbox" id="wpEn"> Enable Webhook</label>
+        </div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v7" defer></script>
+  <script src="./site-data.js?v=20261225v7" defer></script>
+  <script src="./tech-fx.js?v=20261225v7" defer></script>
+  <script src="./page-common.js?v=20261225v7" defer></script>
+  <script src="./quick-nav.js?v=20261225v7" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('admin-settings.html');
+
+    const readPayload = () => ({
+      smtp: {
+        enabled: document.getElementById('smtpEn').checked,
+        host: document.getElementById('smtpHost').value.trim(),
+        port: Number(document.getElementById('smtpPort').value) || 465,
+        secure: document.getElementById('smtpSec').checked,
+        user: document.getElementById('smtpUser').value.trim(),
+        pass: document.getElementById('smtpPass').value.trim(),
+        fromEmail: document.getElementById('smtpFrom').value.trim(),
+        adminEmail: document.getElementById('smtpAdmin').value.trim()
+      },
+      telegram: {
+        enabled: document.getElementById('tgEn').checked,
+        botToken: document.getElementById('tgToken').value.trim(),
+        chatId: document.getElementById('tgChat').value.trim()
+      },
+      whatsapp: {
+        enabled: document.getElementById('wpEn').checked,
+        provider: 'webhook',
+        adminPhone: document.getElementById('wpPhone').value.trim(),
+        webhookUrl: document.getElementById('wpUrl').value.trim()
+      }
+    });
+
+    const loadHealth = async () => {
+      try {
+        const r = await fetch(`${P.baseUrl()}/api/health/ready`);
+        const d = await r.json();
+        const b = document.getElementById('stHealthBadge');
+        b.textContent = d.ok ? `● Ready • ${d.db} • Redis ${d.cache?.ready ? 'ON' : 'L1'}` : 'Degraded';
+        b.className = d.ok ? 'pg-badge ok' : 'pg-badge warn';
+      } catch {}
+    };
+
+    const loadInt = async () => {
+      const r = await fetch(`${P.baseUrl()}/api/site/integrations`, { credentials: 'include', headers: P.headers() });
+      if (!r.ok) return;
+      const d = await r.json();
+      const s = d.smtp || {}, t = d.telegram || {}, w = d.whatsapp || {};
+      document.getElementById('smtpEn').checked = Boolean(s.enabled);
+      document.getElementById('smtpHost').value = s.host || 'smtp.gmail.com';
+      document.getElementById('smtpPort').value = s.port || 465;
+      document.getElementById('smtpSec').checked = s.secure !== false;
+      document.getElementById('smtpUser').value = s.user || '';
+      document.getElementById('smtpFrom').value = s.fromEmail || '';
+      document.getElementById('smtpAdmin').value = s.adminEmail || '';
+      document.getElementById('tgEn').checked = Boolean(t.enabled);
+      document.getElementById('tgChat').value = t.chatId || '';
+      document.getElementById('wpEn').checked = Boolean(w.enabled);
+      document.getElementById('wpPhone').value = w.adminPhone || '9891375767';
+      document.getElementById('wpUrl').value = w.webhookUrl || '';
+    };
+
+    document.getElementById('saveIntBtn').addEventListener('click', async () => {
+      const m = document.getElementById('stMsg');
+      m.className = 'pg-msg'; m.textContent = 'Saving…';
+      const r = await fetch(`${P.baseUrl()}/api/site/integrations`, {
+        method: 'PUT', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(readPayload())
+      });
+      const d = await r.json().catch(() => ({}));
+      m.className = r.ok ? 'pg-msg ok' : 'pg-msg err';
+      m.textContent = r.ok ? '✅ Settings saved!' : `❌ ${d.error || 'Failed to save'}`;
+    });
+    document.getElementById('testSmtpBtn').addEventListener('click', async () => {
+      const m = document.getElementById('stMsg');
+      m.className = 'pg-msg'; m.textContent = 'Sending test email…';
+      const r = await fetch(`${P.baseUrl()}/api/site/integrations/test`, {
+        method: 'POST', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ channel: 'smtp', integrations: readPayload() })
+      });
+      const d = await r.json().catch(() => ({}));
+      m.className = r.ok ? 'pg-msg ok' : 'pg-msg err';
+      m.textContent = r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'SMTP test failed'}`;
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin || sess.role !== 'superadmin') {
+        document.getElementById('stMain').style.display = 'none';
+        P.showGate('stGate', 'Super Admin Required', 'Only the Super Admin account can configure SMTP, WhatsApp, Telegram, DNS, and Admin Accounts.');
+        return;
+      }
+      document.getElementById('stGate').style.display = 'none';
+      document.getElementById('stMain').style.display = 'block';
+      loadHealth(); loadInt();
+    });
+  });
+  </script>
+</body>
+</html>

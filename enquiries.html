@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Enquiries Inbox | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v7">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="eqGate" style="display:none"></div>
+    <div id="eqMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Customer Leads</span>
+          <h1>📩 Enquiries &amp; Service Requests</h1>
+          <p>Contact form submissions stored live from your website. Reply directly via WhatsApp or Email and update lead status in 1 tap.</p>
+        </div>
+        <button type="button" class="pg-btn pg-btn-ghost" id="eqRefreshBtn" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">↻ Refresh</button>
+      </div>
+
+      <div class="pg-stats" id="eqStats"></div>
+
+      <div class="pg-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <div class="pg-chip-bar" id="eqTabs" style="margin-bottom:0">
+            <button type="button" class="pg-chip active" data-st="all">All</button>
+            <button type="button" class="pg-chip" data-st="new">New</button>
+            <button type="button" class="pg-chip" data-st="contacted">Contacted</button>
+            <button type="button" class="pg-chip" data-st="resolved">Resolved</button>
+          </div>
+          <input class="pg-input" id="eqSearch" type="search" placeholder="Search name, phone, service..." style="max-width:280px">
+        </div>
+        <div id="eqList"><p class="pg-sub">Loading enquiries…</p></div>
+        <div class="pg-msg" id="eqMsg"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v7" defer></script>
+  <script src="./site-data.js?v=20261225v7" defer></script>
+  <script src="./tech-fx.js?v=20261225v7" defer></script>
+  <script src="./page-common.js?v=20261225v7" defer></script>
+  <script src="./quick-nav.js?v=20261225v7" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('enquiries.html');
+    let rows = [], filter = 'all', canEdit = false;
+
+    const renderStats = () => {
+      const c = { all: rows.length, new: 0, contacted: 0, resolved: 0 };
+      rows.forEach(r => { if (c[r.status] !== undefined) c[r.status]++; });
+      document.getElementById('eqStats').innerHTML = [
+        ['Total Leads', c.all], ['New', c.new], ['Contacted', c.contacted], ['Resolved', c.resolved]
+      ].map(([l, v]) => `<div class="pg-stat"><strong>${v}</strong><span>${l}</span></div>`).join('');
+    };
+
+    const renderList = () => {
+      const q = (document.getElementById('eqSearch').value || '').trim().toLowerCase();
+      const filtered = rows.filter(r => (filter === 'all' || r.status === filter) && (!q || [r.name, r.phone, r.email, r.service, r.message].some(v => String(v||'').toLowerCase().includes(q))));
+      const box = document.getElementById('eqList');
+      if (!filtered.length) { box.innerHTML = '<p class="pg-sub">No matching enquiries found.</p>'; return; }
+      box.innerHTML = filtered.map(c => {
+        const wa = P.waHref(c.phone, `Hello ${c.name}, thank you for contacting A.P. Enterprises regarding ${c.service||'IT Services'}! How can we help?`);
+        const badgeCls = c.status === 'resolved' ? 'ok' : c.status === 'contacted' ? '' : 'warn';
+        return `<div class="pg-row">
+          <div class="pg-row-main">
+            <div class="pg-row-title">
+              <span>${P.esc(c.name)}</span>
+              <span class="pg-badge ${badgeCls}">${P.esc(c.status||'new')}</span>
+              <span class="pg-badge">${P.esc(c.service||'General')}</span>
+            </div>
+            <div class="pg-row-meta" style="color:var(--pg-text);margin:4px 0">${P.esc(c.message||'—')}</div>
+            <div class="pg-row-meta">📞 ${P.esc(c.phone)} &bull; ✉️ ${P.esc(c.email||'N/A')} &bull; ${P.esc(c.created_at||'')}</div>
+          </div>
+          <div class="pg-row-actions">
+            <a class="pg-btn pg-btn-green pg-btn-sm" target="_blank" rel="noopener noreferrer" href="${P.esc(wa)}">💬 WP</a>
+            ${c.email && c.email !== 'N/A' ? `<a class="pg-btn pg-btn-primary pg-btn-sm" href="mailto:${P.esc(c.email)}?subject=${encodeURIComponent('Re: ' + (c.service||'Service Request') + ' — A.P. Enterprises')}">✉️ Mail</a>` : ''}
+            ${canEdit && c.status !== 'contacted' ? `<button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" data-cid="${c.id}" data-st="contacted">Contacted</button>` : ''}
+            ${canEdit && c.status !== 'resolved' ? `<button type="button" class="pg-btn pg-btn-green pg-btn-sm" data-cid="${c.id}" data-st="resolved">✓ Resolve</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    };
+
+    const load = async () => {
+      const res = await fetch(`${P.baseUrl()}/api/contacts`, { credentials: 'include', headers: P.headers() });
+      if (!res.ok) return;
+      rows = await res.json();
+      renderStats(); renderList();
+    };
+
+    document.getElementById('eqRefreshBtn').addEventListener('click', load);
+    document.getElementById('eqSearch').addEventListener('input', renderList);
+    document.getElementById('eqTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-st]');
+      if (!b) return;
+      filter = b.getAttribute('data-st');
+      document.querySelectorAll('#eqTabs .pg-chip').forEach(x => x.classList.toggle('active', x === b));
+      renderList();
+    });
+    document.getElementById('eqList').addEventListener('click', async (e) => {
+      const b = e.target.closest('[data-cid]');
+      if (!b) return;
+      const res = await fetch(`${P.baseUrl()}/api/contacts/${b.getAttribute('data-cid')}`, {
+        method: 'PATCH', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ status: b.getAttribute('data-st') })
+      });
+      if (res.ok) load();
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('eqMain').style.display = 'none';
+        P.showGate('eqGate', 'Admin Access Required', 'Sign in with your Admin or Sub-Admin account to view customer enquiries.');
+        return;
+      }
+      canEdit = sess.role === 'superadmin' || sess.role === 'subadmin';
+      document.getElementById('eqGate').style.display = 'none';
+      document.getElementById('eqMain').style.display = 'block';
+      load();
+    });
+  });
+  </script>
+</body>
+</html>

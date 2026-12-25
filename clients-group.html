@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Clients Group &amp; Team Hub | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v7">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="cgGate" style="display:none"></div>
+    <div id="cgMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker">Team Client Management</span>
+          <h1>👥 Clients Group Hub</h1>
+          <p>Add new clients (with instant branded “Thank You for Visiting” email), sync past enquiries/RMAs, organize groups, and share updates via WhatsApp or Email.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <a href="./offers.html" class="pg-btn pg-btn-primary">🎨 10 Offer Templates</a>
+          <button type="button" class="pg-btn pg-btn-ghost" id="cgSyncBtn" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">🔄 Sync Existing</button>
+        </div>
+      </div>
+
+      <div class="pg-stats" id="cgStats"></div>
+
+      <!-- Add New Client Form -->
+      <div class="pg-card" id="add">
+        <h3>➕ Add New Client (Team Entry)</h3>
+        <p class="pg-sub">Save karne ke turant baad client ko designer <strong>“Thank You for Visiting A.P. Enterprises!”</strong> email automatically jayega.</p>
+        <form id="cgAddForm">
+          <div class="pg-grid">
+            <div class="pg-field"><label class="pg-label" for="cgName">Full Name *</label><input class="pg-input" id="cgName" type="text" placeholder="Client name" required></div>
+            <div class="pg-field"><label class="pg-label" for="cgCompany">Company / Organization</label><input class="pg-input" id="cgCompany" type="text" placeholder="Company name"></div>
+            <div class="pg-field"><label class="pg-label" for="cgEmail">Email (for Thank-You Mail)</label><input class="pg-input" id="cgEmail" type="email" placeholder="client@company.com"></div>
+            <div class="pg-field"><label class="pg-label" for="cgPhone">WhatsApp / Phone</label><input class="pg-input" id="cgPhone" type="tel" placeholder="10-digit mobile"></div>
+            <div class="pg-field">
+              <label class="pg-label" for="cgGroup">Client Group</label>
+              <select class="pg-select" id="cgGroup">
+                <option value="new">New Client</option>
+                <option value="amc">AMC / CAMC</option>
+                <option value="corporate">Corporate</option>
+                <option value="vip">VIP</option>
+                <option value="general">General</option>
+              </select>
+            </div>
+            <div class="pg-field"><label class="pg-label" for="cgNotes">Notes / Requirement</label><input class="pg-input" id="cgNotes" type="text" placeholder="Cisco / CCTV / AMC..."></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-top:14px">
+            <label style="font-size:13px;font-weight:700;display:flex;align-items:center;gap:8px;cursor:pointer">
+              <input type="checkbox" id="cgSendThankYou" checked style="width:18px;height:18px">
+              Send “Thank You for Visiting” designer email immediately
+            </label>
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Save Client &amp; Send Mail</button>
+          </div>
+          <div class="pg-msg" id="cgAddMsg"></div>
+        </form>
+      </div>
+
+      <!-- Filter + Search + Client List -->
+      <div class="pg-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+          <h3 style="margin:0">📋 Saved Clients</h3>
+          <input class="pg-input" id="cgSearch" type="search" placeholder="Search name, email, phone, company..." style="max-width:300px">
+        </div>
+        <div class="pg-chip-bar" id="cgTabs"></div>
+        <div id="cgList"><p class="pg-sub">Loading clients…</p></div>
+        <div class="pg-msg" id="cgListMsg"></div>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261225v7" defer></script>
+  <script src="./site-data.js?v=20261225v7" defer></script>
+  <script src="./tech-fx.js?v=20261225v7" defer></script>
+  <script src="./page-common.js?v=20261225v7" defer></script>
+  <script src="./quick-nav.js?v=20261225v7" defer></script>
+  <script src="./pwa-install.js?v=20261225v4" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('clients-group.html');
+    let clients = [], counts = { all: 0 }, group = 'all', canEdit = false;
+
+    const renderStats = () => {
+      document.getElementById('cgStats').innerHTML = [
+        ['all', 'Total Clients'], ['new', 'New'], ['amc', 'AMC / CAMC'], ['corporate', 'Corporate'], ['vip', 'VIP']
+      ].map(([k, lbl]) => `<div class="pg-stat"><strong>${counts[k] || 0}</strong><span>${lbl}</span></div>`).join('');
+    };
+
+    const renderTabs = () => {
+      const tabs = [['all','All'],['new','New'],['amc','AMC'],['corporate','Corporate'],['vip','VIP'],['general','General']];
+      document.getElementById('cgTabs').innerHTML = tabs.map(([id, lbl]) =>
+        `<button type="button" class="pg-chip${group===id?' active':''}" data-g="${id}">${lbl} (${counts[id]||0})</button>`
+      ).join('');
+    };
+
+    const renderList = () => {
+      const q = (document.getElementById('cgSearch').value || '').trim().toLowerCase();
+      const rows = clients.filter(c => !q || [c.name, c.company, c.email, c.phone, c.notes].some(v => String(v||'').toLowerCase().includes(q)));
+      const box = document.getElementById('cgList');
+      if (!rows.length) {
+        box.innerHTML = '<p class="pg-sub">No clients found. Add a client above or tap <strong>Sync Existing</strong>.</p>';
+        return;
+      }
+      box.innerHTML = rows.map(c => {
+        const waMsg = `Hello ${c.name}, greetings from A.P. Enterprises! For Cisco networking, CCTV, repair, or AMC support, call/WhatsApp +91 98913 75767.`;
+        return `<div class="pg-row">
+          <div class="pg-row-main">
+            <div class="pg-row-title">
+              <span>${P.esc(c.name)}</span>
+              ${c.company ? `<span style="font-size:12px;color:var(--pg-blue)">${P.esc(c.company)}</span>` : ''}
+              <span class="pg-badge">${P.esc(c.group_tag||'new')}</span>
+              ${c.thank_you_sent ? '<span class="pg-badge ok">✓ Thank-You Sent</span>' : ''}
+            </div>
+            <div class="pg-row-meta">✉️ ${P.esc(c.email||'—')} &bull; 📞 ${P.esc(c.phone||'—')} &bull; ${P.esc(c.created_at||'')}</div>
+            ${c.notes ? `<div class="pg-row-meta" style="margin-top:3px">📝 ${P.esc(c.notes)}</div>` : ''}
+          </div>
+          <div class="pg-row-actions">
+            ${c.phone ? `<a class="pg-btn pg-btn-green pg-btn-sm" target="_blank" rel="noopener noreferrer" href="${P.esc(P.waHref(c.phone, waMsg))}">💬 WP</a>` : ''}
+            ${c.email && canEdit ? `<a class="pg-btn pg-btn-primary pg-btn-sm" href="./offers.html?email=${encodeURIComponent(c.email)}&name=${encodeURIComponent(c.name)}&id=${c.id}">✉️ Offer Mail</a>` : ''}
+            ${canEdit ? `<button type="button" class="pg-btn pg-btn-red pg-btn-sm" data-del="${c.id}">🗑️</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+    };
+
+    const load = async (g = group) => {
+      group = g;
+      const res = await fetch(`${P.baseUrl()}/api/clients?group=${encodeURIComponent(g)}`, { credentials: 'include', headers: P.headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      clients = data.clients || [];
+      counts = data.counts || { all: clients.length };
+      renderStats(); renderTabs(); renderList();
+    };
+
+    document.getElementById('cgTabs').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-g]');
+      if (b) load(b.getAttribute('data-g'));
+    });
+    document.getElementById('cgSearch').addEventListener('input', renderList);
+    document.getElementById('cgSyncBtn').addEventListener('click', async () => {
+      const m = document.getElementById('cgListMsg');
+      const res = await fetch(`${P.baseUrl()}/api/clients/sync-existing`, { method: 'POST', credentials: 'include', headers: P.headers() });
+      const data = await res.json().catch(() => ({}));
+      m.className = res.ok ? 'pg-msg ok' : 'pg-msg err';
+      m.textContent = res.ok ? `✅ ${data.message}` : `❌ ${data.error || 'Sync failed'}`;
+      if (res.ok) load('all');
+    });
+    document.getElementById('cgAddForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const m = document.getElementById('cgAddMsg');
+      m.className = 'pg-msg'; m.textContent = 'Saving…';
+      const payload = {
+        name: document.getElementById('cgName').value.trim(),
+        company: document.getElementById('cgCompany').value.trim(),
+        email: document.getElementById('cgEmail').value.trim(),
+        phone: document.getElementById('cgPhone').value.trim(),
+        groupTag: document.getElementById('cgGroup').value,
+        notes: document.getElementById('cgNotes').value.trim(),
+        sendThankYou: document.getElementById('cgSendThankYou').checked
+      };
+      const res = await fetch(`${P.baseUrl()}/api/clients`, {
+        method: 'POST', credentials: 'include',
+        headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) { m.className = 'pg-msg err'; m.textContent = `❌ ${data.error || 'Error saving client'}`; return; }
+      m.className = 'pg-msg ok';
+      m.textContent = data.thankYouSent ? `✅ Client saved & Thank-You email sent to ${payload.email}!` : `✅ Client saved.${data.mailError ? ' (' + data.mailError + ')' : ''}`;
+      document.getElementById('cgAddForm').reset();
+      document.getElementById('cgSendThankYou').checked = true;
+      load(group);
+    });
+    document.getElementById('cgList').addEventListener('click', async (e) => {
+      const d = e.target.closest('[data-del]');
+      if (!d || !confirm('Remove this client from the group?')) return;
+      const res = await fetch(`${P.baseUrl()}/api/clients/${d.getAttribute('data-del')}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+      if (res.ok) load(group);
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('cgMain').style.display = 'none';
+        P.showGate('cgGate', 'Team Login Required', 'Please sign in with your Admin or Sub-Admin account to manage Clients Group & auto Thank-You emails.');
+        return;
+      }
+      canEdit = sess.role === 'superadmin' || sess.role === 'subadmin';
+      document.getElementById('cgGate').style.display = 'none';
+      document.getElementById('cgMain').style.display = 'block';
+      load('all');
+      if (location.hash === '#add') setTimeout(() => document.getElementById('cgName')?.focus(), 250);
+    });
+  });
+  </script>
+</body>
+</html>
