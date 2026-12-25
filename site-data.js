@@ -303,7 +303,13 @@
       if (el && val !== undefined) el.textContent = val;
     };
 
-    const logoSrc = cfg.logoDataUrl || './assets/ap-logo.png';
+    const safeImgSrc = (url) => {
+      const s = String(url || '').trim();
+      if (!s) return '';
+      if (/^(https?:\/\/|\/|\.\/|data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,)/i.test(s)) return esc(s);
+      return '';
+    };
+    const logoSrc = safeImgSrc(cfg.logoDataUrl) || './assets/ap-logo.png';
     document.querySelectorAll('.nav-logo').forEach((box) => {
       box.innerHTML = `<img src="${logoSrc}" alt="A.P. Enterprises Logo" style="width:100%;height:100%;object-fit:contain;background:#fff;border-radius:50%;padding:2px">`;
     });
@@ -324,8 +330,14 @@
 
     const setCounterTarget = (el, val) => {
       if (!el) return;
-      el.textContent = val;
-      el.setAttribute('data-target-val', String(val || ''));
+      const next = String(val || '');
+      const prev = el.getAttribute('data-target-val');
+      el.setAttribute('data-target-val', next);
+      if (el.dataset.counted !== '1' || prev !== next) {
+        if (el.dataset.animating !== '1') {
+          el.textContent = next;
+        }
+      }
     };
     const hNums = document.querySelectorAll('.hero-stat .num');
     if (hNums.length >= 4) {
@@ -357,8 +369,9 @@
     // Founder section
     const fPhotoEl = document.getElementById('founderPhotoSlot');
     if (fPhotoEl) {
-      fPhotoEl.innerHTML = cfg.founderPhotoUrl
-        ? `<img src="${cfg.founderPhotoUrl}" alt="${esc(cfg.founderName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
+      const fSrc = safeImgSrc(cfg.founderPhotoUrl);
+      fPhotoEl.innerHTML = fSrc
+        ? `<img src="${fSrc}" alt="${esc(cfg.founderName)}" style="width:100%;height:100%;object-fit:cover;display:block">`
         : defaultFounderSvg();
     }
     setTxt('#founderOverlayName', cfg.founderName);
@@ -371,9 +384,12 @@
     // Services & Detailed Offerings
     const sg = document.getElementById('servicesGrid');
     if (sg && Array.isArray(cfg.services)) {
-      sg.innerHTML = cfg.services.map((s) => `
-        <div class="service-card"><div class="sc-icon">${s.img ? `<img src="${s.img}" alt="${esc(s.name)} Logo" style="width:36px;height:36px;object-fit:contain;border-radius:10px;background:#fff;padding:3px">` : esc(s.icon)}</div><div class="sc-name">${esc(s.name)}</div><div class="sc-sub">${esc(s.sub)}</div></div>
-      `).join('');
+      sg.innerHTML = cfg.services.map((s) => {
+        const sSrc = safeImgSrc(s.img);
+        return `
+        <div class="service-card"><div class="sc-icon">${sSrc ? `<img src="${sSrc}" alt="${esc(s.name)} Logo" style="width:36px;height:36px;object-fit:contain;border-radius:10px;background:#fff;padding:3px">` : esc(s.icon)}</div><div class="sc-name">${esc(s.name)}</div><div class="sc-sub">${esc(s.sub)}</div></div>
+      `;
+      }).join('');
     }
     const og = document.getElementById('offeringsGrid');
     if (og && Array.isArray(cfg.offerings)) {
@@ -397,11 +413,12 @@
       bt.innerHTML = doubled.map((b) => {
         const col = esc(b.c || '#0284c7');
         const ini = esc((b.n || 'AP').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase() || 'AP');
+        const bSrc = safeImgSrc(b.img);
         return `
         <div class="brand-card">
           <div class="brand-svg-wrap">
-            ${b.img
-              ? `<div class="brand-logo-pill"><img src="${b.img}" alt="${esc(b.n)} Logo" style="max-height:38px;max-width:118px;object-fit:contain;display:block"></div>`
+            ${bSrc
+              ? `<div class="brand-logo-pill"><img src="${bSrc}" alt="${esc(b.n)} Logo" style="max-height:38px;max-width:118px;object-fit:contain;display:block"></div>`
               : `<div class="brand-emblem-row"><span class="brand-emblem-dot" style="background:${col}">${ini}</span><span class="brand-emblem-word" style="color:${col}">${esc(b.n)}</span></div>`}
           </div>
           <span class="brand-name">${esc(b.n)}</span>
@@ -429,18 +446,21 @@
     // Testimonials
     const tg = document.getElementById('testimonialsGrid');
     if (tg && Array.isArray(cfg.testimonials)) {
-      tg.innerHTML = cfg.testimonials.map((t) => `
+      tg.innerHTML = cfg.testimonials.map((t) => {
+        const tSrc = safeImgSrc(t.img);
+        return `
         <div class="testi-card">
           <div class="testi-quote">"</div>
           <div><div class="testi-stars">${'★'.repeat(Math.min(5, Math.max(1, Number(t.stars) || 5)))}</div><p class="testi-text">${esc(t.text)}</p></div>
           <div class="testi-author">
-            ${t.img
-              ? `<div class="testi-avatar" style="overflow:hidden;padding:0;background:#fff;border:2px solid rgba(2,132,199,.35)"><img src="${t.img}" alt="${esc(t.name)}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`
+            ${tSrc
+              ? `<div class="testi-avatar" style="overflow:hidden;padding:0;background:#fff;border:2px solid rgba(2,132,199,.35)"><img src="${tSrc}" alt="${esc(t.name)}" style="width:100%;height:100%;object-fit:cover;display:block"></div>`
               : `<div class="testi-avatar" style="background:${esc(t.color || '#c83228')}">${esc((t.name || 'AP').split(' ').map((w) => w[0]).join('').slice(0, 2).toUpperCase())}</div>`}
             <div><div class="testi-name">${esc(t.name)}</div><div class="testi-org">${esc(t.org)}</div></div>
           </div>
         </div>
-      `).join('');
+      `;
+      }).join('');
     }
 
     // Certifications

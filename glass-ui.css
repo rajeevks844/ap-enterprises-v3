@@ -337,6 +337,59 @@ body[data-theme="dark"] footer {
   border-top: 1px solid rgba(255, 255, 255, 0.09) !important;
 }
 
+body[data-theme="light"] footer {
+  background: rgba(255, 255, 255, 0.92) !important;
+  border-top: 1px solid rgba(15, 23, 42, 0.12) !important;
+  color: #0f172a !important;
+}
+body[data-theme="light"] footer .ft-noc-left,
+body[data-theme="light"] footer .ft-panel div,
+body[data-theme="light"] footer .ft-panel a,
+body[data-theme="light"] footer p#footerMeta,
+body[data-theme="light"] footer .ft-bottom p {
+  color: #1e293b !important;
+}
+
+/* Fix light-mode contrast on sections originally styled dark (#brands, #vision, #contact) */
+body[data-theme="light"] #brands .section-title,
+body[data-theme="light"] #vision .section-title,
+body[data-theme="light"] #contact .section-title,
+body[data-theme="light"] #contact .contact-form-box h3,
+body[data-theme="light"] #vision .vm-card h3,
+body[data-theme="light"] #contact .ci-text h4,
+body[data-theme="light"] .service-request-box h3,
+body[data-theme="light"] .service-request-box h4 {
+  color: #0f172a !important;
+}
+body[data-theme="light"] #brands .section-sub,
+body[data-theme="light"] #vision .section-sub,
+body[data-theme="light"] #contact .section-sub,
+body[data-theme="light"] #vision .vm-card p,
+body[data-theme="light"] #contact .ci-text p,
+body[data-theme="light"] #contact .ci-text a,
+body[data-theme="light"] #brands .brand-name,
+body[data-theme="light"] .service-request-box p,
+body[data-theme="light"] .service-request-box label {
+  color: #334155 !important;
+}
+body[data-theme="light"] #contact .form-group input,
+body[data-theme="light"] #contact .form-group textarea,
+body[data-theme="light"] #contact .form-group select {
+  color: #0f172a !important;
+  background: rgba(255, 255, 255, 0.96) !important;
+  border-color: rgba(15, 23, 42, 0.18) !important;
+}
+body[data-theme="light"] #contact .form-group input::placeholder,
+body[data-theme="light"] #contact .form-group textarea::placeholder {
+  color: #64748b !important;
+}
+body[data-theme="light"] #contact .gstin-box p {
+  color: #475569 !important;
+}
+body[data-theme="light"] #contact .gstin-box span {
+  color: #0f172a !important;
+}
+
 body[data-theme="light"] .client-meta,
 body[data-theme="light"] .section-tag {
   background: rgba(255, 255, 255, 0.82) !important;

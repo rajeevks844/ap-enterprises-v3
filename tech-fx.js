@@ -1234,7 +1234,7 @@
         if (pending.waLink) pending.waLink.href = `https://wa.me/?text=${encodeURIComponent(data.reply)}`;
         chatHistory.push({ role: 'user', text: msg }, { role: 'assistant', text: data.reply });
       } catch (err) {
-        pending.bubble.textContent = `A.P. Enterprises (Est. 2016, Nehru Place) is ready to help! Call/WhatsApp +91 98913 75767 or visit /rma.html. (${escBot(err.message)})`;
+        pending.bubble.textContent = `A.P. Enterprises (Est. 2016, Nehru Place) is ready to help! Call/WhatsApp +91 98913 75767 or visit /rma.html. (${err.message})`;
       }
       replyEl.scrollTop = replyEl.scrollHeight;
     });
