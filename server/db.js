@@ -132,7 +132,7 @@ function createSampleInvoiceSvgUrl(rmaId, customer, device, cost) {
     <rect width="680" height="420" fill="#ffffff"/>
     <rect width="680" height="84" fill="#0a1628"/>
     <text x="32" y="42" font-family="Arial,sans-serif" font-size="24" font-weight="bold" fill="#ffffff">A.P. ENTERPRISES — SERVICE INVOICE</text>
-    <text x="32" y="66" font-family="Arial,sans-serif" font-size="13" fill="#00b4d8">208 Raja House, Nehru Place, New Delhi | GSTIN: 07BXNPS063Q12ZR</text>
+    <text x="32" y="66" font-family="Arial,sans-serif" font-size="13" fill="#00b4d8">208 Raja House, Nehru Place, New Delhi | GSTIN: 07BXNPS0631Q2ZR</text>
     <text x="32" y="130" font-family="Arial,sans-serif" font-size="16" font-weight="bold" fill="#0a1628">RMA ID: ${rmaId}</text>
     <text x="32" y="160" font-family="Arial,sans-serif" font-size="15" fill="#333333">Customer: ${customer}</text>
     <text x="32" y="188" font-family="Arial,sans-serif" font-size="15" fill="#333333">Device: ${device}</text>

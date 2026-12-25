@@ -64,7 +64,7 @@
     phone3: '',
     contactEmail: 'apenterprises333@gmail.com',
     workingHours: 'Mon – Sat: 9:00 AM – 7:00 PM | Sunday: By Appointment',
-    gstin: '07BXNPS063Q12ZR',
+    gstin: '07BXNPS0631Q2ZR',
     msme: 'UDYAM-DL-08-0037342',
     seoTitle: 'A.P. Enterprises — Enterprise IT Solutions, Networking, CCTV & RMA Portal | New Delhi',
     seoDescription: 'A.P. Enterprises (Nehru Place, New Delhi) — Trusted IT repair, Cisco switch & router repair, CCTV surveillance, AMC/CAMC contracts, IT rentals & live RMA tracking since 2016.',
@@ -114,7 +114,7 @@
     certifications: [
       { icon: '🏭', title: 'UDYAM — MSME', desc: 'UDYAM-DL-08-0037342 | Micro Enterprise | Registered 18/09/2022' },
       { icon: '🏛️', title: 'Government Certified', desc: 'Ministry of MSME, Govt. of India — OBC Category, New Delhi' },
-      { icon: '📄', title: 'GSTIN Registered', desc: 'GSTIN: 07BXNPS063Q12ZR | Registered taxpayer, Delhi' },
+      { icon: '📄', title: 'GSTIN Registered', desc: 'GSTIN: 07BXNPS0631Q2ZR | Registered taxpayer, Delhi' },
       { icon: '🔑', title: 'NIC Classification', desc: 'Repair of computers, personal & household goods, peripheral equipment' }
     ]
   };

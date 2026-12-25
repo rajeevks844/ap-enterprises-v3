@@ -1009,7 +1009,7 @@
           </div>
 
           <div class="ft-bottom">
-            <p id="footerMeta">© 2026 <span>A.P. Enterprises</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: 07BXNPS063Q12ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
+            <p id="footerMeta">© 2026 <span>A.P. Enterprises</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: 07BXNPS0631Q2ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
           </div>
         </div>
       `;
