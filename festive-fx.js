@@ -311,9 +311,56 @@
     rafId = requestAnimationFrame(tick);
   }
 
+  function syncLogoDecor(theme, off) {
+    document.querySelectorAll('.ap-logo-fest-hat').forEach((el) => el.remove());
+    if (off || !THEME_META[theme] || theme === 'off') return;
+    if (!document.getElementById('apLogoHatStyle')) {
+      const hs = document.createElement('style');
+      hs.id = 'apLogoHatStyle';
+      hs.textContent = `
+        .nav-logo, .hero-logo-wrap { position: relative !important; overflow: visible !important; }
+        .nav-logo img { border-radius: 50%; }
+        .ap-logo-fest-hat { position: absolute; pointer-events: none; z-index: 5; filter: drop-shadow(0 3px 5px rgba(0,0,0,.35)); }
+        .ap-logo-fest-hat.nav-hat { width: 28px; height: 28px; top: -11px; left: -6px; transform: rotate(-16deg); }
+        .ap-logo-fest-hat.hero-hat { width: 78px; height: 78px; top: -30px; left: -10px; transform: rotate(-14deg); }
+        .ap-logo-fest-hat.nav-badge { font-size: 16px; top: -8px; right: -7px; }
+        .ap-logo-fest-hat.hero-badge { font-size: 36px; top: -14px; right: -6px; }
+      `;
+      document.head.appendChild(hs);
+    }
+    const santaSvg = `<svg viewBox="0 0 64 64" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><path d="M10 42 C14 14 42 8 56 26 L44 30 C38 22 26 24 22 42 Z" fill="#dc2626"/><circle cx="56" cy="27" r="6" fill="#ffffff"/><rect x="7" y="40" width="44" height="10" rx="5" fill="#ffffff"/></svg>`;
+    const badgeEmoji = { diwali: '🪔', holi: '🎨', eid: '🌙', navratri: '🌺', national: '🇮🇳', valentine: '❤️' }[theme] || '';
+
+    document.querySelectorAll('.nav-logo').forEach((logo) => {
+      const d = document.createElement('span');
+      if (theme === 'christmas' || theme === 'newyear') {
+        d.className = 'ap-logo-fest-hat nav-hat';
+        d.innerHTML = santaSvg;
+      } else if (badgeEmoji) {
+        d.className = 'ap-logo-fest-hat nav-badge';
+        d.textContent = badgeEmoji;
+      } else return;
+      d.setAttribute('aria-hidden', 'true');
+      logo.appendChild(d);
+    });
+    document.querySelectorAll('.hero-logo-wrap').forEach((wrap) => {
+      const d = document.createElement('span');
+      if (theme === 'christmas' || theme === 'newyear') {
+        d.className = 'ap-logo-fest-hat hero-hat';
+        d.innerHTML = santaSvg;
+      } else if (badgeEmoji) {
+        d.className = 'ap-logo-fest-hat hero-badge';
+        d.textContent = badgeEmoji;
+      } else return;
+      d.setAttribute('aria-hidden', 'true');
+      wrap.appendChild(d);
+    });
+  }
+
   function applyState() {
     if (!THEME_META[activeTheme] || activeTheme === 'off') {
       destroyCanvas();
+      syncLogoDecor('off', true);
       if (toggleBtn) toggleBtn.style.display = 'none';
       return;
     }
@@ -321,6 +368,7 @@
     toggleBtn.style.display = 'inline-flex';
     const off = isLocallyOff() || reducedMotion();
     const meta = THEME_META[activeTheme];
+    syncLogoDecor(activeTheme, off);
     if (off) {
       destroyCanvas();
       toggleBtn.classList.add('is-off');

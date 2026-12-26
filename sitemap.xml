@@ -1,27 +1,33 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>http://20.120.217.221/</loc>
+    <loc>https://apenterprises.store/</loc>
     <lastmod>2026-12-25</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>http://20.120.217.221/rma.html</loc>
+    <loc>https://apenterprises.store/rma.html</loc>
     <lastmod>2026-12-25</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>http://20.120.217.221/clients-details.html</loc>
+    <loc>https://apenterprises.store/clients-details.html</loc>
     <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>http://20.120.217.221/llms.txt</loc>
+    <loc>https://apenterprises.store/llms.txt</loc>
     <lastmod>2026-12-25</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://apenterprises.store/app.html</loc>
+    <lastmod>2026-12-26</lastmod>
+    <changefreq>monthly</changefreq>
+    <priority>0.8</priority>
   </url>
 </urlset>

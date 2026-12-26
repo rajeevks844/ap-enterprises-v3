@@ -9,7 +9,7 @@
 - **Address:** 208 Raja House, Nehru Place, New Delhi 110019, India
 - **Service Area:** Delhi, Noida, Gurugram, Faridabad, Ghaziabad (Delhi NCR) & Pan-India RMA shipping
 - **Phone / WhatsApp:** +91-9891375767
-- **Email:** rajeevks844@gmail.com
+- **Email:** apenterprises333@gmail.com
 - **Business Hours:** Monday – Saturday, 09:00 AM – 07:00 PM IST
 - **Track Record:** 50,000+ products supplied & serviced, 100,000+ customers served, 24-hour standard diagnosis SLA
 
@@ -22,9 +22,9 @@
 6. **Live Online RMA Portal:** Register hardware repair tickets online, track repair status in real time (Received → Diagnosed → Repairing → Quality Check → Ready → Delivered), and download official GST invoices.
 
 ## Key Pages
-- [Home & Services](http://20.120.217.221/): Complete overview of IT infrastructure, repair services, AMC/CAMC, rentals, certifications, brands, and service request form.
-- [Live RMA Tracking Portal](http://20.120.217.221/rma.html): Register repair tickets, track live RMA status by RMA ID, download GST invoices, and manage customer account via Gmail OTP signup.
-- [Enterprise Client Directory](http://20.120.217.221/clients-details.html): Corporate, educational, hospitality, and enterprise clients served across India.
+- [Home & Services](https://apenterprises.store/): Complete overview of IT infrastructure, repair services, AMC/CAMC, rentals, certifications, brands, and service request form.
+- [Live RMA Tracking Portal](https://apenterprises.store/rma.html): Register repair tickets, track live RMA status by RMA ID, download GST invoices, and manage customer account via Gmail OTP signup.
+- [Enterprise Client Directory](https://apenterprises.store/clients-details.html): Corporate, educational, hospitality, and enterprise clients served across India.
 
 ## Frequently Asked Questions
 - **Where can I repair Cisco switches and routers in Nehru Place, New Delhi?**

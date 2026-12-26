@@ -100,6 +100,17 @@
         </a>
       </div>
 
+      <!-- Change Logs & 1-Click Undo -->
+      <section class="pg-card" id="suChangeLogsCard">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <h3 style="margin:0">📜 Change History Logs &amp; 1-Click Undo</h3>
+          <button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" id="suLogsRefreshBtn">↻ Refresh Logs</button>
+        </div>
+        <p class="pg-sub">Every edit made by Super Admin or Sub-Admin (website content, clients, RMAs, accounts) is recorded here with instant rollback.</p>
+        <div id="suChangeLogsList" style="display:grid;gap:8px;max-height:360px;overflow-y:auto"></div>
+        <div class="pg-msg" id="suUndoMsg"></div>
+      </section>
+
       <!-- Data Cleanup / Delete Controls -->
       <section class="pg-card su-danger-card">
         <h3>🗑️ Data Cleanup &amp; Purge (Super Admin)</h3>
@@ -116,13 +127,13 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261225v16" defer></script>
-  <script src="./site-data.js?v=20261225v16" defer></script>
+  <script src="./auth.js?v=20261226v17" defer></script>
+  <script src="./site-data.js?v=20261226v17" defer></script>
   <script src="./tech-fx.js?v=20261225v12" defer></script>
   <script src="./page-common.js?v=20261225v15" defer></script>
-  <script src="./quick-nav.js?v=20261225v16" defer></script>
-  <script src="./festive-fx.js?v=20261225v15" defer></script>
-  <script src="./pwa-install.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261226v17" defer></script>
+  <script src="./festive-fx.js?v=20261226v17" defer></script>
+  <script src="./pwa-install.js?v=20261226v17" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -133,6 +144,48 @@
       if (s < 60) return `${s}s`;
       if (s < 3600) return `${Math.floor(s / 60)}m ${s % 60}s`;
       return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m`;
+    };
+
+    const loadChangeLogs = async () => {
+      const box = document.getElementById('suChangeLogsList');
+      if (!box) return;
+      try {
+        const res = await fetch(`${P.baseUrl()}/api/admin/change-logs`, { credentials: 'include', headers: P.headers() });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok) { box.innerHTML = `<p class="pg-sub">${P.esc(d.error || 'Unable to load logs')}</p>`; return; }
+        const logs = d.logs || [];
+        if (!logs.length) { box.innerHTML = '<p class="pg-sub">No admin changes logged yet.</p>'; return; }
+        box.innerHTML = logs.map((l) => `
+          <div style="padding:10px 12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-soft);display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+            <div style="flex:1;min-width:210px;font-size:12.5px">
+              <strong style="color:var(--pg-blue)">#${l.id}</strong> &bull;
+              <span class="pg-badge">${P.esc(l.entityType)}</span>
+              <span class="pg-badge ${l.undone ? 'warn' : 'ok'}">${l.undone ? 'UNDONE' : P.esc(l.action)}</span>
+              <div style="margin-top:3px;font-weight:700">${P.esc(l.summary)}</div>
+              <div style="color:var(--pg-muted);font-size:11.5px;margin-top:2px">By <strong>${P.esc(l.actorName || l.actorId)}</strong> &bull; ${P.esc(l.createdAt)}${l.undone ? ` &bull; Undone by ${P.esc(l.undoneBy)}` : ''}</div>
+            </div>
+            ${l.canUndo ? `<button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" data-undo-id="${l.id}">↩️ Undo</button>` : ''}
+          </div>
+        `).join('');
+        box.querySelectorAll('[data-undo-id]').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const id = btn.getAttribute('data-undo-id');
+            if (!confirm(`Undo change #${id}? This will restore the previous saved snapshot.`)) return;
+            const um = document.getElementById('suUndoMsg');
+            um.className = 'pg-msg'; um.textContent = 'Restoring snapshot…';
+            const r = await fetch(`${P.baseUrl()}/api/admin/change-logs/${id}/undo`, {
+              method: 'POST', credentials: 'include', headers: P.headers()
+            });
+            const rd = await r.json().catch(() => ({}));
+            if (!r.ok) { um.className = 'pg-msg err'; um.textContent = `❌ ${rd.error || 'Undo failed'}`; return; }
+            um.className = 'pg-msg ok'; um.textContent = `✅ ${rd.message}`;
+            loadChangeLogs();
+            loadOverview();
+          });
+        });
+      } catch (err) {
+        box.innerHTML = `<p class="pg-sub">Error: ${P.esc(err.message)}</p>`;
+      }
     };
 
     const loadOverview = async () => {
@@ -171,7 +224,8 @@
       }
     };
 
-    document.getElementById('suRefreshBtn').addEventListener('click', loadOverview);
+    document.getElementById('suRefreshBtn').addEventListener('click', () => { loadOverview(); loadChangeLogs(); });
+    document.getElementById('suLogsRefreshBtn').addEventListener('click', loadChangeLogs);
 
     document.querySelectorAll('[data-purge]').forEach((btn) => {
       btn.addEventListener('click', async () => {
@@ -205,6 +259,7 @@
       document.getElementById('suGate').style.display = 'none';
       document.getElementById('suMain').style.display = 'block';
       loadOverview();
+      loadChangeLogs();
     });
   });
   </script>

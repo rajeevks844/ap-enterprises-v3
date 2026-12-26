@@ -185,7 +185,37 @@ db.exec(`
     locked_until INTEGER NOT NULL DEFAULT 0,
     updated_at INTEGER NOT NULL
   );
+
+  CREATE TABLE IF NOT EXISTS admin_change_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    actor_id TEXT NOT NULL,
+    actor_name TEXT NOT NULL DEFAULT '',
+    entity_type TEXT NOT NULL,
+    entity_id TEXT NOT NULL DEFAULT '',
+    action TEXT NOT NULL,
+    summary TEXT NOT NULL,
+    before_json TEXT,
+    after_json TEXT,
+    undone INTEGER NOT NULL DEFAULT 0,
+    undone_by TEXT NOT NULL DEFAULT '',
+    undone_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_change_logs_created ON admin_change_logs(id DESC);
+  CREATE INDEX IF NOT EXISTS idx_rmas_serial ON rmas(serial_number);
 `);
+
+// Safe additive migrations for existing databases
+function ensureColumn(table, column, defSql) {
+  const cols = db.prepare(`PRAGMA table_info(${table})`).all().map((c) => c.name);
+  if (!cols.includes(column)) {
+    db.exec(`ALTER TABLE ${table} ADD COLUMN ${column} ${defSql}`);
+  }
+}
+ensureColumn('admins', 'email', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('admins', 'permissions_json', `TEXT NOT NULL DEFAULT '["rma","site_content","clients","offers","enquiries"]'`);
+ensureColumn('admins', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('admins', 'first_login_done', 'INTEGER NOT NULL DEFAULT 1');
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);

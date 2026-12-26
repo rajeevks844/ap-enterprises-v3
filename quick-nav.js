@@ -93,17 +93,18 @@
     if (sess.isAdmin) {
       const isSuper = sess.role === 'superadmin';
       const isSub = sess.role === 'subadmin';
+      const can = (p) => isSuper || (window.APAuth && window.APAuth.hasPerm ? window.APAuth.hasPerm(p) : true);
       const badgeCls = isSuper ? 'ap-qb-pill' : 'ap-qb-pill subadmin';
       const badgeTxt = isSuper ? `👑 ${esc(sess.label || 'Super Admin')}` : isSub ? `🧑‍💼 ${esc(sess.label || 'Sub Admin')}` : `👁️ ${esc(sess.label || 'Viewer')}`;
       bar.innerHTML = `
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
-        <a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA Dashboard</a>
-        <a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients Group</a>
-        ${(isSuper || isSub) ? '<a class="ap-qb-btn" href="./clients-group.html#add">➕ Add Client</a>' : ''}
-        <a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>
-        <a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offer Templates</a>
-        <a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>
+        ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA Dashboard</a>` : ''}
+        ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients Group</a>` : ''}
+        ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>` : ''}
+        ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offer Templates</a>` : ''}
+        ${can('enquiries') ? `<a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>` : ''}
+        ${can('site_content') ? `<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Site Content</button>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup &amp; Health</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>

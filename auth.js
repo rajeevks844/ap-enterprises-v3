@@ -805,12 +805,14 @@
     }));
   }
 
-  async function createAdminAccount({ adminId, label, role, password, confirmPassword }) {
+  async function createAdminAccount({ adminId, email, label, role, permissions, password, confirmPassword }) {
     const sess = getSession();
     if (!sess || sess.role !== 'superadmin') return { ok: false, error: 'Only Super Admin (Main Account) can create admin accounts.' };
     const id = String(adminId || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const cleanEmail = String(email || '').trim().toLowerCase();
     const cleanLabel = String(label || '').trim() || (role === 'superadmin' ? 'Super Admin' : role === 'subadmin' ? 'Sub Admin' : 'Viewer');
     if (!id || id.length < 3) return { ok: false, error: 'Admin ID must be at least 3 letters/numbers (e.g. APMANAGER).' };
+    if (cleanEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) return { ok: false, error: 'Please enter a valid Gmail / email address.' };
     if (!['superadmin', 'subadmin', 'viewer'].includes(role)) return { ok: false, error: 'Invalid admin role.' };
     const pwErr = validatePassword(password);
     if (pwErr) return { ok: false, error: pwErr };
@@ -822,9 +824,9 @@
         const data = await apiRequest('/api/rma/admin/accounts', {
           method: 'POST',
           headers,
-          body: JSON.stringify({ adminId: id, label: cleanLabel, role, password })
+          body: JSON.stringify({ adminId: id, email: cleanEmail, label: cleanLabel, role, permissions, password })
         });
-        return { ok: true, admin: data.admin };
+        return { ok: true, admin: data.admin, emailSent: Boolean(data.emailSent) };
       } catch (err) {
         return { ok: false, error: err.message || 'Unable to create admin account.' };
       }
@@ -921,8 +923,8 @@
             <div class="ap-auth-field" style="margin-bottom:0">
               <label for="newAdmRole">Access Role *</label>
               <select class="ap-auth-input" id="newAdmRole">
+                <option value="subadmin">Sub Admin (Custom Access)</option>
                 <option value="superadmin">Super Admin (Full Site &amp; RMA)</option>
-                <option value="subadmin">Sub Admin (Edit Content &amp; RMA)</option>
                 <option value="viewer">Viewer (Read Only)</option>
               </select>
             </div>
@@ -931,11 +933,25 @@
               <input class="ap-auth-input" id="newAdmLabel" type="text" placeholder="e.g. Operations Lead" required />
             </div>
             <div class="ap-auth-field" style="margin-bottom:0">
-              <label for="newAdmPw">Password * (8+ chars)</label>
-              <input class="ap-auth-input" id="newAdmPw" type="password" placeholder="Strong password" required />
+              <label for="newAdmEmail">Gmail / Email ID (Login + Invite) *</label>
+              <input class="ap-auth-input" id="newAdmEmail" type="email" placeholder="staff@gmail.com" required />
+            </div>
+            <div class="ap-auth-field" style="margin-bottom:0;grid-column:1/-1">
+              <label for="newAdmPw">Temporary Password * (8+ chars, letters + numbers)</label>
+              <input class="ap-auth-input" id="newAdmPw" type="password" placeholder="Strong password (sent to Gmail)" required />
             </div>
           </div>
-          <button type="submit" class="ap-auth-submit" style="margin-top:12px">+ Create New Admin Account</button>
+          <div style="margin-top:11px;padding:10px;border-radius:10px;border:1px solid rgba(56,189,248,.28);background:rgba(2,132,199,.07)">
+            <div style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.6px;margin-bottom:6px">Allowed Sections (Sub Admin can ONLY edit selected!)</div>
+            <div style="display:flex;flex-wrap:wrap;gap:10px;font-size:12.5px;font-weight:700">
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="rma" checked> 🔧 RMA Only</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="site_content"> 🎨 Site Content</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="clients"> 👥 Clients Group</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="offers"> 📨 Offer Templates</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="enquiries"> 📩 Enquiries</label>
+            </div>
+          </div>
+          <button type="submit" class="ap-auth-submit" style="margin-top:12px">+ Create Admin &amp; Send Gmail Invite ✉️</button>
         </form>
         <div id="apAdmMgrMsg" class="ap-auth-msg" style="margin-bottom:10px"></div>
         <div id="apAdmMgrList"></div>
@@ -949,10 +965,13 @@
       e.preventDefault();
       const msg = document.getElementById('apAdmMgrMsg');
       msg.className = 'ap-auth-msg';
+      const permissions = Array.from(document.querySelectorAll('input[name="newAdmPerm"]:checked')).map((el) => el.value);
       const res = await createAdminAccount({
         adminId: document.getElementById('newAdmId').value,
+        email: document.getElementById('newAdmEmail').value,
         label: document.getElementById('newAdmLabel').value,
         role: document.getElementById('newAdmRole').value,
+        permissions,
         password: document.getElementById('newAdmPw').value,
         confirmPassword: document.getElementById('newAdmPw').value
       });
@@ -962,7 +981,7 @@
         return;
       }
       msg.className = 'ap-auth-msg success';
-      msg.textContent = `✅ Admin account ${res.admin.adminId} (${res.admin.label}) created!`;
+      msg.textContent = `✅ Created ${res.admin.adminId} (${res.admin.email || res.admin.label})${res.emailSent ? ' — Invite email sent!' : '!'}`;
       document.getElementById('apCreateAdminForm').reset();
       renderAdminListInModal();
     });
@@ -982,16 +1001,20 @@
     const list = await listAdminAccounts();
     const box = document.getElementById('apAdmMgrList');
     if (!box) return;
-    box.innerHTML = list.map((a) => `
-      <div class="ap-adm-row">
+    box.innerHTML = list.map((a) => {
+      const pTags = (a.permissions || []).map((p) => `<span style="display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(2,132,199,.14);color:#38bdf8;font-size:10px;font-weight:800;margin-right:3px">${esc(p)}</span>`).join('');
+      return `
+      <div class="ap-adm-row" style="flex-wrap:wrap">
         <div>
           <strong class="ap-adm-id">${esc(a.adminId)}</strong>
           <span class="ap-adm-meta">${esc(a.label)} (${esc(a.role)})</span>
           ${a.isMain ? '<span class="ap-adm-main">MAIN</span>' : ''}
+          ${a.email ? `<div style="font-size:11.5px;opacity:.82;margin-top:2px">✉️ ${esc(a.email)}</div>` : ''}
+          ${a.role !== 'superadmin' && pTags ? `<div style="margin-top:4px">${pTags}</div>` : ''}
         </div>
         ${a.isMain ? '' : `<button type="button" data-del-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.14);color:#ef4444;font-size:11.5px;font-weight:800;cursor:pointer">Delete</button>`}
-      </div>
-    `).join('');
+      </div>`;
+    }).join('');
   }
 
   function openAdminManagerModal() {
@@ -1369,9 +1392,15 @@
         return;
       }
       triggerAuthFx('pw-success', '✅');
+      document.getElementById('ap-m-login-pw').value = '';
+      if (res.isAdmin && (res.firstLoginSetup || res.user?.mustChangePassword)) {
+        msg.className = 'ap-auth-msg success';
+        msg.textContent = `Welcome ${res.user.label}! Complete first-login setup…`;
+        setTimeout(() => { closeAuthModal(); openFirstLoginSetupModal(); }, 450);
+        return;
+      }
       msg.className = 'ap-auth-msg success';
       msg.textContent = res.isAdmin ? `Signed in as ${res.user.label}!` : `Welcome back, ${res.user.name}!`;
-      document.getElementById('ap-m-login-pw').value = '';
       setTimeout(() => closeAuthModal(), 650);
     });
 
@@ -1951,6 +1980,90 @@
     }
   }
 
+  function hasPerm(perm) {
+    const sess = getSession();
+    if (!sess || !sess.isAdmin) return false;
+    if (sess.role === 'superadmin') return true;
+    if (!Array.isArray(sess.permissions)) return sess.role === 'subadmin';
+    return sess.permissions.includes(perm);
+  }
+
+  function openFirstLoginSetupModal() {
+    const sess = getSession();
+    if (!sess || !sess.isAdmin) return;
+    let m = document.getElementById('apFirstLoginModal');
+    if (!m) {
+      m = document.createElement('div');
+      m.id = 'apFirstLoginModal';
+      m.className = 'ap-auth-overlay';
+      m.innerHTML = `
+        <div class="ap-auth-box" style="max-width:460px" role="dialog" aria-modal="true">
+          <div style="text-align:center;margin-bottom:12px">
+            <div style="font-size:34px;margin-bottom:4px">🛡️</div>
+            <h3 style="font-family:'Rajdhani',sans-serif;font-size:25px;margin:0">First-Login Security Setup</h3>
+            <p style="font-size:12.5px;color:#94a3b8;margin:4px 0 0">Welcome! Change your temporary password &amp; turn on 2-Step Verification (MFA) for maximum security.</p>
+          </div>
+          <form id="apFirstLoginForm">
+            <div class="ap-auth-field">
+              <label for="apFlNewPw">New Password * (8+ chars, letters + numbers)</label>
+              <input class="ap-auth-input" id="apFlNewPw" type="password" placeholder="Create your new password" required />
+            </div>
+            <div class="ap-auth-field">
+              <label for="apFlNewPw2">Confirm New Password *</label>
+              <input class="ap-auth-input" id="apFlNewPw2" type="password" placeholder="Re-enter new password" required />
+            </div>
+            <button type="submit" class="ap-auth-submit">Save New Password →</button>
+          </form>
+          <div style="margin-top:12px;padding:10px 12px;border-radius:11px;background:rgba(56,189,248,.10);border:1px solid rgba(56,189,248,.3);font-size:12px;line-height:1.5">
+            <strong>2-Step Verification (2FA / MFA):</strong> Scan a QR code with Google Authenticator / Authy on our Security page — or skip for now.
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px">
+            <a href="./security.html?setup=totp" class="ap-auth-sec-btn" style="text-align:center;text-decoration:none">🔐 Set Up 2FA Now</a>
+            <button type="button" class="ap-auth-sec-btn" id="apFlSkipBtn">Skip for Now</button>
+          </div>
+          <div id="apFlMsg" class="ap-auth-msg"></div>
+        </div>
+      `;
+      document.body.appendChild(m);
+      document.getElementById('apFlSkipBtn').addEventListener('click', async () => {
+        try {
+          const s = getSession();
+          const data = await apiRequest('/api/rma/admin/first-login-complete', {
+            method: 'POST',
+            headers: s && s.token ? { Authorization: `Bearer ${s.token}` } : {},
+            body: JSON.stringify({})
+          });
+          if (data && data.user) setSession(data.user, data.token);
+        } catch {}
+        m.classList.remove('open');
+      });
+      document.getElementById('apFirstLoginForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const msg = document.getElementById('apFlMsg');
+        const pw1 = document.getElementById('apFlNewPw').value;
+        const pw2 = document.getElementById('apFlNewPw2').value;
+        const err = validatePassword(pw1);
+        if (err) { msg.className = 'ap-auth-msg error'; msg.textContent = err; return; }
+        if (pw1 !== pw2) { msg.className = 'ap-auth-msg error'; msg.textContent = 'Passwords do not match.'; return; }
+        try {
+          const s = getSession();
+          const data = await apiRequest('/api/rma/admin/first-login-complete', {
+            method: 'POST',
+            headers: s && s.token ? { Authorization: `Bearer ${s.token}` } : {},
+            body: JSON.stringify({ newPassword: pw1 })
+          });
+          if (data && data.user) setSession(data.user, data.token);
+          msg.className = 'ap-auth-msg success';
+          msg.textContent = '✅ Password updated! Tap "Set Up 2FA Now" or "Skip for Now".';
+        } catch (ex) {
+          msg.className = 'ap-auth-msg error';
+          msg.textContent = ex.message || 'Unable to save password.';
+        }
+      });
+    }
+    m.classList.add('open');
+  }
+
   window.APAuth = {
     esc,
     sha256Hex,
@@ -1974,6 +2087,8 @@
     createAdminAccount,
     deleteAdminAccount,
     openAdminManagerModal,
+    openFirstLoginSetupModal,
+    hasPerm,
     getSession,
     setSession,
     getCsrfHeaders,

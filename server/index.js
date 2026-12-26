@@ -199,15 +199,61 @@ function buildWhatsAppUrl(rma) {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
+const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries'];
+
+function parseAdminPerms(raw, role = 'subadmin') {
+  if (role === 'superadmin') return [...ALL_ADMIN_PERMS];
+  if (Array.isArray(raw)) {
+    return raw.filter((p) => ALL_ADMIN_PERMS.includes(String(p)));
+  }
+  try {
+    const parsed = JSON.parse(raw || '[]');
+    if (Array.isArray(parsed)) return parsed.filter((p) => ALL_ADMIN_PERMS.includes(String(p)));
+  } catch {}
+  return role === 'viewer' ? ['rma'] : [...ALL_ADMIN_PERMS];
+}
+
+function hasAdminPerm(auth, perm) {
+  if (!auth || auth.type !== 'admin') return false;
+  if (auth.role === 'superadmin') return true;
+  const perms = Array.isArray(auth.permissions) ? auth.permissions : parseAdminPerms(auth.permissionsJson, auth.role);
+  return perms.includes(perm);
+}
+
+function recordChangeLog({ actorId, actorName, entityType, entityId, action, summary, before, after }) {
+  try {
+    db.prepare(`
+      INSERT INTO admin_change_logs (actor_id, actor_name, entity_type, entity_id, action, summary, before_json, after_json)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      String(actorId || 'SYSTEM'),
+      String(actorName || actorId || 'System'),
+      String(entityType || 'system'),
+      String(entityId || ''),
+      String(action || 'update'),
+      String(summary || ''),
+      before !== undefined ? JSON.stringify(before) : null,
+      after !== undefined ? JSON.stringify(after) : null
+    );
+  } catch (err) {
+    console.error('[changelog] insert failed:', err.message);
+  }
+}
+
 // ── Session & Auth Helpers ──
 function issueSession(subject, type) {
+  const perms = type === 'admin' ? parseAdminPerms(subject.permissions_json, subject.role) : [];
+  const mustChangePassword = type === 'admin' ? Boolean(subject.must_change_password) : false;
   const jwtPayload = type === 'admin'
     ? {
         sub: subject.admin_id,
         type: 'admin',
         role: subject.role,
         label: subject.label,
-        adminId: subject.admin_id
+        adminId: subject.admin_id,
+        email: subject.email || '',
+        permissions: perms,
+        mustChangePassword
       }
     : {
         sub: subject.user_id,
@@ -250,7 +296,10 @@ function issueSession(subject, type) {
         adminId: subject.admin_id,
         name: subject.label,
         label: subject.label,
+        email: subject.email || '',
         role: subject.role,
+        permissions: perms,
+        mustChangePassword,
         isAdmin: true
       }
     : {
@@ -623,26 +672,48 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'PUT' && p === '/api/site/config') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content permission required to edit website content.' });
     }
+    const prevCfg = getStore('site_config', null);
     const body = await readJsonBody(req);
     setStore('site_config', body);
     setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
     await cache.del(cache.tagKey('site', 'bundle'));
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'site_config',
+      entityId: 'site_config',
+      action: 'update',
+      summary: `Updated website content / branding (${Object.keys(body || {}).slice(0, 4).join(', ')})`,
+      before: prevCfg,
+      after: body
+    });
     return sendJson(res, 200, { ok: true, config: body });
   }
 
   if (m === 'PUT' && p === '/api/site/clients') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'clients')) {
+      return sendJson(res, 403, { error: 'Clients permission required to edit client directory.' });
     }
+    const prevClients = getStore('site_clients', []);
     const body = await readJsonBody(req);
     const list = Array.isArray(body.clients) ? body.clients : [];
     setStore('site_clients', list);
     setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
     await cache.del(cache.tagKey('site', 'bundle'));
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'site_clients',
+      entityId: 'site_clients',
+      action: 'update',
+      summary: `Updated client directory (${list.length} clients)`,
+      before: prevClients,
+      after: list
+    });
     return sendJson(res, 200, { ok: true, clients: list });
   }
 
@@ -1617,8 +1688,8 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 429, { error: `Account temporarily locked due to repeated failed attempts. Try again in ${waitSec}s.` });
     }
 
-    // Support unified login for admin IDs too
-    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(upper);
+    // Support unified login for admin IDs or admin Gmail ID
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ? OR (email != \'\' AND LOWER(email) = ?)').get(upper, lower);
     if (adm) {
       if (!verifyPassword(pw, adm.password_hash)) {
         const lk = recordLoginFailure(db, lockKey);
@@ -1641,7 +1712,13 @@ async function handleApi(req, res, urlObj) {
       }
       logSecurityEvent(db, { event: 'login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Password login' });
       const sess = issueSession(adm, 'admin');
-      return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, isAdmin: true }, sess.cookies);
+      return sendJson(res, 200, {
+        ok: true,
+        user: sess.user,
+        token: sess.token,
+        isAdmin: true,
+        firstLoginSetup: Boolean(adm.must_change_password)
+      }, sess.cookies);
     }
 
     const user = db.prepare(
@@ -1739,11 +1816,13 @@ async function handleApi(req, res, urlObj) {
     if (auth.type === 'admin') {
       const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(auth.sub);
       if (!adm) return sendJson(res, 401, { ok: false, error: 'Admin not found.' });
-      const token = signJwt({ sub: adm.admin_id, type: 'admin', role: adm.role, label: adm.label, adminId: adm.admin_id }, config.jwtSecret, config.accessTokenTtlSec);
+      const perms = parseAdminPerms(adm.permissions_json, adm.role);
+      const mustChangePassword = Boolean(adm.must_change_password);
+      const token = signJwt({ sub: adm.admin_id, type: 'admin', role: adm.role, label: adm.label, adminId: adm.admin_id, email: adm.email || '', permissions: perms, mustChangePassword }, config.jwtSecret, config.accessTokenTtlSec);
       return sendJson(res, 200, {
         ok: true,
         token,
-        user: { userId: adm.admin_id, adminId: adm.admin_id, name: adm.label, label: adm.label, role: adm.role, isAdmin: true }
+        user: { userId: adm.admin_id, adminId: adm.admin_id, name: adm.label, label: adm.label, email: adm.email || '', role: adm.role, permissions: perms, mustChangePassword, isAdmin: true }
       });
     }
     const usr = db.prepare('SELECT * FROM users WHERE user_id = ?').get(auth.sub);
@@ -2375,14 +2454,16 @@ async function handleApi(req, res, urlObj) {
       return sendJson(res, 429, { error: 'Too many admin sign-in attempts. Please wait.' });
     }
     const body = await readJsonBody(req);
-    const adminId = String(body.adminId || '').trim().toUpperCase();
+    const rawId = String(body.adminId || body.identifier || '').trim();
+    const adminId = rawId.toUpperCase();
+    const adminEmail = rawId.toLowerCase();
     const password = String(body.password || '');
-    const lockKey = `login:${adminId.toLowerCase()}`;
+    const lockKey = `login:${adminEmail}`;
     const waitSec = checkAccountLockout(db, lockKey);
     if (waitSec > 0) {
       return sendJson(res, 429, { error: `Admin account temporarily locked. Try again in ${waitSec}s.` });
     }
-    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
+    const adm = db.prepare("SELECT * FROM admins WHERE admin_id = ? OR (email != '' AND LOWER(email) = ?)").get(adminId, adminEmail);
     if (!adm || !verifyPassword(password, adm.password_hash)) {
       const lk = recordLoginFailure(db, lockKey);
       if (adm) {
@@ -2408,7 +2489,36 @@ async function handleApi(req, res, urlObj) {
     }
     logSecurityEvent(db, { event: 'admin_login_success', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password login' });
     const sess = issueSession(adm, 'admin');
-    return sendJson(res, 200, { ok: true, role: adm.role, label: adm.label, adminId: adm.admin_id, token: sess.token, user: sess.user }, sess.cookies);
+    return sendJson(res, 200, {
+      ok: true,
+      role: adm.role,
+      label: adm.label,
+      adminId: adm.admin_id,
+      token: sess.token,
+      user: sess.user,
+      firstLoginSetup: Boolean(adm.must_change_password)
+    }, sess.cookies);
+  }
+
+  if (m === 'POST' && p === '/api/rma/admin/first-login-complete') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 401, { error: 'Admin sign-in required.' });
+    const body = await readJsonBody(req);
+    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(auth.sub);
+    if (!adm) return sendJson(res, 404, { error: 'Admin not found.' });
+    if (body.newPassword) {
+      const pwErr = validatePassword(String(body.newPassword));
+      if (pwErr) return sendJson(res, 400, { error: pwErr });
+      db.prepare("UPDATE admins SET password_hash = ?, must_change_password = 0, first_login_done = 1, updated_at = datetime('now') WHERE admin_id = ?")
+        .run(hashPassword(String(body.newPassword)), adm.admin_id);
+      logSecurityEvent(db, { event: 'admin_first_login_pw_changed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'First-login password updated' });
+    } else {
+      db.prepare("UPDATE admins SET must_change_password = 0, first_login_done = 1, updated_at = datetime('now') WHERE admin_id = ?")
+        .run(adm.admin_id);
+    }
+    const fresh = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adm.admin_id);
+    const sess = issueSession(fresh, 'admin');
+    return sendJson(res, 200, { ok: true, user: sess.user, token: sess.token, message: 'First-login setup saved!' }, sess.cookies);
   }
 
   if (m === 'POST' && p === '/api/rma/admin/reset-password') {
@@ -2427,7 +2537,7 @@ async function handleApi(req, res, urlObj) {
     if (waitSec > 0) {
       return sendJson(res, 429, { error: `Admin password reset locked. Try again in ${waitSec}s.` });
     }
-    const adm = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(adminId);
+    const adm = db.prepare("SELECT * FROM admins WHERE admin_id = ? OR (email != '' AND LOWER(email) = ?)").get(adminId, adminId.toLowerCase());
     if (!adm || !verifyPassword(currentPassword, adm.password_hash)) {
       const lk = recordLoginFailure(db, lockKey);
       if (adm) logSecurityEvent(db, { event: 'admin_reset_failed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
@@ -2443,10 +2553,10 @@ async function handleApi(req, res, urlObj) {
       }
     }
     clearLoginFailures(db, lockKey);
-    db.prepare('UPDATE admins SET password_hash = ?, updated_at = datetime(\'now\') WHERE admin_id = ?').run(hashPassword(newPassword), adminId);
-    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(adminId);
-    logSecurityEvent(db, { event: 'admin_password_changed', actorId: adminId, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password updated; all sessions revoked' });
-    return sendJson(res, 200, { ok: true, message: `Password updated for ${adminId}. Please sign in with your new password.` });
+    db.prepare('UPDATE admins SET password_hash = ?, must_change_password = 0, first_login_done = 1, updated_at = datetime(\'now\') WHERE admin_id = ?').run(hashPassword(newPassword), adm.admin_id);
+    db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(adm.admin_id);
+    logSecurityEvent(db, { event: 'admin_password_changed', actorId: adm.admin_id, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Admin password updated; all sessions revoked' });
+    return sendJson(res, 200, { ok: true, message: `Password updated for ${adm.admin_id}. Please sign in with your new password.` });
   }
 
   if (m === 'GET' && p === '/api/rma/admin/accounts') {
@@ -2454,8 +2564,17 @@ async function handleApi(req, res, urlObj) {
     if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
       return sendJson(res, 403, { error: 'Super Admin access required.' });
     }
-    const rows = db.prepare('SELECT admin_id, label, role, is_main, created_at FROM admins ORDER BY is_main DESC, admin_id ASC').all();
-    return sendJson(res, 200, rows.map((r) => ({ adminId: r.admin_id, label: r.label, role: r.role, isMain: Boolean(r.is_main), createdAt: r.created_at })));
+    const rows = db.prepare('SELECT admin_id, label, email, role, permissions_json, must_change_password, is_main, created_at FROM admins ORDER BY is_main DESC, admin_id ASC').all();
+    return sendJson(res, 200, rows.map((r) => ({
+      adminId: r.admin_id,
+      label: r.label,
+      email: r.email || '',
+      role: r.role,
+      permissions: parseAdminPerms(r.permissions_json, r.role),
+      mustChangePassword: Boolean(r.must_change_password),
+      isMain: Boolean(r.is_main),
+      createdAt: r.created_at
+    })));
   }
 
   if (m === 'POST' && p === '/api/rma/admin/accounts') {
@@ -2465,20 +2584,101 @@ async function handleApi(req, res, urlObj) {
     }
     const body = await readJsonBody(req);
     const adminId = String(body.adminId || '').trim().toUpperCase().replace(/[^A-Z0-9_]/g, '');
+    const email = String(body.email || '').trim().toLowerCase();
     const role = String(body.role || '');
     const label = String(body.label || '').trim() || role;
     const password = String(body.password || '');
+    const perms = parseAdminPerms(body.permissions, role);
     if (adminId.length < 3) return sendJson(res, 400, { error: 'Admin ID must be at least 3 characters.' });
+    if (email && !isValidEmail(email)) return sendJson(res, 400, { error: 'Please enter a valid Gmail / email address.' });
     if (!VALID_ROLES.has(role)) return sendJson(res, 400, { error: 'Invalid admin role.' });
     const pwErr = validatePassword(password);
     if (pwErr) return sendJson(res, 400, { error: pwErr });
     const exists = db.prepare('SELECT admin_id FROM admins WHERE admin_id = ?').get(adminId);
     if (exists) return sendJson(res, 409, { error: `Admin ID ${adminId} already exists.` });
-    db.prepare('INSERT INTO admins (admin_id, label, role, password_hash, is_main) VALUES (?, ?, ?, ?, 0)').run(adminId, label, role, hashPassword(password));
-    return sendJson(res, 201, { ok: true, admin: { adminId, label, role, isMain: false } });
+    if (email) {
+      const dupEmail = db.prepare("SELECT admin_id FROM admins WHERE email != '' AND LOWER(email) = ?").get(email);
+      if (dupEmail) return sendJson(res, 409, { error: `Email ${email} is already linked to ${dupEmail.admin_id}.` });
+    }
+    db.prepare(`
+      INSERT INTO admins (admin_id, label, email, role, permissions_json, must_change_password, first_login_done, password_hash, is_main)
+      VALUES (?, ?, ?, ?, ?, 1, 0, ?, 0)
+    `).run(adminId, label, email, role, JSON.stringify(perms), hashPassword(password));
+
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'admin',
+      entityId: adminId,
+      action: 'create',
+      summary: `Created ${role} account ${adminId} (${label}) with perms: ${perms.join(', ')}`,
+      after: { adminId, label, email, role, permissions: perms }
+    });
+
+    // Send branded credentials/welcome email to the new admin's Gmail ID
+    let emailSent = false;
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (smtpCfg && email && isValidEmail(email)) {
+      const permLabels = perms.map((k) => ({ rma: 'RMA Management', site_content: 'Website Content', clients: 'Clients Group', offers: 'Offer Templates', enquiries: 'Enquiries Inbox' }[k] || k)).join(', ');
+      const html = renderBrandedEmailHtml({
+        badge: 'TEAM ACCOUNT CREATED',
+        headline: `Welcome to A.P. Enterprises, ${label}!`,
+        highlight: `ROLE: ${role.toUpperCase()} • LOGIN READY`,
+        accent: '#0284c7',
+        accent2: '#0f172a',
+        gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
+        greeting: `Hello ${label},`,
+        paragraphs: [
+          `Your A.P. Enterprises ${role.toUpperCase()} team account has been created by the Super Admin.`,
+          `<div style="padding:14px;border-radius:12px;background:#f1f5f9;border:1px solid #cbd5e1;font-size:13.5px;line-height:1.7;color:#0f172a;"><strong>Admin ID:</strong> ${escapeHtml(adminId)}<br><strong>Gmail Login:</strong> ${escapeHtml(email)}<br><strong>Temporary Password:</strong> ${escapeHtml(password)}<br><strong>Allowed Access:</strong> ${escapeHtml(permLabels || 'Assigned by Super Admin')}</div>`,
+          'On your first login, you will be asked to change your password and optionally set up 2-Step Verification (Authenticator App / MFA) for extra security.'
+        ],
+        ctaLabel: 'Login to Admin Portal',
+        ctaUrl: `${SITE_URL}/rma.html#account`
+      });
+      sendSmtpMail(smtpCfg, {
+        to: email,
+        subject: `Your A.P. Enterprises Team Account (${adminId}) is Ready`,
+        text: `Hello ${label},\n\nYour A.P. Enterprises ${role} account is ready.\nAdmin ID: ${adminId}\nEmail Login: ${email}\nTemporary Password: ${password}\nAllowed Access: ${permLabels}\n\nLogin here: ${SITE_URL}/rma.html#account\n(Please change your password and set up 2FA on first login.)\n`,
+        html
+      }).then(() => {}).catch((err) => console.error('[mail] admin invite failed:', err.message));
+      emailSent = true;
+    }
+
+    return sendJson(res, 201, { ok: true, emailSent, admin: { adminId, label, email, role, permissions: perms, mustChangePassword: true, isMain: false } });
   }
 
   const admDelMatch = p.match(/^\/api\/rma\/admin\/accounts\/([^/]+)$/);
+  if (m === 'PATCH' && admDelMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const targetId = decodeURIComponent(admDelMatch[1]).toUpperCase();
+    const existing = db.prepare('SELECT * FROM admins WHERE admin_id = ?').get(targetId);
+    if (!existing) return sendJson(res, 404, { error: 'Admin account not found.' });
+    const body = await readJsonBody(req);
+    const nextEmail = body.email !== undefined ? String(body.email).trim().toLowerCase() : (existing.email || '');
+    const nextLabel = body.label !== undefined ? (String(body.label).trim() || existing.label) : existing.label;
+    const nextRole = !existing.is_main && body.role && VALID_ROLES.has(body.role) ? body.role : existing.role;
+    const nextPerms = parseAdminPerms(body.permissions !== undefined ? body.permissions : existing.permissions_json, nextRole);
+    if (nextEmail && !isValidEmail(nextEmail)) return sendJson(res, 400, { error: 'Invalid email address.' });
+    db.prepare("UPDATE admins SET email = ?, label = ?, role = ?, permissions_json = ?, updated_at = datetime('now') WHERE admin_id = ?")
+      .run(nextEmail, nextLabel, nextRole, JSON.stringify(nextPerms), targetId);
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'admin',
+      entityId: targetId,
+      action: 'update',
+      summary: `Updated permissions for ${targetId}: ${nextPerms.join(', ')}`,
+      before: { email: existing.email, label: existing.label, role: existing.role, permissions: parseAdminPerms(existing.permissions_json, existing.role) },
+      after: { email: nextEmail, label: nextLabel, role: nextRole, permissions: nextPerms }
+    });
+    return sendJson(res, 200, { ok: true, admin: { adminId: targetId, email: nextEmail, label: nextLabel, role: nextRole, permissions: nextPerms } });
+  }
+
   if (m === 'DELETE' && admDelMatch) {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
@@ -2491,6 +2691,84 @@ async function handleApi(req, res, urlObj) {
     db.prepare('DELETE FROM admins WHERE admin_id = ? AND is_main = 0').run(targetId);
     db.prepare('UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = \'admin\'').run(targetId);
     return sendJson(res, 200, { ok: true });
+  }
+
+  // ── ADMIN CHANGE LOGS + UNDO (SUPER ADMIN ONLY) ──
+  if (m === 'GET' && p === '/api/admin/change-logs') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const rows = db.prepare('SELECT id, actor_id, actor_name, entity_type, entity_id, action, summary, before_json, undone, undone_by, undone_at, created_at FROM admin_change_logs ORDER BY id DESC LIMIT 100').all();
+    return sendJson(res, 200, {
+      ok: true,
+      logs: rows.map((r) => ({
+        id: r.id,
+        actorId: r.actor_id,
+        actorName: r.actor_name,
+        entityType: r.entity_type,
+        entityId: r.entity_id,
+        action: r.action,
+        summary: r.summary,
+        canUndo: Boolean(!r.undone && r.before_json && ['site_config', 'site_clients', 'rma'].includes(r.entity_type)),
+        undone: Boolean(r.undone),
+        undoneBy: r.undone_by || '',
+        undoneAt: r.undone_at || '',
+        createdAt: r.created_at
+      }))
+    });
+  }
+
+  const undoMatch = p.match(/^\/api\/admin\/change-logs\/(\d+)\/undo$/);
+  if (m === 'POST' && undoMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to undo changes.' });
+    }
+    const logId = Number(undoMatch[1]);
+    const row = db.prepare('SELECT * FROM admin_change_logs WHERE id = ?').get(logId);
+    if (!row) return sendJson(res, 404, { error: 'Change log entry not found.' });
+    if (row.undone) return sendJson(res, 400, { error: 'This change has already been undone.' });
+    if (!row.before_json) return sendJson(res, 400, { error: 'No previous snapshot available to restore.' });
+    let beforeData;
+    try { beforeData = JSON.parse(row.before_json); } catch { return sendJson(res, 400, { error: 'Corrupt snapshot data.' }); }
+
+    if (row.entity_type === 'site_config') {
+      setStore('site_config', beforeData);
+      setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
+      await cache.del(cache.tagKey('site', 'bundle'));
+    } else if (row.entity_type === 'site_clients') {
+      setStore('site_clients', Array.isArray(beforeData) ? beforeData : []);
+      setStore('cache_version', (getStore('cache_version', 1) || 1) + 1);
+      await cache.del(cache.tagKey('site', 'bundle'));
+    } else if (row.entity_type === 'rma' && beforeData && beforeData.rma_id) {
+      db.prepare(`
+        INSERT INTO rmas (
+          rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
+          problem, preferred_contact, status, technician, estimated_days, repair_cost, notes,
+          bill_number, bill_file_name, bill_mime_type, bill_data_url, created_at, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(rma_id) DO UPDATE SET
+          status = excluded.status, technician = excluded.technician, estimated_days = excluded.estimated_days,
+          repair_cost = excluded.repair_cost, notes = excluded.notes, bill_number = excluded.bill_number,
+          bill_file_name = excluded.bill_file_name, bill_mime_type = excluded.bill_mime_type,
+          bill_data_url = excluded.bill_data_url, updated_at_ms = excluded.updated_at_ms
+      `).run(
+        beforeData.rma_id, beforeData.user_id, beforeData.customer_name, beforeData.phone, beforeData.phone_norm,
+        beforeData.email || '', beforeData.device_type, beforeData.brand || '', beforeData.serial_number || '',
+        beforeData.problem, beforeData.preferred_contact || 'whatsapp', beforeData.status,
+        beforeData.technician || '', Number(beforeData.estimated_days) || 0, Number(beforeData.repair_cost) || 0,
+        beforeData.notes || '', beforeData.bill_number || '', beforeData.bill_file_name || '',
+        beforeData.bill_mime_type || '', beforeData.bill_data_url || '', beforeData.created_at, Date.now()
+      );
+      await cache.del(cache.tagKey('rma', String(beforeData.rma_id).toUpperCase()));
+    } else {
+      return sendJson(res, 400, { error: `Undo is not supported for ${row.entity_type}.` });
+    }
+
+    db.prepare("UPDATE admin_change_logs SET undone = 1, undone_by = ?, undone_at = datetime('now') WHERE id = ?")
+      .run(auth.adminId || auth.sub, logId);
+    return sendJson(res, 200, { ok: true, message: `Undid change #${logId}: ${row.summary}` });
   }
 
   // ── RMA ROUTES ──
@@ -2600,10 +2878,157 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 404, { error: 'Bill file unavailable.' });
   }
 
+  // ── ADMIN SERIAL NUMBER SEARCH (WHOSE NAME, RECEIVED DATE, REPAIR DATE, FULL HISTORY) ──
+  if (m === 'GET' && p === '/api/admin/rma/search-serial') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'rma')) {
+      return sendJson(res, 403, { error: 'RMA admin access required.' });
+    }
+    const q = String(urlObj.searchParams.get('q') || '').trim();
+    if (!q) return sendJson(res, 200, { ok: true, results: [] });
+    const like = `%${q.toLowerCase()}%`;
+    const rows = db.prepare(`
+      SELECT * FROM rmas
+      WHERE LOWER(serial_number) LIKE ?
+         OR LOWER(rma_id) LIKE ?
+         OR LOWER(phone) LIKE ?
+         OR LOWER(customer_name) LIKE ?
+      ORDER BY updated_at_ms DESC LIMIT 30
+    `).all(like, like, like, like);
+    return sendJson(res, 200, {
+      ok: true,
+      query: q,
+      results: rows.map((r) => ({
+        ...mapRmaRow(r, true),
+        receivedDate: r.created_at,
+        lastUpdatedDate: r.updated_at_ms ? new Date(r.updated_at_ms).toISOString().split('T')[0] : r.created_at,
+        lastUpdatedIso: r.updated_at_ms ? new Date(r.updated_at_ms).toISOString() : ''
+      }))
+    });
+  }
+
+  // ── ADMIN MULTI-DEVICE BULK RMA RECEIVING + AUTO RECEIVING EMAIL + CUSTOMER SIGNUP LINK ──
+  if (m === 'POST' && p === '/api/admin/rma/bulk') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'rma')) {
+      return sendJson(res, 403, { error: 'RMA edit permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const customerName = String(body.customerName || '').trim();
+    const phone = String(body.phone || '').trim();
+    const phoneNorm = normalizePhone(phone);
+    const email = String(body.email || '').trim().toLowerCase();
+    const preferredContact = String(body.preferredContact || 'whatsapp').trim();
+    const devices = Array.isArray(body.devices) ? body.devices : [];
+    if (!customerName || phoneNorm.length < 10) {
+      return sendJson(res, 400, { error: 'Customer name and 10-digit phone number are required.' });
+    }
+    const validDevices = devices
+      .map((d) => ({
+        deviceType: String(d.deviceType || '').trim(),
+        brand: String(d.brand || '').trim(),
+        serialNumber: String(d.serialNumber || '').trim(),
+        problem: String(d.problem || '').trim()
+      }))
+      .filter((d) => d.deviceType && d.problem);
+    if (!validDevices.length) {
+      return sendJson(res, 400, { error: 'Add at least 1 device with device type and problem description.' });
+    }
+
+    const existingUser = email
+      ? db.prepare('SELECT user_id FROM users WHERE LOWER(email) = ? OR phone_norm = ?').get(email, phoneNorm)
+      : db.prepare('SELECT user_id FROM users WHERE phone_norm = ?').get(phoneNorm);
+    const batchRef = `RCV-${Date.now().toString(36).toUpperCase().slice(-6)}`;
+    const createdAt = new Date().toISOString().split('T')[0];
+    const updatedAtMs = Date.now();
+    const createdRmas = [];
+
+    for (const d of validDevices) {
+      const rmaId = nextRmaId();
+      const userId = existingUser ? existingUser.user_id : `USER-${rmaId.slice(-3)}`;
+      db.prepare(`
+        INSERT INTO rmas (
+          rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
+          problem, preferred_contact, status, technician, estimated_days, repair_cost, notes, created_at, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', '', 0, 0, ?, ?, ?)
+      `).run(
+        rmaId, userId, customerName, phone, phoneNorm, email,
+        d.deviceType, d.brand, d.serialNumber, d.problem, preferredContact,
+        `Received via desk (${batchRef}) by ${auth.label || auth.adminId}. Awaiting initial inspection.`,
+        createdAt, updatedAtMs
+      );
+      const rmaObj = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId), true);
+      createdRmas.push(rmaObj);
+    }
+
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'rma',
+      entityId: createdRmas.map((r) => r.rmaId).join(','),
+      action: 'create',
+      summary: `Received ${createdRmas.length} device(s) for ${customerName} (${phone}) — ${createdRmas.map((r) => r.rmaId).join(', ')}`,
+      after: createdRmas.map((r) => ({ rmaId: r.rmaId, deviceType: r.deviceType, serialNumber: r.serialNumber }))
+    });
+
+    // Send automatic branded Receiving Slip email + Customer Signup link
+    let emailSent = false;
+    const signupUrl = `${SITE_URL}/rma.html?mode=signup${email ? `&email=${encodeURIComponent(email)}` : ''}#account`;
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (smtpCfg && email && isValidEmail(email)) {
+      const deviceRowsHtml = createdRmas.map((r, i) =>
+        `<tr><td style="padding:8px;border:1px solid #cbd5e1;font-size:12.5px;">${i + 1}</td><td style="padding:8px;border:1px solid #cbd5e1;font-size:12.5px;font-weight:bold;color:#0284c7;">${escapeHtml(r.rmaId)}</td><td style="padding:8px;border:1px solid #cbd5e1;font-size:12.5px;">${escapeHtml(r.deviceType)}${r.brand ? ' — ' + escapeHtml(r.brand) : ''}</td><td style="padding:8px;border:1px solid #cbd5e1;font-size:12px;font-family:monospace;">${escapeHtml(r.serialNumber || 'N/A')}</td><td style="padding:8px;border:1px solid #cbd5e1;font-size:12.5px;">${escapeHtml(r.problem)}</td></tr>`
+      ).join('');
+      const receiptHtml = renderBrandedEmailHtml({
+        badge: `DEVICE RECEIVING SLIP • ${batchRef}`,
+        headline: `We Received ${createdRmas.length} Device(s)!`,
+        highlight: `DATE: ${createdAt} • 24H DIAGNOSIS SLA`,
+        accent: '#0284c7',
+        accent2: '#0f172a',
+        gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
+        greeting: `Hello ${customerName},`,
+        paragraphs: [
+          `Thank you for trusting A.P. Enterprises! We have safely received the following ${createdRmas.length} device(s) at our Nehru Place service lab:`,
+          `<div style="overflow-x:auto;margin:10px 0;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;background:#f8fafc;"><thead><tr style="background:#0f172a;color:#fff;font-size:11.5px;"><th style="padding:8px;border:1px solid #334155;">#</th><th style="padding:8px;border:1px solid #334155;">RMA ID</th><th style="padding:8px;border:1px solid #334155;">Device</th><th style="padding:8px;border:1px solid #334155;">Serial No.</th><th style="padding:8px;border:1px solid #334155;">Issue</th></tr></thead><tbody>${deviceRowsHtml}</tbody></table></div>`,
+          `<div style="padding:12px 14px;border-radius:12px;background:#eff6ff;border:1px solid #93c5fd;font-size:13px;color:#0f172a;line-height:1.55;"><strong>📲 Track Live &amp; Download GST Bill:</strong> Don't have an account yet? <a href="${escapeHtml(signupUrl)}" style="color:#0284c7;font-weight:bold;">Create your free A.P. Enterprises account here</a> using this email (${escapeHtml(email)}) to get real-time repair updates &amp; GST invoices!</div>`,
+          'Standard diagnosis completes within 24 business hours. Call/WhatsApp +91-9891375767 anytime.'
+        ],
+        ctaLabel: 'Create Account / Track Live',
+        ctaUrl: signupUrl
+      });
+      const textList = createdRmas.map((r, i) => `${i + 1}. ${r.rmaId} | ${r.deviceType} ${r.brand || ''} | S/N: ${r.serialNumber || 'N/A'} | Issue: ${r.problem}`).join('\n');
+      try {
+        await sendSmtpMail(smtpCfg, {
+          to: email,
+          subject: `RMA Receiving Slip (${batchRef}) — ${createdRmas.length} Device(s) Received | A.P. Enterprises`,
+          text: `Hello ${customerName},\n\nWe received ${createdRmas.length} device(s) on ${createdAt} (Ref: ${batchRef}):\n\n${textList}\n\nCreate your customer account to track live & download GST invoices:\n${signupUrl}\n\nCall/WhatsApp: ${PHONE}\n`,
+          html: receiptHtml
+        });
+        emailSent = true;
+      } catch (err) {
+        console.error('[mail] receiving slip failed:', err.message);
+      }
+    }
+
+    return sendJson(res, 201, {
+      ok: true,
+      batchRef,
+      createdAt,
+      customerName,
+      phone,
+      email,
+      emailSent,
+      signupUrl,
+      rmas: createdRmas,
+      message: `Created ${createdRmas.length} RMA ticket(s)${emailSent ? ' & receiving slip emailed with signup link!' : '.'}`
+    });
+  }
+
   const rmaIdMatch = p.match(/^\/api\/rma\/([^/]+)$/);
   if (rmaIdMatch && (m === 'PATCH' || m === 'DELETE')) {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'rma')) return sendJson(res, 403, { error: 'RMA admin access required.' });
     const rmaId = decodeURIComponent(rmaIdMatch[1]).toUpperCase();
     const existing = db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ?').get(rmaId);
     if (!existing) return sendJson(res, 404, { error: 'RMA not found.' });
@@ -2613,6 +3038,15 @@ async function handleApi(req, res, urlObj) {
       db.prepare('DELETE FROM rmas WHERE rma_id = ?').run(existing.rma_id);
       await cache.del(cache.tagKey('rma', existing.rma_id.toUpperCase()));
       await cache.del(cache.tagKey('rma', existing.user_id.toUpperCase()));
+      recordChangeLog({
+        actorId: auth.adminId || auth.sub,
+        actorName: auth.label || auth.sub,
+        entityType: 'rma',
+        entityId: existing.rma_id,
+        action: 'delete',
+        summary: `Deleted RMA ${existing.rma_id} (${existing.customer_name} — ${existing.device_type})`,
+        before: existing
+      });
       return sendJson(res, 200, { ok: true });
     }
 
@@ -2638,6 +3072,17 @@ async function handleApi(req, res, urlObj) {
         bill_data_url = ?, bill_file_name = ?, bill_mime_type = ?, updated_at_ms = ?
       WHERE rma_id = ?
     `).run(status, estimatedDays, technician, notes, billNumber, repairCost, billDataUrl, billFileName, billMimeType, Date.now(), existing.rma_id);
+
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'rma',
+      entityId: existing.rma_id,
+      action: 'update',
+      summary: `Updated ${existing.rma_id}: ${existing.status} → ${status}${notes !== existing.notes ? ' (notes updated)' : ''}`,
+      before: existing,
+      after: { status, technician, estimatedDays, repairCost, notes, billNumber }
+    });
 
     await cache.del(cache.tagKey('rma', existing.rma_id.toUpperCase()));
     await cache.del(cache.tagKey('rma', existing.user_id.toUpperCase()));

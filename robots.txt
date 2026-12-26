@@ -41,5 +41,5 @@ User-agent: Bingbot
 Allow: /
 Disallow: /api/
 
-Sitemap: http://20.120.217.221/sitemap.xml
-# LLMs.txt: http://20.120.217.221/llms.txt
+Sitemap: https://apenterprises.store/sitemap.xml
+# LLMs.txt: https://apenterprises.store/llms.txt

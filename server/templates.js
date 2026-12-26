@@ -1,4 +1,4 @@
-const SITE_URL = process.env.PUBLIC_SITE_URL || 'http://20.120.217.221';
+const SITE_URL = process.env.PUBLIC_SITE_URL || 'https://apenterprises.store';
 const PHONE = '+91 98913 75767';
 const ADDRESS = '208 Raja House, Nehru Place, New Delhi 110019';
 const LOGO_URL = `${SITE_URL}/assets/ap-logo.png`;

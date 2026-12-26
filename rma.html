@@ -297,8 +297,11 @@ footer span{color:#e74c3c}
         <h3>🔍 Track Your RMA</h3>
         <div class="rma-form-grid">
           <div class="rma-form-group">
-            <label class="rma-label" for="track-id">RMA ID or User ID</label>
-            <input class="rma-input" id="track-id" placeholder="e.g. RMA-2024-0001 or USER-001" type="text" maxlength="40">
+            <label class="rma-label" for="track-id">RMA ID, Serial No. or User ID</label>
+            <div style="display:flex;gap:6px">
+              <input class="rma-input" id="track-id" placeholder="e.g. RMA-2024-0001 or USER-001" type="text" maxlength="40" style="flex:1">
+              <button type="button" class="btn-sm btn-cms" id="trackScanBtn" style="padding:0 12px;white-space:nowrap" title="Scan QR or Barcode">📷 Scan</button>
+            </div>
           </div>
           <div class="rma-form-group" style="justify-content:flex-end">
             <label class="rma-label">&nbsp;</label>
@@ -345,7 +348,7 @@ footer span{color:#e74c3c}
             </select>
           </div>
           <div class="rma-form-group"><label class="rma-label" for="reg-brand">Brand / Model</label><input class="rma-input" id="reg-brand" placeholder="e.g. Cisco SG200-26P" type="text" maxlength="80"></div>
-          <div class="rma-form-group"><label class="rma-label" for="reg-serial">Serial Number</label><input class="rma-input" id="reg-serial" placeholder="Device Serial No." type="text" maxlength="60"></div>
+          <div class="rma-form-group"><label class="rma-label" for="reg-serial">Serial Number</label><div style="display:flex;gap:6px"><input class="rma-input" id="reg-serial" placeholder="Device Serial No." type="text" maxlength="60" style="flex:1"><button type="button" class="btn-sm btn-cms" id="regSerialScanBtn" style="padding:0 11px;white-space:nowrap">📷 Scan</button></div></div>
           <div class="rma-form-group full"><label class="rma-label" for="reg-problem">Problem Description *</label><textarea class="rma-input" id="reg-problem" placeholder="Describe the issue in detail..." rows="3" maxlength="1000"></textarea></div>
           <div class="rma-form-group"><label class="rma-label" for="reg-contact">Preferred Contact</label>
             <select class="rma-input" id="reg-contact"><option>WhatsApp</option><option>Phone Call</option><option>Email</option></select>
@@ -570,9 +573,47 @@ footer span{color:#e74c3c}
             <div style="font-size:12px;color:var(--gray)">Loading live system health &amp; pending queue…</div>
           </div>
 
+          <!-- Quick Serial Number Lookup + Scan -->
+          <div style="margin:12px 0;padding:13px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:rgba(15,23,42,.22)">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+              <strong style="font-size:13.5px">🔎 Instant Serial Number Lookup (Full Repair History)</strong>
+              <button type="button" class="btn-sm btn-cms" id="toggleBulkRmaBtn" style="padding:7px 12px">➕ Add New Repair (Multi-Device)</button>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <input class="rma-input" id="admSerialSearchInput" type="search" placeholder="Type or scan Serial No., RMA ID, Phone, or Name…" style="flex:1;min-width:200px">
+              <button type="button" class="btn-sm btn-cms" id="admSerialScanBtn" style="padding:0 14px;white-space:nowrap">📷 Scan QR / Barcode</button>
+              <button type="button" class="btn-sm btn-edit" id="admSerialGoBtn" style="padding:0 14px">Search</button>
+            </div>
+            <div id="admSerialResults" style="margin-top:10px;display:grid;gap:8px"></div>
+          </div>
+
+          <!-- Multi-Device New Repair Receiving Form (Admin / Sub-Admin) -->
+          <div id="admBulkRmaCard" style="display:none;margin:12px 0 16px;padding:16px;border-radius:16px;border:1.5px solid rgba(34,197,94,.42);background:rgba(22,163,74,.07)">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+              <div>
+                <h4 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:21px">📦 Receive Multi-Device Repair + Auto Receiving Mail &amp; PDF</h4>
+                <p style="margin:2px 0 0;font-size:12px;color:var(--gray)">Add 1 or multiple devices at once — automatically sends receiving slip email with customer signup link!</p>
+              </div>
+              <button type="button" class="btn-sm btn-edit" id="closeBulkRmaBtn">✕ Close</button>
+            </div>
+            <div class="rma-form-grid" style="margin-bottom:12px">
+              <div class="rma-form-group"><label class="rma-label">Customer Name *</label><input class="rma-input" id="bkCustName" type="text" placeholder="Full Name"></div>
+              <div class="rma-form-group"><label class="rma-label">Phone (WhatsApp) *</label><input class="rma-input" id="bkCustPhone" type="tel" placeholder="10-digit mobile"></div>
+              <div class="rma-form-group"><label class="rma-label">Customer Email (for Receiving Slip + Signup Link)</label><input class="rma-input" id="bkCustEmail" type="email" placeholder="customer@gmail.com"></div>
+              <div class="rma-form-group"><label class="rma-label">Preferred Contact</label><select class="rma-input" id="bkCustPref"><option value="whatsapp">WhatsApp</option><option value="call">Phone Call</option><option value="email">Email</option></select></div>
+            </div>
+            <div id="bkDevicesList" style="display:grid;gap:10px;margin-bottom:12px"></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+              <button type="button" class="btn-sm btn-edit" id="bkAddDeviceBtn" style="padding:9px 14px">➕ Add Another Device</button>
+              <button type="button" class="rma-submit" id="bkSubmitBtn" style="margin-top:0">✅ Save &amp; Send Receiving Slip Mail</button>
+              <button type="button" class="btn-sm btn-cms" id="bkPrintPdfBtn" style="display:none;padding:9px 14px">🖨️ Download / Print Receiving PDF</button>
+            </div>
+            <div class="rma-msg" id="bkRmaMsg"></div>
+          </div>
+
           <div class="admin-stats-row" id="admin-stats-row"></div>
           <div class="admin-toolbar">
-            <input class="rma-input" id="admin-search" type="search" placeholder="Search by RMA ID, customer name, phone, or device...">
+            <input class="rma-input" id="admin-search" type="search" placeholder="Search by RMA ID, customer name, phone, serial, or device...">
             <select class="rma-input" id="admin-filter-status">
               <option value="all">All Statuses</option>
               <option value="received">Received</option>
@@ -724,12 +765,13 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261225v16" defer></script>
-<script src="./site-data.js?v=20261225v16" defer></script>
+<script src="./auth.js?v=20261226v17" defer></script>
+<script src="./site-data.js?v=20261226v17" defer></script>
+<script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261225v12" defer></script>
-<script src="./quick-nav.js?v=20261225v16" defer></script>
-  <script src="./festive-fx.js?v=20261225v15" defer></script>
-<script src="./pwa-install.js?v=20261225v15" defer></script>
+<script src="./quick-nav.js?v=20261226v17" defer></script>
+<script src="./festive-fx.js?v=20261226v17" defer></script>
+<script src="./pwa-install.js?v=20261226v17" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
 
@@ -1986,13 +2028,203 @@ window.addEventListener('DOMContentLoaded', async () => {
 
   const params = new URLSearchParams(window.location.search);
   const trackParam = params.get('track');
+  const modeParam = (params.get('mode') || '').toLowerCase();
+  const emailParam = params.get('email') || '';
   if (trackParam) {
     document.getElementById('track-id').value = trackParam;
     switchRMATab('track');
     trackRMA();
+  } else if (modeParam === 'signup') {
+    switchRMATab('account');
+    const suTab = document.querySelector('[data-portal-auth="signup"]');
+    if (suTab) suTab.click();
+    if (emailParam) {
+      const emEl = document.getElementById('p-reg-email');
+      if (emEl) emEl.value = emailParam;
+    }
   } else {
     applyRmaHashTab();
   }
+
+  // ── QR / Barcode Scanner Buttons ──
+  const openScanInto = (el, afterFn) => {
+    if (!window.APScanner) { alert('Scanner not loaded yet.'); return; }
+    window.APScanner.open((val) => {
+      if (el) el.value = val;
+      if (typeof afterFn === 'function') afterFn(val);
+    });
+  };
+  document.getElementById('trackScanBtn')?.addEventListener('click', () => openScanInto(document.getElementById('track-id'), trackRMA));
+  document.getElementById('regSerialScanBtn')?.addEventListener('click', () => openScanInto(document.getElementById('reg-serial')));
+
+  // ── Printable Receiving Slip PDF Generator ──
+  let lastBulkBatch = null;
+  function printReceivingSlip(batch) {
+    if (!batch || !Array.isArray(batch.rmas) || !batch.rmas.length) return;
+    const w = window.open('', '_blank', 'width=860,height=720');
+    if (!w) { alert('Allow popups to print / save Receiving PDF.'); return; }
+    const rowsHtml = batch.rmas.map((r, i) => `
+      <tr>
+        <td>${i + 1}</td>
+        <td><strong>${esc(r.rmaId)}</strong></td>
+        <td>${esc(r.deviceType)}${r.brand ? ' — ' + esc(r.brand) : ''}</td>
+        <td style="font-family:monospace">${esc(r.serialNumber || 'N/A')}</td>
+        <td>${esc(r.problem)}</td>
+      </tr>`).join('');
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>Receiving Slip ${esc(batch.batchRef || '')} — A.P. Enterprises</title>
+      <style>
+        body{font-family:Arial,Helvetica,sans-serif;color:#0f172a;margin:28px;font-size:13px}
+        .head{display:flex;justify-content:space-between;align-items:center;border-bottom:3px solid #0f172a;padding-bottom:14px;margin-bottom:16px}
+        .head h1{margin:0;font-size:22px;color:#0f172a}.head p{margin:3px 0 0;color:#475569;font-size:12px}
+        .meta{display:grid;grid-template-columns:1fr 1fr;gap:10px;background:#f8fafc;border:1px solid #cbd5e1;border-radius:10px;padding:12px;margin-bottom:16px}
+        table{width:100%;border-collapse:collapse;margin-bottom:18px}
+        th{background:#0f172a;color:#fff;padding:8px;text-align:left;font-size:12px}
+        td{padding:8px;border:1px solid #cbd5e1;vertical-align:top}
+        .sign{display:flex;justify-content:space-between;margin-top:46px;font-size:12px;font-weight:bold}
+        .sign div{border-top:1px solid #0f172a;padding-top:6px;width:210px;text-align:center}
+        .btn{background:#0284c7;color:#fff;border:none;padding:9px 18px;border-radius:8px;font-weight:bold;cursor:pointer;margin-bottom:14px}
+        @media print{.btn{display:none}}
+      </style></head><body>
+      <button class="btn" onclick="window.print()">🖨️ Print / Save as PDF</button>
+      <div class="head">
+        <div><h1>A.P. ENTERPRISES — DEVICE RECEIVING SLIP</h1><p>208 Raja House, Nehru Place, New Delhi – 110019 &bull; GSTIN: 07BXNPS0631Q2ZR &bull; 📞 +91-9891375767</p></div>
+        <div style="text-align:right"><strong>Ref: ${esc(batch.batchRef || 'RECEIPT')}</strong><br>Date: ${esc(batch.createdAt || new Date().toISOString().split('T')[0])}</div>
+      </div>
+      <div class="meta">
+        <div><strong>Customer:</strong> ${esc(batch.customerName || '')}<br><strong>Phone:</strong> ${esc(batch.phone || '')}</div>
+        <div><strong>Email:</strong> ${esc(batch.email || 'N/A')}<br><strong>Total Devices:</strong> ${batch.rmas.length}</div>
+      </div>
+      <table><thead><tr><th>#</th><th>RMA ID</th><th>Device / Brand</th><th>Serial Number</th><th>Reported Issue</th></tr></thead><tbody>${rowsHtml}</tbody></table>
+      <p style="font-size:11.5px;color:#475569;line-height:1.5"><strong>Terms:</strong> Standard diagnosis SLA is 24 business hours. Please retain this receiving slip or your RMA ID for pickup &amp; GST invoicing. Data backup before submission is customer's responsibility.</p>
+      <div class="sign"><div>Customer Signature</div><div>Authorized Receiver (A.P. Enterprises)</div></div>
+      </body></html>`);
+    w.document.close();
+  }
+
+  // ── Admin Instant Serial Lookup ──
+  const runSerialLookup = async (rawQ) => {
+    const q = (rawQ !== undefined ? rawQ : document.getElementById('admSerialSearchInput')?.value || '').trim();
+    const box = document.getElementById('admSerialResults');
+    if (!box) return;
+    if (!q) { box.innerHTML = ''; return; }
+    box.innerHTML = '<div style="font-size:12px;color:var(--gray)">Searching serial history…</div>';
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/admin/rma/search-serial?q=${encodeURIComponent(q)}`, {
+        credentials: 'include', headers: rmaReqHeaders()
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { box.innerHTML = `<div style="font-size:12px;color:#ef4444">${esc(d.error || 'Search failed')}</div>`; return; }
+      const list = d.results || [];
+      if (!list.length) {
+        box.innerHTML = `<div style="font-size:12.5px;color:var(--gray)">No repair history found for <strong>${esc(q)}</strong>.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((r) => `
+        <div style="padding:10px 12px;border-radius:11px;border:1px solid var(--border);background:var(--panel-soft);font-size:12.5px;display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;align-items:center">
+          <div>
+            <strong style="color:#38bdf8">${esc(r.rmaId)}</strong> &bull; <strong style="text-transform:uppercase">${esc(r.status)}</strong>
+            ${r.serialNumber ? ` &bull; <code style="font-size:11.5px;background:rgba(2,132,199,.14);padding:1px 6px;border-radius:5px">S/N: ${esc(r.serialNumber)}</code>` : ''}
+            <div style="margin-top:3px"><strong>Owner:</strong> ${esc(r.customerName)} (${esc(r.phone)}) &bull; <strong>Device:</strong> ${esc(r.deviceType)} ${esc(r.brand || '')}</div>
+            <div style="margin-top:2px;color:var(--gray)">📅 <strong>Received:</strong> ${esc(r.receivedDate || r.createdAt || 'N/A')} &bull; 🔄 <strong>Last Updated / Repaired:</strong> ${esc(r.lastUpdatedDate || 'N/A')} &bull; 💰 ₹${esc(r.repairCost || 0)} ${r.billNumber ? `&bull; 🧾 ${esc(r.billNumber)}` : ''}</div>
+          </div>
+          <button type="button" class="btn-sm btn-cms" data-print-one="${esc(r.rmaId)}">🖨️ PDF Slip</button>
+        </div>`).join('');
+      box.querySelectorAll('[data-print-one]').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const hit = list.find((x) => x.rmaId === btn.getAttribute('data-print-one'));
+          if (hit) printReceivingSlip({ batchRef: hit.rmaId, createdAt: hit.receivedDate || hit.createdAt, customerName: hit.customerName, phone: hit.phone, email: hit.email, rmas: [hit] });
+        });
+      });
+    } catch (err) {
+      box.innerHTML = `<div style="font-size:12px;color:#ef4444">${esc(err.message)}</div>`;
+    }
+  };
+  let serialDebounce = 0;
+  document.getElementById('admSerialSearchInput')?.addEventListener('input', (e) => {
+    clearTimeout(serialDebounce);
+    serialDebounce = setTimeout(() => runSerialLookup(e.target.value), 260);
+  });
+  document.getElementById('admSerialGoBtn')?.addEventListener('click', () => runSerialLookup());
+  document.getElementById('admSerialScanBtn')?.addEventListener('click', () => openScanInto(document.getElementById('admSerialSearchInput'), runSerialLookup));
+
+  // ── Admin Multi-Device New Repair Receiving Form ──
+  const bkCard = document.getElementById('admBulkRmaCard');
+  const bkList = document.getElementById('bkDevicesList');
+  let bkRowIdx = 0;
+  function addBulkDeviceRow() {
+    if (!bkList) return;
+    const id = ++bkRowIdx;
+    const row = document.createElement('div');
+    row.className = 'bk-dev-row';
+    row.style.cssText = 'padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--panel-soft);display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end';
+    row.innerHTML = `
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Device #${id} Type *</label>
+        <select class="rma-input bk-type">
+          <option value="Cisco Switch">Cisco Switch</option><option value="Router">Router</option><option value="Access Point">Access Point</option>
+          <option value="CCTV Camera">CCTV Camera</option><option value="DVR">DVR</option><option value="NVR">NVR</option>
+          <option value="Laptop">Laptop</option><option value="Desktop">Desktop</option><option value="Server">Server</option>
+          <option value="Motherboard">Motherboard</option><option value="UPS / SMPS">UPS / SMPS</option><option value="Printer">Printer</option><option value="Other">Other</option>
+        </select>
+      </div>
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Brand / Model</label><input class="rma-input bk-brand" type="text" placeholder="e.g. Cisco 2960X"></div>
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Serial Number</label>
+        <div style="display:flex;gap:5px"><input class="rma-input bk-serial" type="text" placeholder="Scan or type S/N" style="flex:1"><button type="button" class="btn-sm btn-cms bk-scan-btn" style="padding:0 10px">📷</button></div>
+      </div>
+      <div class="rma-form-group" style="margin:0;grid-column:1/-1"><label class="rma-label">Problem / Fault *</label>
+        <div style="display:flex;gap:6px"><input class="rma-input bk-prob" type="text" placeholder="Describe fault / symptoms…" style="flex:1"><button type="button" class="btn-sm bk-rm-btn" style="background:rgba(220,38,38,.14);color:#ef4444;border:1px solid rgba(220,38,38,.35);padding:0 10px">🗑️</button></div>
+      </div>`;
+    row.querySelector('.bk-scan-btn').addEventListener('click', () => openScanInto(row.querySelector('.bk-serial')));
+    row.querySelector('.bk-rm-btn').addEventListener('click', () => {
+      if (bkList.querySelectorAll('.bk-dev-row').length > 1) row.remove();
+    });
+    bkList.appendChild(row);
+  }
+  if (bkList && !bkList.children.length) addBulkDeviceRow();
+  document.getElementById('toggleBulkRmaBtn')?.addEventListener('click', () => {
+    if (!bkCard) return;
+    bkCard.style.display = bkCard.style.display === 'none' ? 'block' : 'none';
+    if (bkCard.style.display === 'block') bkCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
+  document.getElementById('closeBulkRmaBtn')?.addEventListener('click', () => { if (bkCard) bkCard.style.display = 'none'; });
+  document.getElementById('bkAddDeviceBtn')?.addEventListener('click', addBulkDeviceRow);
+  document.getElementById('bkPrintPdfBtn')?.addEventListener('click', () => printReceivingSlip(lastBulkBatch));
+  document.getElementById('bkSubmitBtn')?.addEventListener('click', async () => {
+    const msg = document.getElementById('bkRmaMsg');
+    msg.className = 'rma-msg';
+    const devices = Array.from(bkList.querySelectorAll('.bk-dev-row')).map((row) => ({
+      deviceType: row.querySelector('.bk-type').value,
+      brand: row.querySelector('.bk-brand').value.trim(),
+      serialNumber: row.querySelector('.bk-serial').value.trim(),
+      problem: row.querySelector('.bk-prob').value.trim()
+    }));
+    const payload = {
+      customerName: document.getElementById('bkCustName').value.trim(),
+      phone: document.getElementById('bkCustPhone').value.trim(),
+      email: document.getElementById('bkCustEmail').value.trim(),
+      preferredContact: document.getElementById('bkCustPref').value,
+      devices
+    };
+    msg.textContent = 'Saving devices & sending receiving slip mail…';
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/admin/rma/bulk`, {
+        method: 'POST', credentials: 'include',
+        headers: rmaReqHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify(payload)
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { msg.className = 'rma-msg error'; msg.textContent = '❌ ' + (d.error || 'Failed to save repair.'); return; }
+      lastBulkBatch = d;
+      msg.className = 'rma-msg success';
+      msg.textContent = '✅ ' + d.message;
+      const pdfBtn = document.getElementById('bkPrintPdfBtn');
+      if (pdfBtn) pdfBtn.style.display = 'inline-flex';
+      renderAdminDashboard();
+      loadAdminHealthOverview();
+    } catch (err) {
+      msg.className = 'rma-msg error';
+      msg.textContent = '❌ ' + err.message;
+    }
+  });
 });
 </script>
 </body>
