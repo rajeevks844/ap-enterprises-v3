@@ -2096,8 +2096,8 @@ async function handleApi(req, res, urlObj) {
     db.prepare('DELETE FROM users WHERE user_id = ?').run(usr.user_id);
     logSecurityEvent(db, { event: 'account_deleted', actorId: usr.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Self-deleted account (deleteData=${deleteData})` });
     const clearCookies = [
-      `ap_access=; HttpOnly; Path=/; Max-Age=0; SameSite=Lax`,
-      `ap_refresh=; HttpOnly; Path=/api/auth; Max-Age=0; SameSite=Lax`
+      cookieStr('ap_refresh', '', { httpOnly: true, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 }),
+      cookieStr('ap_csrf', '', { httpOnly: false, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 })
     ];
     return sendJson(res, 200, { ok: true, message: 'Your account and selected data have been permanently deleted.' }, clearCookies);
   }

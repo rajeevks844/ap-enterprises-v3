@@ -81,6 +81,9 @@ window.APPage = (() => {
       </div>
     `;
     bindShell();
+    if (window.APAuth && typeof window.APAuth.renderNavAuthState === 'function') {
+      window.APAuth.renderNavAuthState();
+    }
   }
 
   function showGate(boxId, title, desc) {

@@ -914,16 +914,6 @@
         }, 120);
       });
     }
-    footerEl.querySelectorAll('[data-auth-trigger]').forEach((btn) => {
-      if (btn.dataset.authBound === '1') return;
-      btn.dataset.authBound = '1';
-      btn.addEventListener('click', (e) => {
-        e.preventDefault();
-        if (window.APAuth && window.APAuth.openAuthModal) {
-          window.APAuth.openAuthModal(btn.getAttribute('data-auth-trigger') || 'login');
-        }
-      });
-    });
   }
 
   function ensureSharedTechFooter() {

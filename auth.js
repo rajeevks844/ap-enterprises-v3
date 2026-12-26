@@ -121,6 +121,7 @@
 
   let inMemoryAccessToken = '';
   let isClearingSession = false;
+  let authEpoch = 0;
   function getCookie(name) {
     try {
       const m = document.cookie.match(new RegExp('(?:^|; )' + name + '=([^;]*)'));
@@ -179,6 +180,7 @@
   }
 
   function setSession(user, token = '') {
+    authEpoch += 1;
     inMemoryAccessToken = token || user.token || inMemoryAccessToken || '';
     const payload = {
       userId: user.userId,
@@ -203,16 +205,21 @@
   function clearSession(skipRemoteLogout = false) {
     if (isClearingSession) return;
     isClearingSession = true;
+    authEpoch += 1;
     const hadSession = Boolean(safeStorageGet(localStorage, SESSION_KEY) || safeStorageGet(sessionStorage, SESSION_KEY) || inMemoryAccessToken);
+    const hadCsrf = Boolean(getCookie('ap_csrf'));
+    const csrfHeaders = getCsrfHeaders();
     inMemoryAccessToken = '';
     safeStorageRemove(localStorage, SESSION_KEY);
     safeStorageRemove(sessionStorage, SESSION_KEY);
-    if (!skipRemoteLogout && hadSession && hasLiveBackend()) {
+    try { document.cookie = 'ap_csrf=; Path=/; Max-Age=0; SameSite=Lax'; } catch {}
+    if (!skipRemoteLogout && (hadSession || hadCsrf) && hasLiveBackend()) {
       try {
         fetch(`${resolveBackendUrl()}/api/auth/logout`, {
           method: 'POST',
           credentials: 'include',
-          headers: getCsrfHeaders()
+          keepalive: true,
+          headers: csrfHeaders
         }).catch(() => {});
       } catch {}
     }
@@ -271,6 +278,7 @@
 
   async function trySilentRefresh() {
     if (!hasLiveBackend()) return false;
+    const epoch = authEpoch;
     try {
       const res = await fetch(`${resolveBackendUrl()}/api/auth/refresh`, {
         method: 'POST',
@@ -279,6 +287,7 @@
       });
       if (!res.ok) return false;
       const data = await res.json().catch(() => ({}));
+      if (epoch !== authEpoch) return false;
       if (data.token) inMemoryAccessToken = data.token;
       if (data.user) {
         setSession(data.user, data.token || '');
@@ -1777,18 +1786,20 @@
 
   function initNavAuth() {
     ensureAuthModal();
-    document.querySelectorAll('[data-auth-trigger], #navAuthBtn').forEach((btn) => {
-      if (btn.dataset.apAuthBound) return;
-      btn.dataset.apAuthBound = '1';
-      btn.addEventListener('click', (e) => {
+    if (document.documentElement.dataset.apNavAuthDelegated !== '1') {
+      document.documentElement.dataset.apNavAuthDelegated = '1';
+      document.addEventListener('click', (e) => {
+        const btn = e.target && e.target.closest ? e.target.closest('[data-auth-trigger], #navAuthBtn') : null;
+        if (!btn) return;
         e.preventDefault();
         if (getSession()) {
           clearSession(false);
+          closeAuthModal();
           return;
         }
         openAuthModal(btn.getAttribute('data-auth-trigger') || 'login');
       });
-    });
+    }
     renderNavAuthState();
   }
 
@@ -1996,6 +2007,7 @@
   const readyPromise = new Promise((resolve) => { readyResolve = resolve; });
 
   async function probeAndRestoreSession() {
+    const startEpoch = authEpoch;
     try {
       const hRes = await fetch(`${resolveBackendUrl()}/api/health`, { cache: 'no-store' });
       backendConfirmed = hRes.ok;
@@ -2003,7 +2015,7 @@
       backendConfirmed = false;
     }
 
-    if (backendConfirmed) {
+    if (backendConfirmed && startEpoch === authEpoch) {
       const hasLocalOrCookie = Boolean(getSession() || getCookie('ap_csrf') || inMemoryAccessToken);
       if (hasLocalOrCookie) {
         try {
@@ -2014,8 +2026,16 @@
             headers: meHeaders,
             cache: 'no-store'
           });
+          if (startEpoch !== authEpoch) {
+            if (readyResolve) { readyResolve(getSession()); readyResolve = null; }
+            return;
+          }
           if (meRes.ok) {
             const data = await meRes.json().catch(() => ({}));
+            if (startEpoch !== authEpoch) {
+              if (readyResolve) { readyResolve(getSession()); readyResolve = null; }
+              return;
+            }
             if (data.ok && data.user) {
               setSession(data.user, data.token || '');
             } else if (getSession()) {
@@ -2152,6 +2172,8 @@
     isAdmin,
     isSuperAdmin,
     clearSession,
+    initNavAuth,
+    renderNavAuthState,
     maskPhone,
     openAuthModal,
     closeAuthModal,
