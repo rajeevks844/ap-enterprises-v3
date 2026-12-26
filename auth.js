@@ -987,6 +987,37 @@
     });
 
     document.getElementById('apAdmMgrList').addEventListener('click', async (e) => {
+      const editBtn = e.target.closest('[data-edit-adm]');
+      if (editBtn) {
+        const id = editBtn.getAttribute('data-edit-adm');
+        const panel = document.getElementById(`apAdmEdit-${id}`);
+        if (panel) panel.style.display = panel.style.display === 'none' ? 'block' : 'none';
+        return;
+      }
+      const saveBtn = e.target.closest('[data-save-adm]');
+      if (saveBtn) {
+        const id = saveBtn.getAttribute('data-save-adm');
+        const panel = document.getElementById(`apAdmEdit-${id}`);
+        const msg = document.getElementById('apAdmMgrMsg');
+        const permissions = Array.from(panel.querySelectorAll('input[type="checkbox"]:checked')).map((el) => el.value);
+        const email = panel.querySelector('.adm-ed-email').value.trim();
+        const role = panel.querySelector('.adm-ed-role').value;
+        try {
+          const s = getSession();
+          await apiRequest(`/api/rma/admin/accounts/${encodeURIComponent(id)}`, {
+            method: 'PATCH',
+            headers: s && s.token ? { Authorization: `Bearer ${s.token}` } : {},
+            body: JSON.stringify({ email, role, permissions })
+          });
+          msg.className = 'ap-auth-msg success';
+          msg.textContent = `✅ Updated permissions for ${id}!`;
+          renderAdminListInModal();
+        } catch (ex) {
+          msg.className = 'ap-auth-msg error';
+          msg.textContent = ex.message || 'Failed to update permissions.';
+        }
+        return;
+      }
       const btn = e.target.closest('[data-del-adm]');
       if (!btn) return;
       const id = btn.getAttribute('data-del-adm');
@@ -1001,18 +1032,42 @@
     const list = await listAdminAccounts();
     const box = document.getElementById('apAdmMgrList');
     if (!box) return;
+    const ALL = [
+      ['rma', '🔧 RMA'],
+      ['site_content', '🎨 Site Content'],
+      ['clients', '👥 Clients'],
+      ['offers', '📨 Offers'],
+      ['enquiries', '📩 Enquiries']
+    ];
     box.innerHTML = list.map((a) => {
-      const pTags = (a.permissions || []).map((p) => `<span style="display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(2,132,199,.14);color:#38bdf8;font-size:10px;font-weight:800;margin-right:3px">${esc(p)}</span>`).join('');
+      const curPerms = Array.isArray(a.permissions) ? a.permissions : [];
+      const pTags = curPerms.map((p) => `<span style="display:inline-block;padding:1px 6px;border-radius:999px;background:rgba(2,132,199,.14);color:#38bdf8;font-size:10px;font-weight:800;margin-right:3px">${esc(p)}</span>`).join('');
+      const editHtml = a.isMain ? '' : `
+        <div id="apAdmEdit-${esc(a.adminId)}" style="display:none;width:100%;margin-top:8px;padding:10px;border-radius:10px;background:rgba(15,23,42,.38);border:1px solid rgba(56,189,248,.3)">
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+            <input class="ap-auth-input adm-ed-email" type="email" value="${esc(a.email || '')}" placeholder="staff@gmail.com" style="padding:7px 9px;font-size:12px" />
+            <select class="ap-auth-input adm-ed-role" style="padding:7px 9px;font-size:12px">
+              <option value="subadmin"${a.role === 'subadmin' ? ' selected' : ''}>Sub Admin</option>
+              <option value="superadmin"${a.role === 'superadmin' ? ' selected' : ''}>Super Admin</option>
+              <option value="viewer"${a.role === 'viewer' ? ' selected' : ''}>Viewer</option>
+            </select>
+          </div>
+          <div style="display:flex;flex-wrap:wrap;gap:9px;font-size:12px;font-weight:700;margin-bottom:8px">
+            ${ALL.map(([k, lbl]) => `<label style="display:inline-flex;align-items:center;gap:4px;cursor:pointer"><input type="checkbox" value="${k}"${curPerms.includes(k) ? ' checked' : ''}> ${lbl}</label>`).join('')}
+          </div>
+          <button type="button" data-save-adm="${esc(a.adminId)}" class="ap-auth-submit" style="margin:0;padding:7px 14px;font-size:12px;width:auto">💾 Save Permissions</button>
+        </div>`;
       return `
       <div class="ap-adm-row" style="flex-wrap:wrap">
-        <div>
+        <div style="flex:1;min-width:190px">
           <strong class="ap-adm-id">${esc(a.adminId)}</strong>
           <span class="ap-adm-meta">${esc(a.label)} (${esc(a.role)})</span>
           ${a.isMain ? '<span class="ap-adm-main">MAIN</span>' : ''}
           ${a.email ? `<div style="font-size:11.5px;opacity:.82;margin-top:2px">✉️ ${esc(a.email)}</div>` : ''}
           ${a.role !== 'superadmin' && pTags ? `<div style="margin-top:4px">${pTags}</div>` : ''}
         </div>
-        ${a.isMain ? '' : `<button type="button" data-del-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.14);color:#ef4444;font-size:11.5px;font-weight:800;cursor:pointer">Delete</button>`}
+        ${a.isMain ? '' : `<div style="display:flex;gap:6px"><button type="button" data-edit-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.45);background:rgba(2,132,199,.14);color:#38bdf8;font-size:11.5px;font-weight:800;cursor:pointer">✏️ Perms</button><button type="button" data-del-adm="${esc(a.adminId)}" style="padding:5px 10px;border-radius:8px;border:1px solid rgba(239,68,68,.45);background:rgba(239,68,68,.14);color:#ef4444;font-size:11.5px;font-weight:800;cursor:pointer">Delete</button></div>`}
+        ${editHtml}
       </div>`;
     }).join('');
   }

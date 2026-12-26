@@ -99,6 +99,7 @@
       bar.innerHTML = `
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
+        <a class="ap-qb-btn${isAct('live-dashboard.html')}" href="./live-dashboard.html">📡 Live</a>
         ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA Dashboard</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients Group</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>` : ''}

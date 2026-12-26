@@ -240,6 +240,58 @@ function recordChangeLog({ actorId, actorName, entityType, entityId, action, sum
   }
 }
 
+const liveVisitors = new Map();
+function trackLiveVisitor(req, auth, pathLabel = '') {
+  try {
+    const ip = getClientIp(req);
+    const key = auth ? `${auth.type}:${auth.sub}` : `guest:${ip}`;
+    liveVisitors.set(key, {
+      id: auth ? auth.sub : ip.replace(/(\d+)\.(\d+)$/, '*.*'),
+      name: auth ? (auth.label || auth.name || auth.sub) : 'Website Visitor',
+      role: auth ? auth.type : 'guest',
+      lastPath: String(pathLabel || '').slice(0, 60),
+      lastSeen: Date.now()
+    });
+    if (liveVisitors.size > 500) {
+      const oldest = liveVisitors.keys().next().value;
+      if (oldest) liveVisitors.delete(oldest);
+    }
+  } catch {}
+}
+
+function upsertClientAuto({ name, email, phone, company, groupTag, notes, source, createdBy }) {
+  try {
+    const cleanName = String(name || '').trim();
+    const cleanEmail = String(email || '').trim().toLowerCase();
+    const cleanPhone = String(phone || '').trim();
+    const phoneNorm = normalizePhone(cleanPhone);
+    if (!cleanName && !cleanEmail && phoneNorm.length < 10) return;
+    let existing = null;
+    if (cleanEmail && isValidEmail(cleanEmail)) {
+      existing = db.prepare("SELECT id FROM clients WHERE email != '' AND LOWER(email) = ?").get(cleanEmail);
+    }
+    if (!existing && phoneNorm.length >= 10) {
+      existing = db.prepare("SELECT id FROM clients WHERE REPLACE(REPLACE(REPLACE(phone, ' ', ''), '-', ''), '+91', '') LIKE ?").get(`%${phoneNorm}`);
+    }
+    if (existing) return;
+    db.prepare(`
+      INSERT INTO clients (name, company, email, phone, group_tag, notes, source, created_by, thank_you_sent)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, 0)
+    `).run(
+      cleanName || cleanEmail || cleanPhone,
+      String(company || '').trim(),
+      cleanEmail && isValidEmail(cleanEmail) ? cleanEmail : '',
+      cleanPhone,
+      String(groupTag || 'new').trim() || 'new',
+      String(notes || 'Auto-synced from RMA / Portal').trim(),
+      String(source || 'rma').trim(),
+      String(createdBy || 'auto-sync').trim()
+    );
+  } catch (err) {
+    console.error('[clients] auto-sync failed:', err.message);
+  }
+}
+
 // ── Session & Auth Helpers ──
 function issueSession(subject, type) {
   const perms = type === 'admin' ? parseAdminPerms(subject.permissions_json, subject.role) : [];
@@ -544,6 +596,10 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 403, { error: 'CSRF validation failed. Please refresh and retry.' });
   }
 
+  if (!p.startsWith('/api/health') && p !== '/metrics') {
+    trackLiveVisitor(req, getAuthPayload(req), p);
+  }
+
   // ── KUBERNETES PROBES & HEALTH ──
   if (m === 'GET' && p === '/api/health/live') {
     return sendJson(res, 200, { ok: true, status: 'alive', uptimeSec: Math.round(process.uptime()) });
@@ -625,6 +681,109 @@ async function handleApi(req, res, urlObj) {
         auditLogsTotal
       },
       role: auth.role
+    });
+  }
+
+  // ── ALL REGISTERED USERS (WITH EMAIL) + 5s AUTO-REFRESH LIVE DASHBOARD API ──
+  if (m === 'GET' && p === '/api/admin/users') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const rows = db.prepare(`
+      SELECT u.user_id, u.name, u.email, u.phone, u.phone_verified, u.created_at,
+             (SELECT COUNT(*) FROM rmas r WHERE r.user_id = u.user_id OR (LENGTH(u.phone_norm) = 10 AND r.phone_norm = u.phone_norm)) AS rma_count
+      FROM users u
+      ORDER BY u.created_at DESC
+    `).all();
+    return sendJson(res, 200, {
+      ok: true,
+      total: rows.length,
+      users: rows.map((u) => ({
+        userId: u.user_id,
+        name: u.name,
+        email: u.email,
+        phone: u.phone || '',
+        verified: Boolean(u.phone_verified),
+        rmaCount: Number(u.rma_count || 0),
+        createdAt: u.created_at
+      }))
+    });
+  }
+
+  if (m === 'GET' && p === '/api/admin/live-dashboard') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    const now = Date.now();
+    const activeList = [];
+    for (const [k, v] of liveVisitors.entries()) {
+      if (now - v.lastSeen > 120_000) liveVisitors.delete(k);
+      else activeList.push({ ...v, idleSec: Math.round((now - v.lastSeen) / 1000) });
+    }
+    activeList.sort((a, b) => b.lastSeen - a.lastSeen);
+
+    const dbOk = pgStore.isEnabled() ? await pgStore.healthCheck() : true;
+    const cacheStatus = cache.getStatus();
+    const ints = getStore('integrations', {});
+    const smtpConfigured = Boolean(resolveSmtpConfig(ints.smtp, config.smtp));
+    const mem = process.memoryUsage();
+    const today = new Date().toISOString().split('T')[0];
+
+    const rmaRows = db.prepare('SELECT status, COUNT(*) as cnt FROM rmas GROUP BY status').all();
+    const byStatus = { received: 0, diagnosed: 0, repairing: 0, quality: 0, ready: 0, delivered: 0 };
+    let rmaTotal = 0;
+    for (const r of rmaRows) { byStatus[r.status] = Number(r.cnt || 0); rmaTotal += Number(r.cnt || 0); }
+    const rmaPending = byStatus.received + byStatus.diagnosed + byStatus.repairing + byStatus.quality;
+    const rmaToday = Number((db.prepare('SELECT COUNT(*) as c FROM rmas WHERE created_at = ?').get(today) || {}).c || 0);
+    const recentRmas = db.prepare('SELECT rma_id, customer_name, phone, email, device_type, brand, serial_number, status, created_at, updated_at_ms FROM rmas ORDER BY updated_at_ms DESC LIMIT 20').all()
+      .map((r) => ({
+        rmaId: r.rma_id, customerName: r.customer_name, phone: r.phone, email: r.email || '',
+        deviceType: r.device_type, brand: r.brand || '', serialNumber: r.serial_number || '',
+        status: r.status, createdAt: r.created_at, updatedAt: r.updated_at_ms
+      }));
+
+    const users = db.prepare(`
+      SELECT u.user_id, u.name, u.email, u.phone, u.phone_verified, u.created_at,
+             (SELECT COUNT(*) FROM rmas r WHERE r.user_id = u.user_id OR (LENGTH(u.phone_norm) = 10 AND r.phone_norm = u.phone_norm)) AS rma_count
+      FROM users u ORDER BY u.created_at DESC LIMIT 200
+    `).all().map((u) => ({
+      userId: u.user_id, name: u.name, email: u.email, phone: u.phone || '',
+      verified: Boolean(u.phone_verified), rmaCount: Number(u.rma_count || 0), createdAt: u.created_at
+    }));
+    const clientsTotal = Number((db.prepare('SELECT COUNT(*) as c FROM clients').get() || {}).c || 0);
+    const recentClients = db.prepare('SELECT id, name, company, email, phone, group_tag, source, created_at FROM clients ORDER BY id DESC LIMIT 12').all();
+    const enquiriesNew = Number((db.prepare("SELECT COUNT(*) as c FROM contacts WHERE status = 'new'").get() || {}).c || 0);
+    const enquiriesTotal = Number((db.prepare('SELECT COUNT(*) as c FROM contacts').get() || {}).c || 0);
+    const recentEnquiries = db.prepare('SELECT id, name, email, phone, service, status, created_at FROM contacts ORDER BY id DESC LIMIT 10').all();
+    const recentLogs = db.prepare('SELECT id, actor_name, entity_type, action, summary, created_at FROM admin_change_logs ORDER BY id DESC LIMIT 10').all();
+
+    return sendJson(res, 200, {
+      ok: true,
+      serverTime: new Date().toISOString(),
+      active: {
+        totalOnline: activeList.length,
+        adminsOnline: activeList.filter((x) => x.role === 'admin').length,
+        customersOnline: activeList.filter((x) => x.role === 'user').length,
+        guestsOnline: activeList.filter((x) => x.role === 'guest').length,
+        sessions: activeList.slice(0, 30)
+      },
+      stats: {
+        rmaTotal, rmaPending, rmaToday, rmaByStatus: byStatus,
+        usersTotal: users.length,
+        clientsTotal,
+        enquiriesNew, enquiriesTotal
+      },
+      recentRmas,
+      users,
+      recentClients,
+      recentEnquiries,
+      recentLogs,
+      health: {
+        status: dbOk && !isDraining ? 'healthy' : 'degraded',
+        db: pgStore.isEnabled() ? (dbOk ? 'postgresql:ok' : 'postgresql:down') : 'sqlite:ok',
+        cache: cacheStatus,
+        smtpConfigured,
+        uptimeSec: Math.round(process.uptime()),
+        memoryRssMb: Math.round((mem.rss || 0) / 1048576)
+      }
     });
   }
 
@@ -2795,39 +2954,71 @@ async function handleApi(req, res, urlObj) {
     const customerName = String(body.customerName || '').trim();
     const phone = String(body.phone || '').trim();
     const phoneNorm = normalizePhone(phone);
-    const email = String(body.email || '').trim();
-    const deviceType = String(body.deviceType || '').trim();
-    const brand = String(body.brand || '').trim();
-    const serialNumber = String(body.serialNumber || '').trim();
-    const problem = String(body.problem || '').trim();
+    const email = String(body.email || auth.email || '').trim().toLowerCase();
     const preferredContact = String(body.preferredContact || 'whatsapp').trim();
 
-    if (!customerName || phoneNorm.length < 10 || !deviceType || !problem) {
+    const rawDevices = Array.isArray(body.devices) && body.devices.length
+      ? body.devices
+      : [{
+          deviceType: body.deviceType,
+          brand: body.brand,
+          serialNumber: body.serialNumber,
+          problem: body.problem
+        }];
+    const validDevices = rawDevices
+      .map((d) => ({
+        deviceType: String(d.deviceType || '').trim(),
+        brand: String(d.brand || '').trim(),
+        serialNumber: String(d.serialNumber || '').trim(),
+        problem: String(d.problem || '').trim()
+      }))
+      .filter((d) => d.deviceType && d.problem);
+
+    if (!customerName || phoneNorm.length < 10 || !validDevices.length) {
       return sendJson(res, 400, { error: 'Customer name, 10-digit phone, device type, and problem are required.' });
     }
-    const rmaId = nextRmaId();
-    const userId = auth.type === 'user' ? auth.sub : `USER-${rmaId.slice(-3)}`;
     const createdAt = new Date().toISOString().split('T')[0];
     const updatedAtMs = Date.now();
-    db.prepare(`
-      INSERT INTO rmas (
-        rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
-        problem, preferred_contact, status, technician, estimated_days, repair_cost, notes, created_at, updated_at_ms
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', '', 0, 0, 'Device received. Awaiting initial inspection.', ?, ?)
-    `).run(rmaId, userId, customerName, phone, phoneNorm, email, deviceType, brand, serialNumber, problem, preferredContact, createdAt, updatedAtMs);
+    const createdRmas = [];
+    let primaryUserId = '';
+    for (const d of validDevices) {
+      const rmaId = nextRmaId();
+      const userId = auth.type === 'user' ? auth.sub : `USER-${rmaId.slice(-3)}`;
+      primaryUserId = userId;
+      db.prepare(`
+        INSERT INTO rmas (
+          rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
+          problem, preferred_contact, status, technician, estimated_days, repair_cost, notes, created_at, updated_at_ms
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', '', 0, 0, 'Device received. Awaiting initial inspection.', ?, ?)
+      `).run(rmaId, userId, customerName, phone, phoneNorm, email, d.deviceType, d.brand, d.serialNumber, d.problem, preferredContact, createdAt, updatedAtMs);
+      createdRmas.push(mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId), true));
+    }
 
-    const rma = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId));
+    // Automatically sync customer into Clients Group (deduplicated by email/phone)
+    upsertClientAuto({
+      name: customerName,
+      email,
+      phone,
+      groupTag: 'new',
+      notes: `Auto-synced from RMA ${createdRmas.map((x) => x.rmaId).join(', ')}`,
+      source: 'rma',
+      createdBy: auth.sub
+    });
+
+    const first = createdRmas[0];
+    const summaryText = createdRmas.map((x) => `${x.rmaId} (${x.deviceType} ${x.brand || ''})`).join(', ');
     const notifications = await dispatchOptionalAlerts(
-      `🆕 New RMA Registered: ${rmaId}\nCustomer: ${customerName} (${phone})\nEmail: ${email || 'N/A'}\nDevice: ${deviceType} ${brand}\nIssue: ${problem}`,
-      { subject: `New RMA ${rmaId} — ${customerName} (${deviceType})`, replyTo: isValidEmail(email) ? email : undefined }
+      `🆕 New RMA Registered (${createdRmas.length} device(s)): ${summaryText}\nCustomer: ${customerName} (${phone})\nEmail: ${email || 'N/A'}`,
+      { subject: `New RMA ${first.rmaId}${createdRmas.length > 1 ? ` +${createdRmas.length - 1}` : ''} — ${customerName}`, replyTo: isValidEmail(email) ? email : undefined }
     );
     return sendJson(res, 201, {
       ok: true,
-      rmaId,
-      userId,
-      rma,
-      whatsappUrl: buildWhatsAppUrl(rma),
-      adminWhatsappUrl: `https://wa.me/919891375767?text=${encodeURIComponent(`New RMA Registered: ${rmaId} by ${customerName} (${phone}) - ${deviceType}`)}`,
+      rmaId: first.rmaId,
+      userId: primaryUserId,
+      rma: first,
+      rmas: createdRmas,
+      whatsappUrl: buildWhatsAppUrl(first),
+      adminWhatsappUrl: `https://wa.me/919891375767?text=${encodeURIComponent(`New RMA Registered: ${summaryText} by ${customerName} (${phone})`)}`,
       notifications
     });
   }
@@ -2960,6 +3151,16 @@ async function handleApi(req, res, urlObj) {
       const rmaObj = mapRmaRow(db.prepare('SELECT * FROM rmas WHERE rma_id = ?').get(rmaId), true);
       createdRmas.push(rmaObj);
     }
+
+    upsertClientAuto({
+      name: customerName,
+      email,
+      phone,
+      groupTag: 'new',
+      notes: `Auto-synced from receiving desk (${batchRef}): ${createdRmas.map((r) => r.rmaId).join(', ')}`,
+      source: 'rma-desk',
+      createdBy: auth.adminId || auth.sub
+    });
 
     recordChangeLog({
       actorId: auth.adminId || auth.sub,

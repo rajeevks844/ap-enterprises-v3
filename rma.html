@@ -350,12 +350,16 @@ footer span{color:#e74c3c}
           <div class="rma-form-group"><label class="rma-label" for="reg-brand">Brand / Model</label><input class="rma-input" id="reg-brand" placeholder="e.g. Cisco SG200-26P" type="text" maxlength="80"></div>
           <div class="rma-form-group"><label class="rma-label" for="reg-serial">Serial Number</label><div style="display:flex;gap:6px"><input class="rma-input" id="reg-serial" placeholder="Device Serial No." type="text" maxlength="60" style="flex:1"><button type="button" class="btn-sm btn-cms" id="regSerialScanBtn" style="padding:0 11px;white-space:nowrap">📷 Scan</button></div></div>
           <div class="rma-form-group full"><label class="rma-label" for="reg-problem">Problem Description *</label><textarea class="rma-input" id="reg-problem" placeholder="Describe the issue in detail..." rows="3" maxlength="1000"></textarea></div>
+          <div class="rma-form-group full" id="regExtraDevices" style="display:grid;gap:10px"></div>
           <div class="rma-form-group"><label class="rma-label" for="reg-contact">Preferred Contact</label>
             <select class="rma-input" id="reg-contact"><option>WhatsApp</option><option>Phone Call</option><option>Email</option></select>
           </div>
           <div class="rma-form-group" style="justify-content:flex-end">
             <label class="rma-label">&nbsp;</label>
-            <button type="button" class="rma-submit" id="reg-btn"><span id="reg-btn-txt">Register RMA 📋</span></button>
+            <div style="display:flex;gap:8px;flex-wrap:wrap">
+              <button type="button" class="btn-sm btn-edit" id="regAddDeviceBtn" style="padding:10px 14px">➕ Add Another Device</button>
+              <button type="button" class="rma-submit" id="reg-btn" style="margin-top:0"><span id="reg-btn-txt">Register RMA 📋</span></button>
+            </div>
           </div>
         </div>
         </div>
@@ -765,12 +769,12 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261226v17" defer></script>
+<script src="./auth.js?v=20261226v18" defer></script>
 <script src="./site-data.js?v=20261226v17" defer></script>
 <script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261225v12" defer></script>
-<script src="./quick-nav.js?v=20261226v17" defer></script>
-<script src="./festive-fx.js?v=20261226v17" defer></script>
+<script src="./quick-nav.js?v=20261226v18" defer></script>
+<script src="./festive-fx.js?v=20261226v18" defer></script>
 <script src="./pwa-install.js?v=20261226v17" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
@@ -1009,6 +1013,14 @@ async function registerRMA() {
   btn.disabled = true;
   txt.textContent = 'Registering…';
 
+  const extraRows = Array.from(document.querySelectorAll('#regExtraDevices .reg-extra-row')).map((row) => ({
+    deviceType: row.querySelector('.re-type').value,
+    brand: row.querySelector('.re-brand').value.trim(),
+    serialNumber: row.querySelector('.re-serial').value.trim(),
+    problem: row.querySelector('.re-prob').value.trim()
+  })).filter((d) => d.deviceType && d.problem);
+  const devices = [{ deviceType: device, brand, serialNumber: serial, problem }, ...extraRows];
+
   if (window.APAuth && window.APAuth.hasLiveBackend()) {
     try {
       const headers = { 'Content-Type': 'application/json', ...(window.APAuth.getCsrfHeaders ? window.APAuth.getCsrfHeaders() : {}) };
@@ -1017,17 +1029,19 @@ async function registerRMA() {
         method: 'POST',
         credentials: 'include',
         headers,
-        body: JSON.stringify({ customerName: name, phone, email, deviceType: device, brand, serialNumber: serial, problem, preferredContact: contact })
+        body: JSON.stringify({ customerName: name, phone, email, deviceType: device, brand, serialNumber: serial, problem, preferredContact: contact, devices })
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || 'Registration failed');
-      const rmaObj = data.rma || { rmaId: data.rmaId, userId: data.userId, customerName: name, phone, email, deviceType: device, brand, status: 'received', notes: 'Device received.' };
+      const rmaList = Array.isArray(data.rmas) && data.rmas.length ? data.rmas : [data.rma || { rmaId: data.rmaId, userId: data.userId, customerName: name, phone, email, deviceType: device, brand, status: 'received', notes: 'Device received.' }];
+      const rmaIdsText = rmaList.map((x) => x.rmaId).join(', ');
+      const rmaObj = rmaList[0];
       if (window.APNotify && session.isAdmin) {
         window.APNotify.push({
           rmaId: data.rmaId,
-          title: `New RMA • ${data.rmaId}`,
-          message: `${device} registered by ${name} (${phone})`,
-          channels: 'WhatsApp + SMTP + Telegram Dispatched'
+          title: `New RMA • ${rmaIdsText}`,
+          message: `${rmaList.length} device(s) registered by ${name} (${phone})`,
+          channels: 'Auto-synced to Clients Group + Alerts'
         });
       }
       const n = data.notifications || {};
@@ -1036,9 +1050,9 @@ async function registerRMA() {
       if (n.adminWhatsappSent) autoStatus.push('Admin WhatsApp Sent');
       if (n.gmailSent) autoStatus.push('Email Sent');
       if (n.telegramSent) autoStatus.push('Telegram Sent');
-      const adminWpHref = data.adminWhatsappUrl || `https://wa.me/919891375767?text=${encodeURIComponent('New RMA Registered: ' + data.rmaId + ' by ' + name + ' (' + phone + ') - ' + device)}`;
+      const adminWpHref = data.adminWhatsappUrl || `https://wa.me/919891375767?text=${encodeURIComponent('New RMA Registered: ' + rmaIdsText + ' by ' + name + ' (' + phone + ')')}`;
       msg.className = 'rma-msg success';
-      msg.innerHTML = `✅ RMA Registered! <strong>RMA ID: ${esc(data.rmaId)}</strong> | <strong>User ID: ${esc(data.userId)}</strong>
+      msg.innerHTML = `✅ ${rmaList.length} Device(s) Registered! <strong>RMA ID(s): ${esc(rmaIdsText)}</strong> | <strong>User ID: ${esc(data.userId)}</strong>
         ${autoStatus.length ? `<div style="font-size:12px;margin-top:4px;color:var(--green);font-weight:700">✓ ${esc(autoStatus.join(' • '))}</div>` : ''}
         <div class="notify-action-bar">
           <a class="btn-wp" href="${esc(data.whatsappUrl || buildWhatsAppUrl(rmaObj))}" target="_blank" rel="noopener noreferrer">💬 Customer WhatsApp (${esc(phone)})</a>
@@ -1046,6 +1060,8 @@ async function registerRMA() {
           <a class="btn-gmail" href="${esc(buildMailtoUrl(rmaObj))}">✉️ Gmail Copy</a>
         </div>`;
       ['reg-brand','reg-serial','reg-problem'].forEach(id => document.getElementById(id).value = '');
+      const extraWrap = document.getElementById('regExtraDevices');
+      if (extraWrap) extraWrap.innerHTML = '';
       if (!session || session.isAdmin) ['reg-name','reg-phone','reg-email'].forEach(id => document.getElementById(id).value = '');
       document.getElementById('reg-device').selectedIndex = 0;
       await renderPortalView();
@@ -2056,6 +2072,29 @@ window.addEventListener('DOMContentLoaded', async () => {
   };
   document.getElementById('trackScanBtn')?.addEventListener('click', () => openScanInto(document.getElementById('track-id'), trackRMA));
   document.getElementById('regSerialScanBtn')?.addEventListener('click', () => openScanInto(document.getElementById('reg-serial')));
+  let regExtraCount = 1;
+  document.getElementById('regAddDeviceBtn')?.addEventListener('click', () => {
+    const wrap = document.getElementById('regExtraDevices');
+    if (!wrap) return;
+    const n = ++regExtraCount;
+    const row = document.createElement('div');
+    row.className = 'reg-extra-row';
+    row.style.cssText = 'padding:12px;border-radius:12px;border:1px solid var(--border);background:var(--panel-soft);display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;align-items:end';
+    row.innerHTML = `
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Device #${n} Type *</label>
+        <select class="rma-input re-type"><option>Cisco Switch</option><option>Router</option><option>Access Point</option><option>CCTV Camera</option><option>DVR</option><option>NVR</option><option>Laptop</option><option>Desktop</option><option>Motherboard</option><option>UPS / SMPS</option><option>Printer</option><option>Other</option></select>
+      </div>
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Brand / Model</label><input class="rma-input re-brand" type="text" placeholder="e.g. Hikvision 8CH"></div>
+      <div class="rma-form-group" style="margin:0"><label class="rma-label">Serial Number</label>
+        <div style="display:flex;gap:5px"><input class="rma-input re-serial" type="text" placeholder="Serial No." style="flex:1"><button type="button" class="btn-sm btn-cms re-scan" style="padding:0 10px">📷</button></div>
+      </div>
+      <div class="rma-form-group" style="margin:0;grid-column:1/-1"><label class="rma-label">Problem Description *</label>
+        <div style="display:flex;gap:6px"><input class="rma-input re-prob" type="text" placeholder="Describe fault…" style="flex:1"><button type="button" class="btn-sm re-rm" style="background:rgba(220,38,38,.14);color:#ef4444;border:1px solid rgba(220,38,38,.35);padding:0 10px">🗑️</button></div>
+      </div>`;
+    row.querySelector('.re-scan').addEventListener('click', () => openScanInto(row.querySelector('.re-serial')));
+    row.querySelector('.re-rm').addEventListener('click', () => row.remove());
+    wrap.appendChild(row);
+  });
 
   // ── Printable Receiving Slip PDF Generator ──
   let lastBulkBatch = null;

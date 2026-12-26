@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Live Dashboard (5s Auto-Refresh) | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .ld-dot {
+      display: inline-block; width: 10px; height: 10px; border-radius: 50%;
+      background: #22c55e; box-shadow: 0 0 0 0 rgba(34,197,94,.7);
+      animation: ldPulse 1.6s infinite; margin-right: 6px;
+    }
+    @keyframes ldPulse { 0% { box-shadow: 0 0 0 0 rgba(34,197,94,.7); } 70% { box-shadow: 0 0 0 9px rgba(34,197,94,0); } 100% { box-shadow: 0 0 0 0 rgba(34,197,94,0); } }
+    .ld-kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 16px; }
+    .ld-kpi {
+      padding: 14px 15px; border-radius: 16px; border: 1px solid var(--pg-border);
+      background: var(--pg-panel); box-shadow: var(--pg-shadow);
+      transition: transform .16s ease;
+    }
+    .ld-kpi:hover { transform: translateY(-2px); }
+    .ld-kpi span { display: block; font-size: 10.5px; font-weight: 800; color: var(--pg-muted); text-transform: uppercase; letter-spacing: .6px; }
+    .ld-kpi strong { display: block; font-family: 'Rajdhani', sans-serif; font-size: 30px; color: var(--pg-blue); line-height: 1.1; margin-top: 2px; }
+    .ld-kpi.green strong { color: var(--pg-green); }
+    .ld-kpi.amber strong { color: #f59e0b; }
+    .ld-two { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-bottom: 16px; }
+    .ld-table-wrap { overflow-x: auto; max-height: 360px; overflow-y: auto; }
+    .ld-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .ld-table th { text-align: left; padding: 8px 9px; border-bottom: 2px solid var(--pg-border); font-size: 11px; text-transform: uppercase; color: var(--pg-muted); position: sticky; top: 0; background: var(--pg-panel); }
+    .ld-table td { padding: 8px 9px; border-bottom: 1px solid var(--pg-border); vertical-align: top; }
+    .ld-list { display: grid; gap: 7px; max-height: 300px; overflow-y: auto; }
+    .ld-item { padding: 9px 11px; border-radius: 11px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 12.5px; }
+    @media (max-width: 860px) { .ld-two { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div id="ldGate" style="display:none"></div>
+    <div id="ldMain" style="display:none">
+      <div class="pg-hero">
+        <div>
+          <span class="pg-kicker"><span class="ld-dot"></span>Real-Time Operations Console</span>
+          <h1>📡 Live Dashboard</h1>
+          <p>Auto-refreshes every <strong>5 seconds</strong> — live active users, new RMAs, all registered users with Gmail, enquiries, auto-synced clients &amp; system health.</p>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <span class="pg-badge ok" id="ldTimerBadge">Next refresh in 5s</span>
+          <button type="button" class="pg-btn pg-btn-ghost pg-btn-sm" id="ldPauseBtn" style="color:#fff;background:rgba(255,255,255,.12);border-color:rgba(255,255,255,.28)">⏸ Pause</button>
+          <button type="button" class="pg-btn pg-btn-primary pg-btn-sm" id="ldRefreshBtn">↻ Refresh Now</button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="ld-kpi-grid" id="ldKpiGrid"></div>
+
+      <!-- Live Active Sessions & Live Health -->
+      <div class="ld-two">
+        <section class="pg-card" style="margin:0">
+          <h3 style="margin:0 0 8px">🟢 Active Users Right Now (Last 2 min)</h3>
+          <div class="ld-list" id="ldActiveList"></div>
+        </section>
+        <section class="pg-card" style="margin:0">
+          <h3 style="margin:0 0 8px">🩺 System Health &amp; RMA Pipeline</h3>
+          <div class="ld-list" id="ldHealthList"></div>
+        </section>
+      </div>
+
+      <!-- All Registered Users With Email -->
+      <section class="pg-card">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">👥 All Registered Users (with Email) <span class="pg-badge" id="ldUsersCount">0</span></h3>
+          <input class="pg-input" id="ldUserSearch" type="search" placeholder="Search name, Gmail, phone, or User ID…" style="max-width:290px;padding:8px 12px;font-size:13px">
+        </div>
+        <div class="ld-table-wrap">
+          <table class="ld-table">
+            <thead><tr><th>User ID</th><th>Name</th><th>Email / Gmail</th><th>Phone</th><th>RMAs</th><th>Joined</th></tr></thead>
+            <tbody id="ldUsersTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Live RMA Feed & Recent Enquiries -->
+      <div class="ld-two">
+        <section class="pg-card" style="margin:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="margin:0">🔧 Live RMA Feed</h3>
+            <a href="./rma.html#account" style="font-size:12px;font-weight:800;color:var(--pg-blue);text-decoration:none">Open RMA →</a>
+          </div>
+          <div class="ld-list" id="ldRmaFeed"></div>
+        </section>
+        <section class="pg-card" style="margin:0">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <h3 style="margin:0">📩 Latest Enquiries &amp; Synced Clients</h3>
+            <a href="./clients-group.html" style="font-size:12px;font-weight:800;color:var(--pg-blue);text-decoration:none">Clients Group →</a>
+          </div>
+          <div class="ld-list" id="ldEnqClientFeed"></div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <footer id="siteFooter"></footer>
+
+  <script src="./auth.js?v=20261226v18" defer></script>
+  <script src="./site-data.js?v=20261226v17" defer></script>
+  <script src="./tech-fx.js?v=20261225v12" defer></script>
+  <script src="./page-common.js?v=20261225v15" defer></script>
+  <script src="./quick-nav.js?v=20261226v18" defer></script>
+  <script src="./festive-fx.js?v=20261226v18" defer></script>
+  <script src="./pwa-install.js?v=20261226v17" defer></script>
+  <script>
+  window.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('live-dashboard.html');
+
+    let allUsers = [];
+    let paused = false;
+    let countdown = 5;
+    let timerId = 0;
+
+    const renderUsersTable = () => {
+      const q = (document.getElementById('ldUserSearch').value || '').trim().toLowerCase();
+      const rows = allUsers.filter((u) => !q || `${u.userId} ${u.name} ${u.email} ${u.phone}`.toLowerCase().includes(q));
+      const tb = document.getElementById('ldUsersTbody');
+      if (!rows.length) {
+        tb.innerHTML = '<tr><td colspan="6" style="color:var(--pg-muted)">No registered users match.</td></tr>';
+        return;
+      }
+      tb.innerHTML = rows.map((u) => `
+        <tr>
+          <td><strong>${P.esc(u.userId)}</strong></td>
+          <td>${P.esc(u.name)}</td>
+          <td><a href="mailto:${P.esc(u.email)}" style="color:var(--pg-blue);text-decoration:none;font-weight:700">${P.esc(u.email)}</a> ${u.verified ? '<span style="color:#22c55e;font-weight:800">✓</span>' : ''}</td>
+          <td>${P.esc(u.phone || '—')}</td>
+          <td><strong>${u.rmaCount}</strong></td>
+          <td style="color:var(--pg-muted)">${P.esc(String(u.createdAt || '').split(' ')[0])}</td>
+        </tr>`).join('');
+    };
+
+    const loadLive = async () => {
+      try {
+        const res = await fetch(`${P.baseUrl()}/api/admin/live-dashboard`, { credentials: 'include', headers: P.headers() });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) return;
+        const a = d.active || {};
+        const s = d.stats || {};
+        const h = d.health || {};
+        const st = s.rmaByStatus || {};
+
+        document.getElementById('ldKpiGrid').innerHTML = [
+          ['Live Active Now', a.totalOnline || 0, 'green'],
+          ['Admins / Users / Guests', `${a.adminsOnline || 0}/${a.customersOnline || 0}/${a.guestsOnline || 0}`, ''],
+          ['Pending RMAs', s.rmaPending || 0, (s.rmaPending || 0) > 0 ? 'amber' : 'green'],
+          ['Today New RMAs', s.rmaToday || 0, ''],
+          ['Registered Users', s.usersTotal || 0, ''],
+          ['Clients Group', s.clientsTotal || 0, ''],
+          ['New Enquiries', s.enquiriesNew || 0, (s.enquiriesNew || 0) > 0 ? 'amber' : 'green']
+        ].map(([k, v, cls]) => `<div class="ld-kpi ${cls}"><span>${P.esc(k)}</span><strong>${P.esc(v)}</strong></div>`).join('');
+
+        const act = a.sessions || [];
+        document.getElementById('ldActiveList').innerHTML = act.length
+          ? act.map((x) => `<div class="ld-item"><strong>${P.esc(x.name)}</strong> <span class="pg-badge ${x.role === 'admin' ? 'warn' : 'ok'}">${P.esc(x.role)}</span> <span style="color:var(--pg-muted);font-size:11px;float:right">${x.idleSec}s ago</span><div style="color:var(--pg-muted);font-size:11.5px">${P.esc(x.id)} &bull; ${P.esc(x.lastPath || '/')}</div></div>`).join('')
+          : '<div class="ld-item" style="color:var(--pg-muted)">No active visitors in the last 2 minutes.</div>';
+
+        const up = h.uptimeSec < 3600 ? `${Math.floor((h.uptimeSec || 0) / 60)}m` : `${Math.floor((h.uptimeSec || 0) / 3600)}h`;
+        document.getElementById('ldHealthList').innerHTML = `
+          <div class="ld-item"><strong>Status:</strong> <span style="color:${h.status === 'healthy' ? '#22c55e' : '#f59e0b'};font-weight:800">${P.esc(String(h.status || '').toUpperCase())}</span> &bull; <strong>DB:</strong> ${P.esc(h.db || '')} &bull; <strong>SMTP:</strong> ${h.smtpConfigured ? 'Ready ✓' : 'Off'}</div>
+          <div class="ld-item"><strong>Cache:</strong> ${P.esc(h.cache?.mode || 'memory')} (${h.cache?.ready ? 'Ready' : 'Fallback'}) &bull; <strong>Uptime:</strong> ${up} &bull; <strong>RAM:</strong> ${h.memoryRssMb || 0} MB</div>
+          <div class="ld-item"><strong>RMA Pipeline:</strong> Received <b>${st.received || 0}</b> &bull; Diagnosed <b>${st.diagnosed || 0}</b> &bull; Repairing <b>${st.repairing || 0}</b> &bull; QC <b>${st.quality || 0}</b> &bull; Ready <b>${st.ready || 0}</b> &bull; Delivered <b>${st.delivered || 0}</b></div>
+        `;
+
+        allUsers = d.users || [];
+        document.getElementById('ldUsersCount').textContent = String(allUsers.length);
+        renderUsersTable();
+
+        const rmas = d.recentRmas || [];
+        document.getElementById('ldRmaFeed').innerHTML = rmas.length
+          ? rmas.map((r) => `<div class="ld-item"><strong style="color:var(--pg-blue)">${P.esc(r.rmaId)}</strong> <span class="pg-badge">${P.esc(r.status)}</span> &bull; ${P.esc(r.customerName)} (${P.esc(r.phone)})<div style="color:var(--pg-muted);font-size:11.5px">${P.esc(r.deviceType)} ${P.esc(r.brand)} ${r.serialNumber ? `• S/N: ${P.esc(r.serialNumber)}` : ''} • ${P.esc(r.createdAt)}</div></div>`).join('')
+          : '<div class="ld-item" style="color:var(--pg-muted)">No RMAs yet.</div>';
+
+        const enq = (d.recentEnquiries || []).slice(0, 5).map((e) => `<div class="ld-item">📩 <strong>${P.esc(e.name)}</strong> (${P.esc(e.service)}) <span class="pg-badge warn">${P.esc(e.status)}</span><div style="color:var(--pg-muted);font-size:11.5px">${P.esc(e.phone)} • ${P.esc(e.email || '—')}</div></div>`);
+        const cli = (d.recentClients || []).slice(0, 5).map((c) => `<div class="ld-item">👥 <strong>${P.esc(c.name)}</strong> <span class="pg-badge ok">${P.esc(c.source || 'sync')}</span><div style="color:var(--pg-muted);font-size:11.5px">${P.esc(c.email || '—')} • ${P.esc(c.phone || '—')}</div></div>`);
+        document.getElementById('ldEnqClientFeed').innerHTML = [...enq, ...cli].join('') || '<div class="ld-item" style="color:var(--pg-muted)">No recent enquiries or clients.</div>';
+      } catch {}
+    };
+
+    const tick = () => {
+      if (paused) return;
+      countdown--;
+      if (countdown <= 0) {
+        countdown = 5;
+        loadLive();
+      }
+      document.getElementById('ldTimerBadge').textContent = `Next refresh in ${countdown}s`;
+    };
+
+    document.getElementById('ldUserSearch').addEventListener('input', renderUsersTable);
+    document.getElementById('ldRefreshBtn').addEventListener('click', () => { countdown = 5; loadLive(); });
+    document.getElementById('ldPauseBtn').addEventListener('click', (e) => {
+      paused = !paused;
+      e.target.textContent = paused ? '▶ Resume' : '⏸ Pause';
+      document.getElementById('ldTimerBadge').textContent = paused ? 'Paused' : `Next refresh in ${countdown}s`;
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('ldMain').style.display = 'none';
+        P.showGate('ldGate', 'Admin Access Required', 'Sign in with an Admin or Sub-Admin account to view the Live 5s Dashboard.');
+        return;
+      }
+      document.getElementById('ldGate').style.display = 'none';
+      document.getElementById('ldMain').style.display = 'block';
+      loadLive();
+      if (!timerId) timerId = setInterval(tick, 1000);
+    });
+  });
+  </script>
+</body>
+</html>

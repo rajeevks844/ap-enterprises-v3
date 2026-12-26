@@ -4,9 +4,9 @@
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
-    "url": "http://20.120.217.221",
-    "cleartext": true,
-    "allowNavigation": ["20.120.217.221"]
+    "url": "https://apenterprises.store",
+    "cleartext": false,
+    "allowNavigation": ["apenterprises.store", "www.apenterprises.store"]
   },
   "plugins": {
     "SplashScreen": {
