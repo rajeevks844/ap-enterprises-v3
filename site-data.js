@@ -1912,15 +1912,47 @@
     }
   });
 
+  async function renderHomepageCmsSections() {
+    const home = document.getElementById('home');
+    const footer = document.getElementById('siteFooter');
+    if (!home) return;
+    try {
+      const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
+      const r = await fetch(`${base}/api/public/homepage-sections?t=${Date.now()}`, { cache: 'no-store' });
+      if (!r.ok) return;
+      const d = await r.json();
+      const pages = d.pages || [];
+      document.querySelectorAll('.ap-cms-placed-block').forEach((el) => el.remove());
+      for (const pg of pages) {
+        const secs = Array.isArray(pg.sections) ? pg.sections : [];
+        if (!secs.length) continue;
+        const wrap = document.createElement('div');
+        wrap.className = 'ap-cms-placed-block';
+        wrap.style.cssText = 'max-width:1200px;margin:18px auto;padding:0 18px;display:grid;gap:14px;';
+        wrap.innerHTML = secs.map((s) => `
+          <div style="border-radius:18px;background:${esc(s.bg || '#0f172a')};padding:${Number(s.pad) || 28}px;color:#fff;overflow-wrap:anywhere;box-shadow:0 14px 36px rgba(0,0,0,.22)">
+            <h2 style="margin:0 0 8px;font-family:'Rajdhani',sans-serif;font-size:${s.type === 'hero' ? '34' : '26'}px">${esc(s.heading || '')}</h2>
+            <p style="margin:0;white-space:pre-line;line-height:1.6;opacity:.94">${esc(s.body || '')}</p>
+            ${s.btnLabel ? `<a href="${esc(/^(https?:\/\/|\/|\.\/|#|tel:|mailto:)/i.test(String(s.btnUrl || '').trim()) ? String(s.btnUrl).trim() : '#')}" style="display:inline-block;margin-top:14px;padding:9px 20px;border-radius:999px;background:#fff;color:#0f172a;font-weight:800;font-size:13px;text-decoration:none">${esc(s.btnLabel)}</a>` : ''}
+          </div>`).join('');
+        if (pg.placement === 'top') home.parentNode.insertBefore(wrap, home);
+        else if (pg.placement === 'after-hero') home.parentNode.insertBefore(wrap, home.nextSibling);
+        else if (pg.placement === 'before-footer' && footer) footer.parentNode.insertBefore(wrap, footer);
+      }
+    } catch {}
+  }
+
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', () => {
       applyBrandingToDOM();
       pullFromBackend();
+      renderHomepageCmsSections();
       if (window.APAuth) window.APAuth.onAuthChange(applyBrandingToDOM);
     });
   } else {
     applyBrandingToDOM();
     pullFromBackend();
+    renderHomepageCmsSections();
     if (window.APAuth) window.APAuth.onAuthChange(applyBrandingToDOM);
   }
 })();

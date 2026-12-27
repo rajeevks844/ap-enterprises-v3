@@ -23,6 +23,7 @@ const { generateAiReply } = require('./ai-agent');
 const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = require('./xlsx');
 const { FESTIVAL_MODES, getUpcomingFestivals, detectActiveFestivalTheme } = require('./festivals');
 const netTools = require('./network-tools');
+const { handleHrAccountsRoutes } = require('./hr-accounts-routes');
 const {
   encryptSecret,
   decryptSecret,
@@ -202,7 +203,7 @@ function buildWhatsAppUrl(rma) {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
-const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'db_access', 'ip_scanner'];
+const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'db_access', 'ip_scanner', 'accounts'];
 const DEFAULT_SUBADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries'];
 
 function parseAdminPerms(raw, role = 'subadmin') {
@@ -819,7 +820,10 @@ async function handleApi(req, res, urlObj) {
   const SAFE_DB_TABLES = [
     'rmas', 'clients', 'contacts', 'users', 'admins',
     'domain_mailboxes', 'sent_emails', 'cms_pages',
-    'admin_change_logs', 'security_audit_logs', 'site_store'
+    'admin_change_logs', 'security_audit_logs', 'site_store',
+    'employees', 'employee_attendance', 'employee_leaves',
+    'employee_work_logs', 'employee_expenses', 'employee_advances',
+    'client_invoices', 'client_payments', 'tally_imports'
   ];
   const REDACT_COLS = new Set(['password_hash', 'secret_enc', 'backup_hashes_json', 'token_hash', 'otp_hash', 'bill_data_url']);
   function sanitizeDbRow(tableName, row) {
@@ -1456,6 +1460,10 @@ async function handleApi(req, res, urlObj) {
     logSecurityEvent(db, { event: 'security_reset_completed', actorId: row.identifier, actorType: adm ? 'admin' : 'user', ip, userAgent: uaOf(req), detail: `Completed approved recovery #${row.id}` });
     return sendJson(res, 200, { ok: true, message: 'Password & security recovered! Please log in with your new password.' });
   }
+
+  // ── EMPLOYEES (ATTENDANCE / SALARY / WORK LOGS / EXPENSES) & ACCOUNTS / TALLY 17 ──
+  const hrHandled = await handleHrAccountsRoutes({ req, res, m, p, url: urlObj, db, config, sendJson, readJsonBody, getAuthPayload, hasAdminPerm, uaOf });
+  if (hrHandled !== undefined || res.writableEnded) return;
 
   // ── VISUAL CMS / DRAG-AND-DROP PAGE BUILDER APIs ──
   if (m === 'GET' && p === '/api/public/pages') {
@@ -4166,6 +4174,7 @@ async function handleApi(req, res, urlObj) {
     const phoneNorm = normalizePhone(phone);
     const email = String(body.email || '').trim().toLowerCase();
     const preferredContact = String(body.preferredContact || 'whatsapp').trim();
+    const assignedTechnician = String(body.technician || '').trim().slice(0, 80);
     const devices = Array.isArray(body.devices) ? body.devices : [];
     if (!customerName || phoneNorm.length < 10) {
       return sendJson(res, 400, { error: 'Customer name and 10-digit phone number are required.' });
@@ -4197,10 +4206,10 @@ async function handleApi(req, res, urlObj) {
         INSERT INTO rmas (
           rma_id, user_id, customer_name, phone, phone_norm, email, device_type, brand, serial_number,
           problem, preferred_contact, status, technician, estimated_days, repair_cost, notes, created_at, updated_at_ms
-        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', '', 0, 0, ?, ?, ?)
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'received', ?, 0, 0, ?, ?, ?)
       `).run(
         rmaId, userId, customerName, phone, phoneNorm, email,
-        d.deviceType, d.brand, d.serialNumber, d.problem, preferredContact,
+        d.deviceType, d.brand, d.serialNumber, d.problem, preferredContact, assignedTechnician,
         `Received via desk (${batchRef}) by ${auth.label || auth.adminId}. Awaiting initial inspection.`,
         createdAt, updatedAtMs
       );

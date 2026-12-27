@@ -91,17 +91,36 @@
     if (!document.getElementById('home')) return;
     if (document.getElementById('apTechCompanion')) return;
     document.body.classList.add('ap-has-companion');
-    const el = document.createElement('div');
+    const el = document.createElement('a');
     el.id = 'apTechCompanion';
-    el.setAttribute('aria-hidden', 'true');
+    el.href = './rma.html#track';
+    el.style.cssText += 'pointer-events:auto;text-decoration:none;cursor:pointer;';
+    el.setAttribute('title', 'Click to track live repair status');
     el.innerHTML = `
       <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
       </svg>
-      <span id="apTechCompTxt">Welcome • IT Lab</span>
+      <div style="display:flex;flex-direction:column;line-height:1.15">
+        <span id="apTechCompTxt">Welcome • IT Lab</span>
+        <span id="apTechCompPulse" style="font-size:9.5px;color:#4ade80;font-weight:800">● Live Bench Ready</span>
+      </div>
     `;
     document.body.appendChild(el);
     const txt = document.getElementById('apTechCompTxt');
+    const pulse = document.getElementById('apTechCompPulse');
+
+    // Fetch live aggregate workshop status (zero PII!)
+    const loadPulse = async () => {
+      try {
+        const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
+        const r = await fetch(`${base}/api/public/rma-pulse`, { cache: 'no-store' });
+        if (!r.ok || !pulse) return;
+        const d = await r.json();
+        pulse.textContent = `● ${d.activeRepairs || 0} Active • ${d.readyPickup || 0} Ready`;
+      } catch {}
+    };
+    loadPulse();
+    setInterval(loadPulse, 30000);
 
     let ticking = false;
     const onScroll = () => {
@@ -111,8 +130,10 @@
         ticking = false;
         const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
         const pct = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-        const topPx = 140 + pct * (window.innerHeight - 280);
+        const topPx = 135 + pct * (window.innerHeight - 270);
+        const swayX = Math.sin(pct * Math.PI * 3) * 14;
         el.style.top = `${Math.round(topPx)}px`;
+        el.style.transform = `translateX(${swayX.toFixed(1)}px)`;
         let activeLabel = SECTION_STATUS[0][1];
         for (const [id, lbl] of SECTION_STATUS) {
           const sec = document.getElementById(id);

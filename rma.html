@@ -683,6 +683,7 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
                 <div class="rma-form-group"><label class="rma-label">Phone (WhatsApp) *</label><input class="rma-input" id="bkCustPhone" type="tel" placeholder="10-digit mobile"></div>
                 <div class="rma-form-group"><label class="rma-label">Customer Email (for Receiving Slip + Signup Link)</label><input class="rma-input" id="bkCustEmail" type="email" placeholder="customer@company.com"></div>
                 <div class="rma-form-group"><label class="rma-label">Preferred Contact</label><select class="rma-input" id="bkCustPref"><option value="whatsapp">WhatsApp</option><option value="call">Phone Call</option><option value="email">Email</option></select></div>
+                <div class="rma-form-group"><label class="rma-label" for="bkTechSelect">👷 Assign Registered Employee</label><select class="rma-input" id="bkTechSelect"><option value="">— Select Employee / Technician —</option></select></div>
               </div>
 
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
@@ -841,11 +842,11 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261227v23" defer></script>
-<script src="./site-data.js?v=20261227v23" defer></script>
+<script src="./auth.js?v=20261227v24" defer></script>
+<script src="./site-data.js?v=20261227v24" defer></script>
 <script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261226v19" defer></script>
-<script src="./quick-nav.js?v=20261227v23" defer></script>
+<script src="./quick-nav.js?v=20261227v24" defer></script>
 <script src="./festive-fx.js?v=20261227v22" defer></script>
 <script src="./pwa-install.js?v=20261227v22" defer></script>
 <script>
@@ -2385,6 +2386,30 @@ window.addEventListener('DOMContentLoaded', async () => {
   }
   if (bkList && !bkList.children.length) addBulkDeviceRow();
 
+  async function loadRegisteredEmployees() {
+    try {
+      const r = await fetch(`${window.APAuth.getBackendUrl()}/api/employees/names`, { credentials: 'include', headers: rmaReqHeaders() });
+      if (!r.ok) return;
+      const d = await r.json().catch(() => ({}));
+      const emps = d.employees || [];
+      const sel = document.getElementById('bkTechSelect');
+      if (sel) {
+        const cur = sel.value;
+        sel.innerHTML = '<option value="">— Select Employee / Technician —</option>' +
+          emps.map((e) => `<option value="${esc(e.name)}">${esc(e.name)} (${esc(e.emp_code)} • ${esc(e.role_title)})</option>`).join('');
+        if (cur) sel.value = cur;
+      }
+      let dl = document.getElementById('apEmpDatalist');
+      if (!dl) {
+        dl = document.createElement('datalist');
+        dl.id = 'apEmpDatalist';
+        document.body.appendChild(dl);
+        document.getElementById('edit-tech')?.setAttribute('list', 'apEmpDatalist');
+      }
+      dl.innerHTML = emps.map((e) => `<option value="${esc(e.name)}">${esc(e.emp_code)} — ${esc(e.role_title)}</option>`).join('');
+    } catch {}
+  }
+
   // ── Clean 4-Tab Admin Switcher ──
   function switchAdmTab(key) {
     document.querySelectorAll('.adm-subtab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-adm-tab') === key));
@@ -2393,8 +2418,9 @@ window.addEventListener('DOMContentLoaded', async () => {
       const el = document.getElementById(id);
       if (el) el.classList.toggle('active', k === key);
     });
-    if (key === 'new-repair') loadClientSuggestions('');
+    if (key === 'new-repair') { loadClientSuggestions(''); loadRegisteredEmployees(); }
   }
+  loadRegisteredEmployees();
   document.querySelectorAll('.adm-subtab').forEach((b) => {
     b.addEventListener('click', () => switchAdmTab(b.getAttribute('data-adm-tab')));
   });
@@ -2545,6 +2571,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       phone: document.getElementById('bkCustPhone').value.trim(),
       email: document.getElementById('bkCustEmail').value.trim(),
       preferredContact: document.getElementById('bkCustPref').value,
+      technician: document.getElementById('bkTechSelect')?.value || '',
       devices
     };
     msg.textContent = 'Saving devices & sending receiving slip mail…';
@@ -2610,6 +2637,6 @@ window.addEventListener('DOMContentLoaded', async () => {
   });
 });
 </script>
-<script src="./scroll-fx.js?v=20261227v23" defer></script>
+<script src="./scroll-fx.js?v=20261227v24" defer></script>
 </body>
 </html>

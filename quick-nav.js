@@ -63,28 +63,27 @@
         body.ap-has-qbar { padding-top: 106px !important; }
         .ap-qb-btn { padding: 6px 10px; font-size: 11.5px; }
       }
-      /* Instagram-style mobile bottom tab navigation (uses <div> so bare nav{top:0} CSS never moves it up!) */
+      /* Profile & Reels End Bar — Anchored solidly at the end of the page (NOT floating!) */
       #apIgBottomNav {
         display: none;
-        position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
-        height: calc(60px + env(safe-area-inset-bottom, 0px));
-        padding-bottom: env(safe-area-inset-bottom, 0px);
-        z-index: 985;
+        position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important;
+        width: 100%;
+        min-height: 60px;
+        margin-top: 24px;
+        padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
+        z-index: 20;
         background: rgba(6, 11, 22, 0.96);
         border-top: 1px solid rgba(56, 189, 248, 0.25);
-        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
-        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
         justify-content: space-around; align-items: center;
         font-family: 'Nunito', sans-serif;
       }
       body[data-theme="light"] #apIgBottomNav {
         background: rgba(255, 255, 255, 0.97);
         border-top-color: rgba(15, 23, 42, 0.14);
-        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12);
       }
       #apIgBottomNav a {
         flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10px; font-weight: 800; padding: 6px 0;
+        gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10.5px; font-weight: 800; padding: 6px 0;
         white-space: nowrap;
       }
       body[data-theme="light"] #apIgBottomNav a { color: #475569; }
@@ -93,10 +92,8 @@
       #apIgBottomNav a span { font-size: 18px; line-height: 1; }
       @media (max-width: 768px) {
         #apIgBottomNav { display: flex !important; }
-        body { padding-bottom: 84px !important; }
-        /* Lift the FIXED bot wrapper & RMA Live Updates cleanly above the Profile tab! */
-        #apTechBotWrap { bottom: 76px !important; right: 12px !important; z-index: 3300 !important; }
-        .ap-notify-root { bottom: 138px !important; right: 12px !important; z-index: 3200 !important; }
+        #apTechBotWrap { bottom: 16px !important; right: 12px !important; z-index: 3300 !important; }
+        .ap-notify-root { bottom: 78px !important; right: 12px !important; z-index: 3200 !important; }
         .ap-bot-panel { bottom: 72px !important; max-height: 62vh !important; }
       }
       /* Prevent white flash on iOS Safari rubber-band scroll */
@@ -126,7 +123,7 @@
       nav = document.createElement('div');
       nav.id = 'apIgBottomNav';
       nav.setAttribute('role', 'navigation');
-      nav.setAttribute('aria-label', 'Mobile Bottom Navigation');
+      nav.setAttribute('aria-label', 'Page End Navigation');
       document.body.appendChild(nav);
     }
     const cur = currentFile();
@@ -135,6 +132,7 @@
     nav.innerHTML = `
       <a href="./index.html#home" class="${cur === 'index.html' ? 'active' : ''}"><span>🏠</span>Home</a>
       ${showReels ? `<a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>` : ''}
+      <a href="./employees.html" class="${cur === 'employees.html' ? 'active' : ''}"><span>👷</span>Staff</a>
       <a href="./rma.html#register" class="${cur === 'rma.html' && h === '#register' ? 'active' : ''}"><span>➕</span>New RMA</a>
       <a href="./rma.html#track" class="${cur === 'rma.html' && h === '#track' ? 'active' : ''}"><span>🔍</span>Track</a>
       <a href="./profile.html" class="${cur === 'profile.html' ? 'active' : ''}"><span>👤</span>Profile</a>
@@ -175,6 +173,8 @@
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
         ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA</a>` : ''}
+        ${isSuper ? `<a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">👷 Employees</a>` : ''}
+        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('accounts'))) ? `<a class="ap-qb-btn${isAct('accounts.html')}" href="./accounts.html">💰 Accounts &amp; Tally</a>` : ''}
         ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients</a>` : ''}
         ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offers</a>` : ''}
@@ -197,6 +197,7 @@
         <a class="ap-qb-btn${isAct('rma.html') && location.hash !== '#register' && location.hash !== '#track' ? ' active' : ''}" href="./rma.html#account">📦 My RMAs</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#register' ? ' active' : ''}" href="./rma.html#register">➕ New RMA</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track</a>
+        <a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">👷 Staff</a>
         <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ Profile</a>
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
         <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>

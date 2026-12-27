@@ -156,10 +156,10 @@
     </div>
   </div>
 
-  <script src="./auth.js?v=20261227v23" defer></script>
-  <script src="./quick-nav.js?v=20261227v23" defer></script>
+  <script src="./auth.js?v=20261227v24" defer></script>
+  <script src="./quick-nav.js?v=20261227v24" defer></script>
   <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v23" defer></script>
+  <script src="./page-common.js?v=20261227v24" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -218,10 +218,18 @@
           renderCanvas();
           renderInspector();
         });
-        el.addEventListener('dragstart', () => { dragFromIdx = idx; });
-        el.addEventListener('dragover', (e) => e.preventDefault());
+        el.addEventListener('dragstart', () => { dragFromIdx = idx; el.style.opacity = '0.55'; });
+        el.addEventListener('dragend', () => { el.style.opacity = '1'; cv.querySelectorAll('.pb-sec').forEach((x) => { x.style.outline = ''; }); });
+        el.addEventListener('dragover', (e) => {
+          e.preventDefault();
+          el.style.outline = '2px dashed #38bdf8';
+          if (e.clientY < 110) window.scrollBy(0, -14);
+          else if (e.clientY > window.innerHeight - 110) window.scrollBy(0, 14);
+        });
+        el.addEventListener('dragleave', () => { el.style.outline = ''; });
         el.addEventListener('drop', (e) => {
           e.preventDefault();
+          el.style.outline = '';
           if (dragFromIdx === null || dragFromIdx === idx) return;
           pushHistory();
           const [moved] = current.sections.splice(dragFromIdx, 1);

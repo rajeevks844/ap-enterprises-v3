@@ -342,6 +342,152 @@ ensureColumn('rmas', 'labor_cost', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('rmas', 'sla_due_date', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('cms_pages', 'notify_target', "TEXT NOT NULL DEFAULT 'inbox'");
 
+db.exec(`
+  CREATE TABLE IF NOT EXISTS employees (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    emp_code TEXT NOT NULL UNIQUE,
+    name TEXT NOT NULL,
+    phone TEXT NOT NULL DEFAULT '',
+    email TEXT NOT NULL UNIQUE,
+    password_hash TEXT NOT NULL,
+    role_title TEXT NOT NULL DEFAULT 'Technician',
+    department TEXT NOT NULL DEFAULT 'Service Lab',
+    monthly_salary REAL NOT NULL DEFAULT 0,
+    daily_work_hours REAL NOT NULL DEFAULT 9,
+    paid_leaves_per_month INTEGER NOT NULL DEFAULT 2,
+    advance_balance REAL NOT NULL DEFAULT 0,
+    active INTEGER NOT NULL DEFAULT 1,
+    joined_date TEXT NOT NULL DEFAULT (date('now')),
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_attendance (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    emp_date TEXT NOT NULL,
+    punch_in_at TEXT,
+    punch_in_lat REAL,
+    punch_in_lng REAL,
+    punch_in_location TEXT NOT NULL DEFAULT '',
+    punch_out_at TEXT,
+    punch_out_lat REAL,
+    punch_out_lng REAL,
+    punch_out_location TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'present',
+    total_minutes INTEGER NOT NULL DEFAULT 0,
+    notes TEXT NOT NULL DEFAULT '',
+    device_info TEXT NOT NULL DEFAULT '',
+    UNIQUE(employee_id, emp_date)
+  );
+  CREATE INDEX IF NOT EXISTS idx_emp_att_date ON employee_attendance(emp_date);
+
+  CREATE TABLE IF NOT EXISTS employee_leaves (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    from_date TEXT NOT NULL,
+    to_date TEXT NOT NULL,
+    leave_type TEXT NOT NULL DEFAULT 'casual',
+    reason TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_work_logs (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    log_date TEXT NOT NULL,
+    log_time TEXT NOT NULL DEFAULT '',
+    client_name TEXT NOT NULL DEFAULT '',
+    location_text TEXT NOT NULL DEFAULT '',
+    lat REAL,
+    lng REAL,
+    task_summary TEXT NOT NULL,
+    rma_ref TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'done',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_emp_work_date ON employee_work_logs(log_date DESC);
+
+  CREATE TABLE IF NOT EXISTS employee_expenses (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    exp_date TEXT NOT NULL,
+    exp_time TEXT NOT NULL DEFAULT '',
+    category TEXT NOT NULL DEFAULT 'Field Visit',
+    title TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    bill_name TEXT NOT NULL DEFAULT '',
+    bill_mime TEXT NOT NULL DEFAULT '',
+    bill_data_url TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_emp_exp_date ON employee_expenses(exp_date DESC);
+
+  CREATE TABLE IF NOT EXISTS employee_advances (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER NOT NULL,
+    adv_date TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    purpose TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS employee_notifications (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    employee_id INTEGER,
+    event_type TEXT NOT NULL DEFAULT 'attendance',
+    message TEXT NOT NULL,
+    is_read INTEGER NOT NULL DEFAULT 0,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS client_invoices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_no TEXT NOT NULL,
+    client_name TEXT NOT NULL,
+    client_phone TEXT NOT NULL DEFAULT '',
+    client_email TEXT NOT NULL DEFAULT '',
+    invoice_date TEXT NOT NULL,
+    due_date TEXT NOT NULL DEFAULT '',
+    total_amount REAL NOT NULL DEFAULT 0,
+    paid_amount REAL NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'unpaid',
+    source TEXT NOT NULL DEFAULT 'manual',
+    notes TEXT NOT NULL DEFAULT '',
+    raw_ref TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_client_inv_date ON client_invoices(invoice_date DESC);
+
+  CREATE TABLE IF NOT EXISTS client_payments (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    invoice_id INTEGER,
+    client_name TEXT NOT NULL,
+    payment_date TEXT NOT NULL,
+    amount REAL NOT NULL DEFAULT 0,
+    mode TEXT NOT NULL DEFAULT 'upi',
+    reference_no TEXT NOT NULL DEFAULT '',
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_client_pay_date ON client_payments(payment_date DESC);
+
+  CREATE TABLE IF NOT EXISTS tally_imports (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    filename TEXT NOT NULL,
+    import_type TEXT NOT NULL DEFAULT 'tally_xml',
+    records_count INTEGER NOT NULL DEFAULT 0,
+    total_amount REAL NOT NULL DEFAULT 0,
+    imported_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+`);
+
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);
 }

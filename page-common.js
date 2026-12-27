@@ -54,6 +54,7 @@ window.APPage = (() => {
         <ul class="nav-links">
           <li><a href="./index.html#home"${cls('index.html')}>Home</a></li>
           <li><a href="./rma.html"${cls('rma.html')}>RMA Portal</a></li>
+          <li><a href="./employees.html"${cls('employees.html')}>Employees</a></li>
           <li><a href="./clients-details.html"${cls('clients-details.html')}>Clients</a></li>
           <li><a href="./clients-group.html"${cls('clients-group.html')}>Clients Group</a></li>
           <li><a href="./offers.html"${cls('offers.html')}>Offers</a></li>
@@ -69,6 +70,8 @@ window.APPage = (() => {
       <div class="mobile-menu" id="pgMobileMenu">
         <a href="./index.html#home">🏠 Home</a>
         <a href="./rma.html">📦 RMA Tracking Portal</a>
+        <a href="./employees.html">👷 Employees &amp; Attendance</a>
+        <a href="./accounts.html">💰 Accounts &amp; Tally 17 (Admin)</a>
         <a href="./clients-details.html">🏢 All Clients Directory</a>
         <a href="./clients-group.html">👥 Clients Group</a>
         <a href="./offers.html">🎨 320+ Offer Templates</a>
@@ -79,6 +82,7 @@ window.APPage = (() => {
         <a href="./admin-settings.html">⚙️ Admin Settings</a>
         <a href="./reels.html">🎬 App Showcase Reels</a>
         <a href="./architecture-docs.html">📘 Architecture Guide (PDF)</a>
+        <a href="./features-guide.html">📚 Features Guide</a>
         <a href="./profile.html">👤 My Profile</a>
         <a href="./security.html">🛡️ Security (2FA / Passkeys)</a>
         <button type="button" data-fx-toggle="1" style="text-align:left;background:none;border:none;color:inherit;font:inherit;padding:10px 14px;cursor:pointer">❄️ Toggle Festival FX</button>

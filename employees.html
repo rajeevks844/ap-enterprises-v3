@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Employee Attendance, Salary, Field Monitoring &amp; Expenses | A.P. Enterprises</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .emp-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .emp-tab { padding: 9px 13px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-panel); color: var(--pg-text); font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+    .emp-tab.active { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border-color: #38bdf8; }
+    .emp-pane { display: none; }
+    .emp-pane.active { display: block; }
+    .emp-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .emp-stat { padding: 14px; border-radius: 14px; border: 1px solid var(--pg-border); background: var(--pg-soft); }
+    .emp-stat span { display: block; font-size: 11px; color: var(--pg-muted); font-weight: 700; text-transform: uppercase; letter-spacing: .3px; }
+    .emp-stat strong { display: block; font-family: 'Rajdhani', sans-serif; font-size: 24px; color: #38bdf8; margin-top: 2px; }
+    .emp-cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin-top: 10px; }
+    .emp-cal-hdr { text-align: center; font-size: 11px; font-weight: 800; color: var(--pg-muted); padding: 4px 0; }
+    .emp-day { padding: 7px 6px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 10.5px; min-height: 68px; overflow-wrap: anywhere; }
+    .emp-day.present { border-color: rgba(34,197,94,.45); background: rgba(34,197,94,.12); }
+    .emp-day.late { border-color: rgba(245,158,11,.5); background: rgba(245,158,11,.13); }
+    .emp-day.half_day { border-color: rgba(168,85,247,.5); background: rgba(168,85,247,.12); }
+    .emp-day.leave { border-color: rgba(56,189,248,.5); background: rgba(56,189,248,.14); }
+    .emp-day.holiday { border-color: rgba(244,63,94,.4); background: rgba(244,63,94,.10); }
+    .emp-day.absent { border-color: rgba(239,68,68,.45); background: rgba(239,68,68,.12); }
+    .emp-tbl-wrap { overflow-x: auto; }
+    .emp-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .emp-tbl th, .emp-tbl td { text-align: left; padding: 8px; border-bottom: 1px solid var(--pg-border); vertical-align: top; }
+    .emp-popup { position: fixed; top: 112px; right: 16px; z-index: 4600; max-width: 340px; padding: 13px 16px; border-radius: 14px; background: linear-gradient(135deg, #0c4a6e, #0f172a); border: 1px solid #38bdf8; color: #fff; box-shadow: 0 18px 40px rgba(0,0,0,.5); font-size: 12.5px; font-weight: 700; display: none; animation: empPopIn .25s ease; }
+    .emp-popup.show { display: block; }
+    @keyframes empPopIn { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: translateY(0); } }
+    .emp-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px; }
+    .emp-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .emp-badge.ok { background: rgba(34,197,94,.2); color: #4ade80; }
+    .emp-badge.warn { background: rgba(245,158,11,.2); color: #fbbf24; }
+    .emp-badge.err { background: rgba(239,68,68,.2); color: #f87171; }
+    @media (max-width: 680px) {
+      .emp-cal { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .emp-cal-hdr { display: none; }
+    }
+    @media print {
+      #pgNavRoot, #apRoleQuickBar, #apIgBottomNav, .emp-tabs, .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .pg-card, .emp-day { background: #fff !important; border-color: #cbd5e1 !important; color: #111 !important; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+  <div id="empToast" class="emp-popup" role="alert"></div>
+
+  <main class="pg-shell">
+    <div class="pg-hero">
+      <div>
+        <span class="pg-kicker">HR • Attendance • Live GPS • Payroll • Expenses</span>
+        <h1>👷 Employee Portal &amp; Super Admin HR Console</h1>
+        <p>Employees punch in/out with live location, log field visits &amp; upload expense bills. Attendance logs, salary sheet (Sunday = Holiday), work tracking &amp; alerts are strictly visible to Super Admin.</p>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="pg-btn pg-btn-ghost" id="empPrintBtn">🖨️ Print Sheet</button>
+        <button type="button" class="pg-btn pg-btn-danger" id="empLogoutBtn" style="display:none">🚪 Employee Logout</button>
+      </div>
+    </div>
+
+    <!-- EMPLOYEE LOGIN CARD (shown if neither Employee nor Super Admin is signed in) -->
+    <section class="pg-card" id="empLoginBox" style="max-width:480px;margin:0 auto 18px">
+      <h3 style="margin:0 0 6px">🔐 Employee Login (Punch In / Field Logs / Bills)</h3>
+      <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">Use your Employee Code (e.g. <code>EMP-101</code>) or Email &amp; password created by Super Admin. Super Admin can sign in via the top-right Login button to view all logs &amp; salaries.</p>
+      <form id="empLoginForm" style="display:grid;gap:10px">
+        <div class="pg-field" style="margin:0"><label>Email or Employee Code</label><input id="empLoginId" class="pg-input" placeholder="e.g. EMP-101 or staff@apenterprises.store" required></div>
+        <div class="pg-field" style="margin:0"><label>Password</label><input id="empLoginPw" class="pg-input" type="password" placeholder="Enter password" required></div>
+        <button type="submit" class="pg-btn pg-btn-primary">Sign In as Employee</button>
+        <div id="empLoginMsg" style="font-size:12px;font-weight:700"></div>
+      </form>
+    </section>
+
+    <!-- EMPLOYEE SELF-SERVICE WORKSPACE -->
+    <div id="empSelfApp" style="display:none">
+      <div class="emp-stats" id="empSelfStats"></div>
+
+      <div class="emp-tabs no-print">
+        <button type="button" class="emp-tab active" data-etab="punch">📍 Punch In / Out</button>
+        <button type="button" class="emp-tab" data-etab="mycal">📅 My Calendar &amp; Salary</button>
+        <button type="button" class="emp-tab" data-etab="mywork">🧭 Log Field Work</button>
+        <button type="button" class="emp-tab" data-etab="myexp">🧾 Add Expense / Bill</button>
+        <button type="button" class="emp-tab" data-etab="myleave">🏖️ Apply Leave</button>
+      </div>
+
+      <section class="emp-pane active pg-card" id="etabPunch">
+        <h3 style="margin:0 0 6px">📍 Live Location Attendance</h3>
+        <p id="empPunchStatus" style="font-size:13px;color:var(--pg-muted);margin:0 0 12px">Checking today's status…</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <button type="button" class="pg-btn pg-btn-primary" id="empPunchInBtn" style="padding:12px 22px;font-size:14px">🟢 Punch In (Live GPS)</button>
+          <button type="button" class="pg-btn pg-btn-danger" id="empPunchOutBtn" style="padding:12px 22px;font-size:14px">🔴 Punch Out (Live GPS)</button>
+        </div>
+        <div id="empLocInfo" style="font-size:12px;color:#38bdf8"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="etabMycal">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+          <h3 style="margin:0">📅 My Monthly Attendance Calendar (Sunday = Holiday)</h3>
+          <input type="month" id="empMyMonth" class="pg-input" style="max-width:170px">
+        </div>
+        <div class="emp-cal-hdr" style="display:grid;grid-template-columns:repeat(7,1fr);margin-top:10px">
+          <div style="color:#f43f5e">SUN (Holiday)</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+        </div>
+        <div class="emp-cal" id="empMyCalGrid"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="etabMywork">
+        <h3 style="margin:0 0 8px">🧭 Log Field Visit / Work Done</h3>
+        <form id="empWorkForm" class="emp-grid2">
+          <div class="pg-field" style="margin:0"><label>Client / Site Name</label><input id="wkClient" class="pg-input" placeholder="e.g. Vani Infra"></div>
+          <div class="pg-field" style="margin:0"><label>RMA Ref (optional)</label><input id="wkRma" class="pg-input" placeholder="e.g. RMA-2026-0012"></div>
+          <div class="pg-field" style="margin:0;grid-column:1/-1"><label>What Work Did You Do? *</label><textarea id="wkTask" class="pg-input" rows="2" placeholder="Describe repair, installation or site inspection…" required></textarea></div>
+          <div style="grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="submit" class="pg-btn pg-btn-primary">📍 Save Work Log (with Live GPS)</button>
+            <span id="wkMsg" style="font-size:12px;font-weight:700"></span>
+          </div>
+        </form>
+        <div id="empMyWorkList" style="margin-top:14px"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="etabMyexp">
+        <h3 style="margin:0 0 8px">🧾 Log Office / Field Visit Expense &amp; Attach Bill</h3>
+        <form id="empExpForm" class="emp-grid2">
+          <div class="pg-field" style="margin:0"><label>Expense Title *</label><input id="exTitle" class="pg-input" placeholder="e.g. Metro fare / Client LAN cable" required></div>
+          <div class="pg-field" style="margin:0"><label>Category</label>
+            <select id="exCat" class="pg-input"><option>Field Visit</option><option>Travel / Fuel</option><option>Food / Tea</option><option>Parts / Cable</option><option>Courier</option><option>Office Expense</option></select>
+          </div>
+          <div class="pg-field" style="margin:0"><label>Amount (₹) *</label><input id="exAmt" type="number" step="0.01" min="1" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Date</label><input id="exDate" type="date" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Time</label><input id="exTime" type="time" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Attach Bill (Photo / PDF &lt; 2.5MB)</label><input id="exBill" type="file" accept="image/*,application/pdf" class="pg-input"></div>
+          <div class="pg-field" style="margin:0;grid-column:1/-1"><label>Notes</label><input id="exNotes" class="pg-input" placeholder="Optional details"></div>
+          <div style="grid-column:1/-1;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Submit Expense &amp; Bill</button>
+            <span id="exMsg" style="font-size:12px;font-weight:700"></span>
+          </div>
+        </form>
+        <div id="empMyExpList" style="margin-top:14px"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="etabMyleave">
+        <h3 style="margin:0 0 8px">🏖️ Request Leave</h3>
+        <form id="empLeaveForm" class="emp-grid2">
+          <div class="pg-field" style="margin:0"><label>From Date *</label><input id="lvFrom" type="date" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>To Date *</label><input id="lvTo" type="date" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Type</label><select id="lvType" class="pg-input"><option value="casual">Casual Leave</option><option value="sick">Sick Leave</option><option value="emergency">Emergency</option></select></div>
+          <div class="pg-field" style="margin:0"><label>Reason</label><input id="lvReason" class="pg-input" placeholder="Short reason"></div>
+          <div style="grid-column:1/-1"><button type="submit" class="pg-btn pg-btn-primary">Submit Leave Request</button> <span id="lvMsg" style="font-size:12px;font-weight:700"></span></div>
+        </form>
+      </section>
+    </div>
+
+    <!-- SUPER ADMIN ONLY HR CONSOLE -->
+    <div id="empAdminApp" style="display:none">
+      <div class="emp-tabs no-print">
+        <button type="button" class="emp-tab active" data-atab="overview">📊 Attendance &amp; Alerts (<span id="admNotifCnt">0</span>)</button>
+        <button type="button" class="emp-tab" data-atab="sheet">📅 A-Z Calendar &amp; Salary Sheet</button>
+        <button type="button" class="emp-tab" data-atab="staff">👥 Manage Staff &amp; Advances</button>
+        <button type="button" class="emp-tab" data-atab="monitor">🧭 Field Monitoring</button>
+        <button type="button" class="emp-tab" data-atab="expenses">🧾 Daily/Monthly Expenses</button>
+        <button type="button" class="emp-tab" data-atab="leaves">🏖️ Leave Approvals</button>
+      </div>
+
+      <section class="emp-pane active pg-card" id="atabOverview">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <h3 style="margin:0">🔔 Live Attendance Pop-up Alerts &amp; Today's Roster</h3>
+          <button type="button" class="pg-btn pg-btn-ghost" id="admMarkReadBtn" style="padding:5px 10px;font-size:11.5px">✓ Mark Alerts Read</button>
+        </div>
+        <div id="admNotifList" style="display:grid;gap:6px;margin-bottom:14px"></div>
+        <h4 style="margin:0 0 8px">Today's Live Employee Status</h4>
+        <div class="emp-tbl-wrap" id="admTodayTbl"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="atabSheet">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <h3 style="margin:0">📅 A-to-Z Monthly Attendance Sheet &amp; Payroll (Sunday = Holiday)</h3>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <input type="month" id="admSheetMonth" class="pg-input" style="max-width:165px">
+            <button type="button" class="pg-btn pg-btn-primary" id="admLoadSheetBtn">Load Sheet</button>
+            <button type="button" class="pg-btn pg-btn-ghost" id="admExportCsvBtn">⬇️ Export CSV</button>
+          </div>
+        </div>
+        <div id="admSheetOut"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="atabStaff">
+        <h3 style="margin:0 0 8px">➕ Add New Employee (Also Appears in New Repair Dropdown!)</h3>
+        <form id="admAddEmpForm" class="emp-grid2" style="margin-bottom:16px">
+          <div class="pg-field" style="margin:0"><label>Full Name *</label><input id="neName" class="pg-input" placeholder="e.g. Rahul Verma" required></div>
+          <div class="pg-field" style="margin:0"><label>Email *</label><input id="neEmail" type="email" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Phone</label><input id="nePhone" class="pg-input" placeholder="10-digit"></div>
+          <div class="pg-field" style="margin:0"><label>Emp Code</label><input id="neCode" class="pg-input" placeholder="EMP-101"></div>
+          <div class="pg-field" style="margin:0"><label>Password *</label><input id="nePass" type="password" class="pg-input" placeholder="Min 6 chars" required></div>
+          <div class="pg-field" style="margin:0"><label>Role / Designation</label><input id="neRole" class="pg-input" value="Field Technician"></div>
+          <div class="pg-field" style="margin:0"><label>Monthly Salary (₹)</label><input id="neSal" type="number" class="pg-input" value="18000"></div>
+          <div class="pg-field" style="margin:0"><label>Paid Leaves / Month</label><input id="nePaidLv" type="number" class="pg-input" value="2"></div>
+          <div style="grid-column:1/-1"><button type="submit" class="pg-btn pg-btn-primary">💾 Add Employee</button> <span id="neMsg" style="font-size:12px;font-weight:700"></span></div>
+        </form>
+        <h4>💰 Give Cash Advance / Imprest to Employee</h4>
+        <form id="admAdvForm" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px">
+          <select id="advEmpSel" class="pg-input" style="max-width:220px"></select>
+          <input id="advAmt" type="number" min="1" class="pg-input" placeholder="Amount ₹" style="max-width:140px" required>
+          <input id="advPurpose" class="pg-input" placeholder="Purpose (e.g. Field petrol/parts)" style="flex:1;min-width:180px">
+          <button type="submit" class="pg-btn pg-btn-primary">+ Record Advance</button>
+        </form>
+        <div class="emp-tbl-wrap" id="admStaffTbl"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="atabMonitor">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0;flex:1">🧭 Employee Field Visit &amp; Work Monitoring</h3>
+          <input type="date" id="monDate" class="pg-input" style="max-width:160px">
+          <input type="month" id="monMonth" class="pg-input" style="max-width:160px">
+          <button type="button" class="pg-btn pg-btn-primary" id="monLoadBtn">Filter</button>
+        </div>
+        <div class="emp-tbl-wrap" id="admWorkTbl"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="atabExpenses">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px">
+          <h3 style="margin:0;flex:1">🧾 Office &amp; Field Visit Expenses (<span id="admExpTotal">₹0</span>)</h3>
+          <input type="date" id="expFilterDate" class="pg-input" style="max-width:160px">
+          <input type="month" id="expFilterMonth" class="pg-input" style="max-width:160px">
+          <button type="button" class="pg-btn pg-btn-primary" id="expFilterBtn">Filter</button>
+        </div>
+        <div class="emp-tbl-wrap" id="admExpTbl"></div>
+      </section>
+
+      <section class="emp-pane pg-card" id="atabLeaves">
+        <h3 style="margin:0 0 10px">🏖️ Leave Requests &amp; Approvals</h3>
+        <div class="emp-tbl-wrap" id="admLeaveTbl"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./auth.js?v=20261227v24" defer></script>
+  <script src="./quick-nav.js?v=20261227v24" defer></script>
+  <script src="./page-common.js?v=20261227v24" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('employees.html');
+    const esc = P.esc;
+    const EMP_TOK_KEY = 'ap_emp_token_v1';
+    let lastNotifId = 0;
+    let cachedSheets = [];
+
+    const nowIso = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString();
+    const curMonth = nowIso.slice(0, 7);
+    const curDate = nowIso.slice(0, 10);
+    ['empMyMonth', 'admSheetMonth', 'monMonth', 'expFilterMonth'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = curMonth; });
+    ['exDate', 'lvFrom', 'lvTo'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = curDate; });
+    const exTimeEl = document.getElementById('exTime');
+    if (exTimeEl) exTimeEl.value = nowIso.slice(11, 16);
+
+    function showToast(msg) {
+      const t = document.getElementById('empToast');
+      t.textContent = msg;
+      t.classList.add('show');
+      clearTimeout(window.__empToastTimer);
+      window.__empToastTimer = setTimeout(() => t.classList.remove('show'), 5200);
+    }
+
+    function empHeaders(extra = {}) {
+      const tok = localStorage.getItem(EMP_TOK_KEY) || '';
+      return { ...extra, ...(tok ? { Authorization: `Bearer ${tok}` } : {}) };
+    }
+
+    async function captureGps() {
+      return new Promise((resolve) => {
+        if (!navigator.geolocation) return resolve({ lat: null, lng: null, locationText: 'GPS not supported on device' });
+        navigator.geolocation.getCurrentPosition(
+          (pos) => resolve({
+            lat: pos.coords.latitude,
+            lng: pos.coords.longitude,
+            locationText: `GPS ${pos.coords.latitude.toFixed(5)}, ${pos.coords.longitude.toFixed(5)} (±${Math.round(pos.coords.accuracy)}m)`
+          }),
+          () => resolve({ lat: null, lng: null, locationText: 'GPS permission denied / unavailable' }),
+          { enableHighAccuracy: true, timeout: 8000, maximumAge: 15000 }
+        );
+      });
+    }
+
+    function bindTabs(btnAttr, map) {
+      document.querySelectorAll(`[${btnAttr}]`).forEach((b) => b.onclick = () => {
+        document.querySelectorAll(`[${btnAttr}]`).forEach((x) => x.classList.toggle('active', x === b));
+        Object.entries(map).forEach(([k, id]) => document.getElementById(id)?.classList.toggle('active', k === b.getAttribute(btnAttr)));
+      });
+    }
+    bindTabs('data-etab', { punch: 'etabPunch', mycal: 'etabMycal', mywork: 'etabMywork', myexp: 'etabMyexp', myleave: 'etabMyleave' });
+    bindTabs('data-atab', { overview: 'atabOverview', sheet: 'atabSheet', staff: 'atabStaff', monitor: 'atabMonitor', expenses: 'atabExpenses', leaves: 'atabLeaves' });
+    document.getElementById('empPrintBtn').onclick = () => window.print();
+
+    function renderCal(containerId, calendar) {
+      const box = document.getElementById(containerId);
+      if (!box) return;
+      const firstDow = calendar.length ? new Date(`${calendar[0].date}T00:00:00Z`).getUTCDay() : 0;
+      const blanks = Array(firstDow).fill('<div class="emp-day" style="opacity:.25"></div>').join('');
+      box.innerHTML = blanks + calendar.map((d) => `
+        <div class="emp-day ${esc(d.status)}">
+          <div style="display:flex;justify-content:space-between;font-weight:800"><span>${d.day} ${d.weekday}</span><span>${d.status === 'holiday' ? 'SUN' : esc(d.status.toUpperCase().slice(0, 4))}</span></div>
+          ${d.punchInAt ? `<div>🟢 ${esc(d.punchInAt.slice(11, 16))}</div>` : ''}
+          ${d.punchOutAt ? `<div>🔴 ${esc(d.punchOutAt.slice(11, 16))}</div>` : ''}
+          ${d.totalMinutes ? `<div style="font-weight:700">${(d.totalMinutes / 60).toFixed(1)}h</div>` : ''}
+        </div>`).join('');
+    }
+
+    // ── Employee Self-Service ──
+    async function loadEmployeeSelf() {
+      const tok = localStorage.getItem(EMP_TOK_KEY);
+      if (!tok) return false;
+      const m = document.getElementById('empMyMonth').value || curMonth;
+      const r = await fetch(`${P.baseUrl()}/api/employees/me?month=${encodeURIComponent(m)}`, { headers: empHeaders() });
+      if (!r.ok) { localStorage.removeItem(EMP_TOK_KEY); return false; }
+      const d = await r.json();
+      document.getElementById('empLoginBox').style.display = 'none';
+      document.getElementById('empSelfApp').style.display = 'block';
+      document.getElementById('empLogoutBtn').style.display = 'inline-flex';
+      const s = d.summary;
+      document.getElementById('empSelfStats').innerHTML = [
+        ['Employee', `${d.employee.name} (${d.employee.empCode})`],
+        ['Present / Late', `${s.presentDays}d (${s.lateDays} late)`],
+        ['Sundays (Holiday)', `${s.sundays}d`],
+        ['Net Est. Salary', `₹${s.netSalary.toLocaleString('en-IN')}`],
+        ['Cash Remaining', `₹${s.balanceInHand.toLocaleString('en-IN')}`]
+      ].map(([k, v]) => `<div class="emp-stat"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
+      const ta = d.todayAttendance;
+      document.getElementById('empPunchStatus').innerHTML = ta?.punch_in_at
+        ? `🟢 Punched IN: <strong>${esc(ta.punch_in_at)}</strong> (${esc(ta.punch_in_location)}) ${ta.punch_out_at ? ` | 🔴 OUT: <strong>${esc(ta.punch_out_at)}</strong>` : ' — Shift active!'}`
+        : 'Not punched in yet today. Tap Punch In below with live GPS!';
+      renderCal('empMyCalGrid', s.calendar || []);
+      document.getElementById('empMyWorkList').innerHTML = (d.workLogs || []).slice(0, 8).map((w) =>
+        `<div style="padding:8px;border-bottom:1px solid var(--pg-border);font-size:12px"><strong>${esc(w.log_date)} ${esc(w.log_time)}</strong> — ${esc(w.client_name || 'Field')} • ${esc(w.task_summary)}</div>`).join('') || '<div style="font-size:12px;color:var(--pg-muted)">No work logs yet.</div>';
+      document.getElementById('empMyExpList').innerHTML = (d.expenses || []).slice(0, 8).map((x) =>
+        `<div style="padding:8px;border-bottom:1px solid var(--pg-border);font-size:12px;display:flex;justify-content:space-between"><span><strong>${esc(x.exp_date)}</strong> ${esc(x.title)} (${esc(x.category)})</span><strong>₹${x.amount} • ${esc(x.status)}</strong></div>`).join('') || '<div style="font-size:12px;color:var(--pg-muted)">No expenses logged this month.</div>';
+      return true;
+    }
+
+    document.getElementById('empLoginForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('empLoginMsg');
+      msg.textContent = 'Signing in…';
+      const r = await fetch(`${P.baseUrl()}/api/employees/login`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: empLoginId.value, password: empLoginPw.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Failed'); return; }
+      localStorage.setItem(EMP_TOK_KEY, d.token);
+      showToast(`👋 Welcome ${d.employee.name}! Ready to mark attendance.`);
+      loadEmployeeSelf();
+    };
+    document.getElementById('empLogoutBtn').onclick = () => {
+      localStorage.removeItem(EMP_TOK_KEY);
+      location.reload();
+    };
+    document.getElementById('empMyMonth').onchange = loadEmployeeSelf;
+
+    document.getElementById('empPunchInBtn').onclick = async () => {
+      document.getElementById('empLocInfo').textContent = 'Fetching live GPS location…';
+      const loc = await captureGps();
+      const r = await fetch(`${P.baseUrl()}/api/employees/punch-in`, { method: 'POST', headers: empHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(loc) });
+      const d = await r.json().catch(() => ({}));
+      showToast(r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'Error'}`);
+      document.getElementById('empLocInfo').textContent = r.ok ? `📍 ${loc.locationText}` : '';
+      loadEmployeeSelf();
+    };
+    document.getElementById('empPunchOutBtn').onclick = async () => {
+      document.getElementById('empLocInfo').textContent = 'Fetching live GPS location…';
+      const loc = await captureGps();
+      const r = await fetch(`${P.baseUrl()}/api/employees/punch-out`, { method: 'POST', headers: empHeaders({ 'Content-Type': 'application/json' }), body: JSON.stringify(loc) });
+      const d = await r.json().catch(() => ({}));
+      showToast(r.ok ? `✅ ${d.message}` : `❌ ${d.error || 'Error'}`);
+      loadEmployeeSelf();
+    };
+    document.getElementById('empWorkForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const loc = await captureGps();
+      const r = await fetch(`${P.baseUrl()}/api/employees/work-logs`, {
+        method: 'POST', headers: empHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ clientName: wkClient.value, rmaRef: wkRma.value, taskSummary: wkTask.value, ...loc })
+      });
+      const d = await r.json().catch(() => ({}));
+      document.getElementById('wkMsg').textContent = r.ok ? '✅ Saved!' : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); showToast('🧭 Field visit / work log saved!'); loadEmployeeSelf(); }
+    };
+    document.getElementById('empExpForm').onsubmit = async (e) => {
+      e.preventDefault();
+      let billDataUrl = '', billName = '', billMime = '';
+      const f = exBill.files?.[0];
+      if (f) {
+        billName = f.name; billMime = f.type;
+        billDataUrl = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.readAsDataURL(f); });
+      }
+      const r = await fetch(`${P.baseUrl()}/api/employees/expenses`, {
+        method: 'POST', headers: empHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ title: exTitle.value, category: exCat.value, amount: Number(exAmt.value), expDate: exDate.value, expTime: exTime.value, notes: exNotes.value, billName, billMime, billDataUrl })
+      });
+      const d = await r.json().catch(() => ({}));
+      document.getElementById('exMsg').textContent = r.ok ? '✅ Expense submitted!' : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); showToast('🧾 Expense & bill submitted for review!'); loadEmployeeSelf(); }
+    };
+    document.getElementById('empLeaveForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch(`${P.baseUrl()}/api/employees/leaves`, {
+        method: 'POST', headers: empHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ fromDate: lvFrom.value, toDate: lvTo.value, leaveType: lvType.value, reason: lvReason.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      document.getElementById('lvMsg').textContent = r.ok ? '✅ Leave requested!' : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); showToast('🏖️ Leave request sent to Super Admin!'); }
+    };
+
+    // ── Super Admin HR Console ──
+    async function loadAdminOverview() {
+      const [er, nr] = await Promise.all([
+        fetch(`${P.baseUrl()}/api/admin/employees`, { credentials: 'include', headers: P.headers() }),
+        fetch(`${P.baseUrl()}/api/admin/employees/notifications`, { credentials: 'include', headers: P.headers() })
+      ]);
+      if (!er.ok) return;
+      const ed = await er.json();
+      const nd = await nr.json().catch(() => ({ unread: 0, notifications: [] }));
+      document.getElementById('admNotifCnt').textContent = nd.unread || 0;
+      const firstNotif = (nd.notifications || [])[0];
+      if (firstNotif && firstNotif.is_read === 0 && firstNotif.id > lastNotifId) {
+        if (lastNotifId !== 0) showToast(firstNotif.message);
+        lastNotifId = firstNotif.id;
+      } else if (firstNotif && lastNotifId === 0) lastNotifId = firstNotif.id;
+
+      document.getElementById('admNotifList').innerHTML = (nd.notifications || []).slice(0, 10).map((n) => `
+        <div style="padding:8px 11px;border-radius:10px;border:1px solid var(--pg-border);background:${n.is_read ? 'var(--pg-soft)' : 'rgba(2,132,199,.18)'};font-size:12px">
+          ${esc(n.message)} <span style="color:var(--pg-muted);font-size:10.5px">• ${esc(n.created_at)}</span>
+        </div>`).join('') || '<div style="font-size:12px;color:var(--pg-muted)">No notifications yet.</div>';
+
+      const emps = ed.employees || [];
+      document.getElementById('admTodayTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>Employee</th><th>Status</th><th>Punch In (GPS)</th><th>Punch Out</th><th>Balance In Hand</th></tr></thead><tbody>` +
+        (emps.map((e) => {
+          const t = e.todayAttendance;
+          return `<tr><td><strong>${esc(e.name)}</strong><br><span style="color:var(--pg-muted)">${esc(e.empCode)} • ${esc(e.roleTitle)}</span></td>
+            <td><span class="emp-badge ${t?.punch_in_at ? 'ok' : 'warn'}">${t?.punch_in_at ? esc(t.status) : 'Absent / Pending'}</span></td>
+            <td>${t?.punch_in_at ? `${esc(t.punch_in_at)}<br><small style="color:#38bdf8">${esc(t.punch_in_location)}</small>` : '—'}</td>
+            <td>${t?.punch_out_at ? `${esc(t.punch_out_at)} (${(t.total_minutes / 60).toFixed(1)}h)` : '—'}</td>
+            <td><strong>₹${e.balanceInHand.toLocaleString('en-IN')}</strong></td></tr>`;
+        }).join('') || '<tr><td colspan="5">No employees added yet — go to Manage Staff tab!</td></tr>') + '</tbody></table>';
+
+      document.getElementById('advEmpSel').innerHTML = emps.map((e) => `<option value="${e.id}">${esc(e.name)} (${esc(e.empCode)})</option>`).join('');
+      document.getElementById('admStaffTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>Code</th><th>Name / Contact</th><th>Role</th><th>Base Salary</th><th>Paid Leaves</th><th>Adv − Exp = Left</th><th>Action</th></tr></thead><tbody>` +
+        emps.map((e) => `<tr><td>${esc(e.empCode)}</td><td><strong>${esc(e.name)}</strong><br><small>${esc(e.email)} • ${esc(e.phone)}</small></td><td>${esc(e.roleTitle)}</td>
+          <td>₹${e.monthlySalary.toLocaleString('en-IN')}</td><td>${e.paidLeavesPerMonth}/mo</td>
+          <td>₹${e.totalAdvances} − ₹${e.totalExpenses} = <strong>₹${e.balanceInHand}</strong></td>
+          <td><button type="button" class="pg-btn pg-btn-ghost" data-edit-sal="${e.id}" data-cur="${e.monthlySalary}" style="padding:4px 8px;font-size:11px">✏️ Salary</button></td></tr>`).join('') + '</tbody></table>';
+      document.querySelectorAll('[data-edit-sal]').forEach((b) => b.onclick = async () => {
+        const next = prompt('Enter new Monthly Salary (₹):', b.dataset.cur);
+        if (next === null) return;
+        await fetch(`${P.baseUrl()}/api/admin/employees/${b.dataset.editSal}`, { method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ monthlySalary: Number(next) || 0 }) });
+        loadAdminOverview();
+      });
+    }
+
+    async function loadAdminSheet() {
+      const m = document.getElementById('admSheetMonth').value || curMonth;
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/attendance?month=${encodeURIComponent(m)}`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({}));
+      cachedSheets = d.sheets || [];
+      document.getElementById('admSheetOut').innerHTML = cachedSheets.map((s) => `
+        <div class="pg-card" style="margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+            <div><strong>${esc(s.employee.name)} (${esc(s.employee.empCode)})</strong> — ${esc(s.employee.roleTitle)}</div>
+            <div style="font-size:12px">Present: <strong>${s.presentDays}</strong> • Late: <strong>${s.lateDays}</strong> • Half: <strong>${s.halfDays}</strong> • Leaves: <strong>${s.leaveDays}</strong> • Sundays (Holiday): <strong>${s.sundays}</strong> • Base: ₹${s.baseSalary.toLocaleString('en-IN')} • Deduction: ₹${s.deduction.toLocaleString('en-IN')} • <strong style="color:#4ade80">Net Pay: ₹${s.netSalary.toLocaleString('en-IN')}</strong></div>
+          </div>
+          <div class="emp-cal" id="cal_${s.employee.id}"></div>
+        </div>`).join('') || '<div style="color:var(--pg-muted)">No employees yet.</div>';
+      cachedSheets.forEach((s) => renderCal(`cal_${s.employee.id}`, s.calendar || []));
+    }
+
+    document.getElementById('admExportCsvBtn').onclick = () => {
+      const rows = [['EmpCode', 'Name', 'Month', 'Present', 'Late', 'HalfDay', 'Leaves', 'Sundays(Holiday)', 'Absent', 'Hours', 'BaseSalary', 'Deduction', 'NetSalary', 'BalanceInHand']];
+      cachedSheets.forEach((s) => rows.push([s.employee.empCode, s.employee.name, s.month, s.presentDays, s.lateDays, s.halfDays, s.leaveDays, s.sundays, s.absentDays, s.totalHours, s.baseSalary, s.deduction, s.netSalary, s.balanceInHand]));
+      const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `attendance-salary-${document.getElementById('admSheetMonth').value || curMonth}.csv`;
+      a.click();
+    };
+
+    async function loadAdminMonitor() {
+      const dt = monDate.value, mo = monMonth.value;
+      const q = dt ? `date=${encodeURIComponent(dt)}` : `month=${encodeURIComponent(mo)}`;
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/work-logs?${q}`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({ logs: [] }));
+      document.getElementById('admWorkTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>Date/Time</th><th>Employee</th><th>Client / Site</th><th>Task Done</th><th>Location</th></tr></thead><tbody>` +
+        ((d.logs || []).map((l) => `<tr><td>${esc(l.log_date)} ${esc(l.log_time)}</td><td><strong>${esc(l.emp_name)}</strong></td><td>${esc(l.client_name || '—')} ${l.rma_ref ? `<br><small>${esc(l.rma_ref)}</small>` : ''}</td><td>${esc(l.task_summary)}</td><td>${esc(l.location_text || '—')}</td></tr>`).join('') || '<tr><td colspan="5">No work logs for selected filter.</td></tr>') + '</tbody></table>';
+    }
+
+    async function loadAdminExpenses() {
+      const dt = expFilterDate.value, mo = expFilterMonth.value;
+      const q = dt ? `date=${encodeURIComponent(dt)}` : `month=${encodeURIComponent(mo)}`;
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/expenses?${q}`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({ expenses: [], total: 0 }));
+      document.getElementById('admExpTotal').textContent = `₹${Number(d.total || 0).toLocaleString('en-IN')}`;
+      document.getElementById('admExpTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>Date/Time</th><th>Employee</th><th>Title &amp; Category</th><th>Amount</th><th>Bill</th><th>Status</th></tr></thead><tbody>` +
+        ((d.expenses || []).map((x) => `<tr><td>${esc(x.exp_date)} ${esc(x.exp_time)}</td><td><strong>${esc(x.emp_name)}</strong></td><td>${esc(x.title)}<br><small>${esc(x.category)}</small></td><td><strong>₹${x.amount}</strong></td>
+          <td>${x.bill_data_url ? `<a href="${esc(x.bill_data_url)}" download="${esc(x.bill_name || 'bill')}" class="pg-btn pg-btn-ghost" style="padding:3px 7px;font-size:10.5px">📎 Bill</a>` : '—'}</td>
+          <td><select data-exp-st="${x.id}" class="pg-input" style="padding:3px 6px;font-size:11px"><option ${x.status==='pending'?'selected':''}>pending</option><option ${x.status==='approved'?'selected':''}>approved</option><option ${x.status==='reimbursed'?'selected':''}>reimbursed</option><option ${x.status==='rejected'?'selected':''}>rejected</option></select></td></tr>`).join('') || '<tr><td colspan="6">No expenses for selected filter.</td></tr>') + '</tbody></table>';
+      document.querySelectorAll('[data-exp-st]').forEach((sel) => sel.onchange = async () => {
+        await fetch(`${P.baseUrl()}/api/admin/employees/expenses/${sel.dataset.expSt}`, { method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ status: sel.value }) });
+        loadAdminExpenses(); loadAdminOverview();
+      });
+    }
+
+    async function loadAdminLeaves() {
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/leaves`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({ leaves: [] }));
+      document.getElementById('admLeaveTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>Employee</th><th>Dates</th><th>Type / Reason</th><th>Status</th></tr></thead><tbody>` +
+        ((d.leaves || []).map((l) => `<tr><td><strong>${esc(l.emp_name)}</strong></td><td>${esc(l.from_date)} → ${esc(l.to_date)}</td><td>${esc(l.leave_type)} — ${esc(l.reason)}</td>
+          <td><select data-lv-st="${l.id}" class="pg-input" style="padding:3px 6px;font-size:11px"><option ${l.status==='pending'?'selected':''}>pending</option><option ${l.status==='approved'?'selected':''}>approved</option><option ${l.status==='rejected'?'selected':''}>rejected</option></select></td></tr>`).join('') || '<tr><td colspan="4">No leave requests.</td></tr>') + '</tbody></table>';
+      document.querySelectorAll('[data-lv-st]').forEach((sel) => sel.onchange = async () => {
+        await fetch(`${P.baseUrl()}/api/admin/employees/leaves/${sel.dataset.lvSt}`, { method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ status: sel.value }) });
+        loadAdminLeaves();
+      });
+    }
+
+    document.getElementById('admAddEmpForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ name: neName.value, email: neEmail.value, phone: nePhone.value, empCode: neCode.value, password: nePass.value, roleTitle: neRole.value, monthlySalary: Number(neSal.value) || 0, paidLeavesPerMonth: Number(nePaidLv.value) || 2 })
+      });
+      const d = await r.json().catch(() => ({}));
+      document.getElementById('neMsg').textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); loadAdminOverview(); loadAdminSheet(); }
+    };
+    document.getElementById('admAdvForm').onsubmit = async (e) => {
+      e.preventDefault();
+      await fetch(`${P.baseUrl()}/api/admin/employees/advances`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ employeeId: Number(advEmpSel.value), amount: Number(advAmt.value), purpose: advPurpose.value })
+      });
+      e.target.reset(); showToast('💰 Advance recorded!'); loadAdminOverview();
+    };
+    document.getElementById('admMarkReadBtn').onclick = async () => {
+      await fetch(`${P.baseUrl()}/api/admin/employees/notifications/read`, { method: 'POST', credentials: 'include', headers: P.headers() });
+      loadAdminOverview();
+    };
+    document.getElementById('admLoadSheetBtn').onclick = loadAdminSheet;
+    document.getElementById('monLoadBtn').onclick = loadAdminMonitor;
+    document.getElementById('expFilterBtn').onclick = loadAdminExpenses;
+
+    P.waitForAuth(async (sess) => {
+      if (sess && sess.isAdmin && sess.role === 'superadmin') {
+        document.getElementById('empLoginBox').style.display = 'none';
+        document.getElementById('empAdminApp').style.display = 'block';
+        loadAdminOverview();
+        loadAdminSheet();
+        loadAdminMonitor();
+        loadAdminExpenses();
+        loadAdminLeaves();
+        setInterval(loadAdminOverview, 15000);
+        return;
+      }
+      await loadEmployeeSelf();
+    });
+  });
+  </script>
+</body>
+</html>

@@ -1,0 +1,313 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Accounts, Client Payments, Monthly Income &amp; Tally 17 Import | A.P. Enterprises</title>
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .ac-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(175px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .ac-kpi { padding: 15px; border-radius: 14px; border: 1px solid var(--pg-border); background: var(--pg-soft); }
+    .ac-kpi span { display: block; font-size: 11px; color: var(--pg-muted); font-weight: 800; text-transform: uppercase; letter-spacing: .3px; }
+    .ac-kpi strong { display: block; font-family: 'Rajdhani', sans-serif; font-size: 26px; margin-top: 2px; color: #38bdf8; }
+    .ac-kpi.ok strong { color: #4ade80; }
+    .ac-kpi.warn strong { color: #fbbf24; }
+    .ac-kpi.err strong { color: #f87171; }
+    .ac-tabs { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .ac-tab { padding: 9px 13px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-panel); color: var(--pg-text); font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
+    .ac-tab.active { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border-color: #38bdf8; }
+    .ac-pane { display: none; }
+    .ac-pane.active { display: block; }
+    .ac-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; }
+    .ac-tbl-wrap { overflow-x: auto; }
+    .ac-tbl { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .ac-tbl th, .ac-tbl td { text-align: left; padding: 8px; border-bottom: 1px solid var(--pg-border); vertical-align: top; }
+    .ac-badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+    .ac-badge.paid { background: rgba(34,197,94,.2); color: #4ade80; }
+    .ac-badge.partial { background: rgba(245,158,11,.2); color: #fbbf24; }
+    .ac-badge.unpaid { background: rgba(239,68,68,.2); color: #f87171; }
+    @media print {
+      #pgNavRoot, #apRoleQuickBar, #apIgBottomNav, .ac-tabs, .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .pg-card, .ac-kpi { background: #fff !important; border-color: #cbd5e1 !important; color: #111 !important; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div class="pg-hero">
+      <div>
+        <span class="pg-kicker">Admin Only • Client Ledger • Tally 17 &amp; PDF Import</span>
+        <h1>💰 Accounts, Client Payments &amp; Tally 17 Dashboard</h1>
+        <p>Track client bills, received payments, pending dues, monthly income, employee cash-in-hand, expenses — and import <strong>Tally / Tally 17 XML</strong>, <strong>CSV</strong>, or <strong>PDF bills</strong> directly with preview before saving.</p>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <input type="month" id="acMonth" class="pg-input" style="max-width:160px">
+        <button type="button" class="pg-btn pg-btn-ghost" id="acRefreshBtn">↻ Refresh</button>
+        <button type="button" class="pg-btn pg-btn-primary" onclick="window.print()">🖨️ Print Report</button>
+      </div>
+    </div>
+
+    <div id="acGate"></div>
+
+    <div id="acApp" style="display:none">
+      <div class="ac-kpis" id="acKpis"></div>
+
+      <div class="ac-tabs no-print">
+        <button type="button" class="ac-tab active" data-actab="ledger">👥 Client Pending Ledger</button>
+        <button type="button" class="ac-tab" data-actab="invoices">🧾 Bills &amp; Invoices</button>
+        <button type="button" class="ac-tab" data-actab="payments">💵 Record Payment</button>
+        <button type="button" class="ac-tab" data-actab="tally">📥 Tally 17 / PDF / CSV Import</button>
+        <button type="button" class="ac-tab" data-actab="empbal">👷 Cash With Employees</button>
+      </div>
+
+      <!-- TAB 1: CLIENT PENDING LEDGER -->
+      <section class="ac-pane active pg-card" id="actabLedger">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <h3 style="margin:0">👥 Client-Wise Billed, Paid &amp; Pending Dues</h3>
+          <button type="button" class="pg-btn pg-btn-ghost" id="acExportLedgerBtn">⬇️ Export Ledger CSV</button>
+        </div>
+        <div class="ac-tbl-wrap" id="acLedgerTbl"></div>
+      </section>
+
+      <!-- TAB 2: BILLS & INVOICES -->
+      <section class="ac-pane pg-card" id="actabInvoices">
+        <h3 style="margin:0 0 8px">➕ Create New Client Bill / Invoice</h3>
+        <form id="acInvForm" class="ac-grid" style="margin-bottom:16px">
+          <div class="pg-field" style="margin:0"><label>Client / Company *</label><input id="ivClient" class="pg-input" placeholder="e.g. Vani Infra" required></div>
+          <div class="pg-field" style="margin:0"><label>Invoice / Bill No.</label><input id="ivNo" class="pg-input" placeholder="e.g. AP/2026/104"></div>
+          <div class="pg-field" style="margin:0"><label>Bill Date</label><input id="ivDate" type="date" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Total Amount (₹) *</label><input id="ivTotal" type="number" step="0.01" min="1" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Paid Now (₹)</label><input id="ivPaid" type="number" step="0.01" min="0" value="0" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Notes</label><input id="ivNotes" class="pg-input" placeholder="Optional details"></div>
+          <div style="grid-column:1/-1"><button type="submit" class="pg-btn pg-btn-primary">💾 Save Bill</button> <span id="ivMsg" style="font-size:12px;font-weight:700"></span></div>
+        </form>
+        <div class="ac-tbl-wrap" id="acInvTbl"></div>
+      </section>
+
+      <!-- TAB 3: PAYMENTS -->
+      <section class="ac-pane pg-card" id="actabPayments">
+        <h3 style="margin:0 0 8px">💵 Record Client Payment Receipt</h3>
+        <form id="acPayForm" class="ac-grid" style="margin-bottom:16px">
+          <div class="pg-field" style="margin:0"><label>Link Invoice (optional)</label><select id="pyInv" class="pg-input"><option value="">— Direct Client Payment —</option></select></div>
+          <div class="pg-field" style="margin:0"><label>Client Name *</label><input id="pyClient" class="pg-input" placeholder="Auto-filled if invoice picked" required></div>
+          <div class="pg-field" style="margin:0"><label>Amount Received (₹) *</label><input id="pyAmt" type="number" step="0.01" min="1" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Date</label><input id="pyDate" type="date" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Mode</label><select id="pyMode" class="pg-input"><option value="upi">UPI</option><option value="neft">NEFT / RTGS</option><option value="cash">Cash</option><option value="cheque">Cheque</option><option value="card">Card</option><option value="tally">Tally Entry</option></select></div>
+          <div class="pg-field" style="margin:0"><label>UTR / Ref No.</label><input id="pyRef" class="pg-input" placeholder="Transaction reference"></div>
+          <div style="grid-column:1/-1"><button type="submit" class="pg-btn pg-btn-primary">✅ Save Payment</button> <span id="pyMsg" style="font-size:12px;font-weight:700"></span></div>
+        </form>
+        <h4 style="margin:0 0 8px">Recent Payment History</h4>
+        <div class="ac-tbl-wrap" id="acPayTbl"></div>
+      </section>
+
+      <!-- TAB 4: TALLY 17 / PDF / CSV IMPORT -->
+      <section class="ac-pane pg-card" id="actabTally">
+        <h3 style="margin:0 0 6px">📥 Fetch &amp; Import Tally / Tally 17 XML, CSV or PDF Bills</h3>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">Export from <strong>Tally / TallyPrime / Tally 17</strong> (<em>Gateway → Export → XML / CSV</em>) or upload any <strong>PDF Invoice</strong>. Review the parsed preview table below before clicking <strong>Confirm Import</strong>!</p>
+        <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+          <input type="file" id="tlFile" accept=".xml,.csv,.txt,.pdf" class="pg-input" style="max-width:340px">
+          <button type="button" class="pg-btn pg-btn-primary" id="tlPreviewBtn">🔍 Parse &amp; Preview File</button>
+          <button type="button" class="pg-btn pg-btn-ghost" id="tlCommitBtn" style="display:none;background:rgba(34,197,94,.2);border-color:#4ade80;color:#4ade80">✅ Confirm Import All</button>
+        </div>
+        <textarea id="tlPaste" class="pg-input" rows="4" placeholder="Or paste Tally XML / CSV content directly here and click Parse & Preview…" style="margin-bottom:10px"></textarea>
+        <div id="tlMsg" style="font-size:12.5px;font-weight:700;margin-bottom:10px"></div>
+        <div class="ac-tbl-wrap" id="tlPreviewTbl"></div>
+        <details id="tlRawWrap" style="display:none;margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:#38bdf8">View Extracted PDF Text</summary><pre id="tlRawText" style="white-space:pre-wrap;font-size:11px;background:#020617;padding:10px;border-radius:10px;margin-top:6px"></pre></details>
+        <h4 style="margin:18px 0 8px">Import Audit History</h4>
+        <div class="ac-tbl-wrap" id="tlHistoryTbl"></div>
+      </section>
+
+      <!-- TAB 5: CASH REMAINING WITH EMPLOYEES -->
+      <section class="ac-pane pg-card" id="actabEmpbal">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px">
+          <h3 style="margin:0">👷 Employee Cash Advances vs Approved Expenses (Kitne Paise Bache Hain)</h3>
+          <a href="./employees.html" class="pg-btn pg-btn-primary" style="font-size:12px">Open HR &amp; Expenses →</a>
+        </div>
+        <div class="ac-tbl-wrap" id="acEmpBalTbl"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="./auth.js?v=20261227v24" defer></script>
+  <script src="./quick-nav.js?v=20261227v24" defer></script>
+  <script src="./page-common.js?v=20261227v24" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('accounts.html');
+    const esc = P.esc;
+    const nowIso = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString();
+    document.getElementById('acMonth').value = nowIso.slice(0, 7);
+    document.getElementById('ivDate').value = nowIso.slice(0, 10);
+    document.getElementById('pyDate').value = nowIso.slice(0, 10);
+
+    let cachedLedger = [];
+    let cachedInvoices = [];
+    let parsedEntries = [];
+    let lastImportMeta = { filename: 'tally-import', importType: 'tally_xml' };
+
+    document.querySelectorAll('[data-actab]').forEach((b) => b.onclick = () => {
+      document.querySelectorAll('[data-actab]').forEach((x) => x.classList.toggle('active', x === b));
+      const map = { ledger: 'actabLedger', invoices: 'actabInvoices', payments: 'actabPayments', tally: 'actabTally', empbal: 'actabEmpbal' };
+      Object.entries(map).forEach(([k, id]) => document.getElementById(id).classList.toggle('active', k === b.dataset.actab));
+    });
+
+    async function loadAll() {
+      const m = document.getElementById('acMonth').value || nowIso.slice(0, 7);
+      const sr = await fetch(`${P.baseUrl()}/api/admin/accounts/summary?month=${encodeURIComponent(m)}`, { credentials: 'include', headers: P.headers() });
+      const sd = await sr.json().catch(() => ({}));
+      if (!sr.ok) {
+        document.getElementById('acApp').style.display = 'none';
+        P.showGate('acGate', 'Admin Accounts Access Required', sd.error || 'Only Super Admin (or explicitly granted accounts user) can view payments, pending dues & Tally imports.');
+        return;
+      }
+      document.getElementById('acGate').innerHTML = '';
+      document.getElementById('acApp').style.display = 'block';
+
+      document.getElementById('acKpis').innerHTML = [
+        ['Month Income (' + m + ')', `₹${sd.monthIncome.toLocaleString('en-IN')}`, 'ok'],
+        ['Total Pending (Clients)', `₹${sd.totalPending.toLocaleString('en-IN')}`, 'err'],
+        ['Month Expenses', `₹${sd.monthExpenses.toLocaleString('en-IN')}`, 'warn'],
+        ['Net Cashflow (Month)', `₹${sd.netCashflowMonth.toLocaleString('en-IN')}`, sd.netCashflowMonth >= 0 ? 'ok' : 'err'],
+        ['Cash Left w/ Employees', `₹${sd.totalCashWithEmployees.toLocaleString('en-IN')}`, ''],
+        ['Total Billed (All)', `₹${sd.totalBilled.toLocaleString('en-IN')}`, '']
+      ].map(([k, v, c]) => `<div class="ac-kpi ${c}"><span>${esc(k)}</span><strong>${esc(v)}</strong></div>`).join('');
+
+      cachedLedger = sd.clientLedger || [];
+      document.getElementById('acLedgerTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>Client / Party</th><th>Bills</th><th>Total Billed</th><th>Total Paid</th><th>Pending Balance</th></tr></thead><tbody>` +
+        (cachedLedger.map((c) => `<tr><td><strong>${esc(c.clientName)}</strong></td><td>${c.invoices}</td><td>₹${c.billed.toLocaleString('en-IN')}</td><td style="color:#4ade80">₹${c.paid.toLocaleString('en-IN')}</td><td style="color:${c.pending > 0 ? '#f87171' : '#4ade80'}"><strong>₹${c.pending.toLocaleString('en-IN')}</strong></td></tr>`).join('') || '<tr><td colspan="5">No client bills yet — create one or import Tally / PDF!</td></tr>') + '</tbody></table>';
+
+      document.getElementById('acEmpBalTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>Code</th><th>Employee</th><th>Advances Given</th><th>Expenses</th><th>Cash Remaining</th></tr></thead><tbody>` +
+        ((sd.employeeBalances || []).map((e) => `<tr><td>${esc(e.emp_code)}</td><td><strong>${esc(e.name)}</strong></td><td>₹${e.advances.toLocaleString('en-IN')}</td><td>₹${e.expenses.toLocaleString('en-IN')}</td><td><strong>₹${e.remaining.toLocaleString('en-IN')}</strong></td></tr>`).join('') || '<tr><td colspan="5">No employees added yet.</td></tr>') + '</tbody></table>';
+
+      const [ir, pr, hr] = await Promise.all([
+        fetch(`${P.baseUrl()}/api/admin/accounts/invoices`, { credentials: 'include', headers: P.headers() }),
+        fetch(`${P.baseUrl()}/api/admin/accounts/payments`, { credentials: 'include', headers: P.headers() }),
+        fetch(`${P.baseUrl()}/api/admin/accounts/imports`, { credentials: 'include', headers: P.headers() })
+      ]);
+      const id = await ir.json().catch(() => ({ invoices: [] }));
+      const pd = await pr.json().catch(() => ({ payments: [] }));
+      const hd = await hr.json().catch(() => ({ imports: [] }));
+      cachedInvoices = id.invoices || [];
+
+      document.getElementById('acInvTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>Date</th><th>Invoice #</th><th>Client</th><th>Total</th><th>Paid</th><th>Pending</th><th>Status</th><th>Source</th><th></th></tr></thead><tbody>` +
+        (cachedInvoices.map((inv) => {
+          const pend = Math.max(0, Number(inv.total_amount) - Number(inv.paid_amount));
+          return `<tr><td>${esc(inv.invoice_date)}</td><td>${esc(inv.invoice_no)}</td><td><strong>${esc(inv.client_name)}</strong></td><td>₹${inv.total_amount}</td><td>₹${inv.paid_amount}</td><td><strong>₹${pend}</strong></td>
+            <td><span class="ac-badge ${esc(inv.status)}">${esc(inv.status)}</span></td><td>${esc(inv.source)}</td>
+            <td><button type="button" class="pg-btn pg-btn-danger" data-del-inv="${inv.id}" style="padding:3px 7px;font-size:10.5px">🗑️</button></td></tr>`;
+        }).join('') || '<tr><td colspan="9">No invoices yet.</td></tr>') + '</tbody></table>';
+      document.querySelectorAll('[data-del-inv]').forEach((b) => b.onclick = async () => {
+        if (!confirm('Delete this invoice?')) return;
+        await fetch(`${P.baseUrl()}/api/admin/accounts/invoices/${b.dataset.delInv}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        loadAll();
+      });
+
+      document.getElementById('pyInv').innerHTML = '<option value="">— Direct Client Payment —</option>' +
+        cachedInvoices.filter((x) => x.status !== 'paid').map((x) => `<option value="${x.id}" data-cname="${esc(x.client_name)}" data-rem="${Math.max(0, x.total_amount - x.paid_amount)}">${esc(x.invoice_no)} — ${esc(x.client_name)} (Due ₹${Math.max(0, x.total_amount - x.paid_amount)})</option>`).join('');
+
+      document.getElementById('acPayTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>Date</th><th>Client</th><th>Amount</th><th>Mode</th><th>Ref</th><th>Notes</th></tr></thead><tbody>` +
+        ((pd.payments || []).map((p) => `<tr><td>${esc(p.payment_date)}</td><td><strong>${esc(p.client_name)}</strong></td><td style="color:#4ade80"><strong>₹${p.amount}</strong></td><td>${esc(p.mode)}</td><td>${esc(p.reference_no || '—')}</td><td>${esc(p.notes || '')}</td></tr>`).join('') || '<tr><td colspan="6">No payments recorded yet.</td></tr>') + '</tbody></table>';
+
+      document.getElementById('tlHistoryTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>When</th><th>File</th><th>Type</th><th>Records</th><th>Total Value</th><th>By</th></tr></thead><tbody>` +
+        ((hd.imports || []).map((h) => `<tr><td>${esc(h.created_at)}</td><td>${esc(h.filename)}</td><td>${esc(h.import_type)}</td><td>${h.records_count}</td><td>₹${Number(h.total_amount).toLocaleString('en-IN')}</td><td>${esc(h.imported_by)}</td></tr>`).join('') || '<tr><td colspan="6">No imports yet.</td></tr>') + '</tbody></table>';
+    }
+
+    document.getElementById('pyInv').onchange = (e) => {
+      const opt = e.target.selectedOptions[0];
+      if (opt && opt.dataset.cname) {
+        pyClient.value = opt.dataset.cname;
+        pyAmt.value = opt.dataset.rem || '';
+      }
+    };
+
+    document.getElementById('acInvForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch(`${P.baseUrl()}/api/admin/accounts/invoices`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ clientName: ivClient.value, invoiceNo: ivNo.value, invoiceDate: ivDate.value, totalAmount: Number(ivTotal.value), paidAmount: Number(ivPaid.value) || 0, notes: ivNotes.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      ivMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); ivDate.value = nowIso.slice(0, 10); loadAll(); }
+    };
+
+    document.getElementById('acPayForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const r = await fetch(`${P.baseUrl()}/api/admin/accounts/payments`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ invoiceId: pyInv.value || null, clientName: pyClient.value, amount: Number(pyAmt.value), paymentDate: pyDate.value, mode: pyMode.value, referenceNo: pyRef.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      pyMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      if (r.ok) { e.target.reset(); pyDate.value = nowIso.slice(0, 10); loadAll(); }
+    };
+
+    document.getElementById('acExportLedgerBtn').onclick = () => {
+      const rows = [['Client', 'Bills', 'Billed', 'Paid', 'Pending'], ...cachedLedger.map((c) => [c.clientName, c.invoices, c.billed, c.paid, c.pending])];
+      const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' }));
+      a.download = `client-ledger-${acMonth.value || 'all'}.csv`;
+      a.click();
+    };
+
+    document.getElementById('tlPreviewBtn').onclick = async () => {
+      const msg = document.getElementById('tlMsg');
+      const f = tlFile.files?.[0];
+      const payload = { filename: f ? f.name : 'pasted.xml', importType: 'tally_xml', textContent: tlPaste.value, fileBase64: '' };
+      if (f) {
+        const lower = f.name.toLowerCase();
+        if (lower.endsWith('.pdf')) {
+          payload.importType = 'pdf';
+          payload.fileBase64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.readAsDataURL(f); });
+        } else {
+          payload.importType = lower.endsWith('.csv') ? 'csv' : 'tally_xml';
+          payload.textContent = await f.text();
+        }
+      } else if (!payload.textContent.trim().startsWith('<')) {
+        payload.importType = 'csv';
+      }
+      lastImportMeta = { filename: payload.filename, importType: payload.importType };
+      msg.style.color = '#38bdf8'; msg.textContent = 'Parsing file…';
+      const r = await fetch(`${P.baseUrl()}/api/admin/accounts/import/preview`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(payload)
+      });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Parse failed'); return; }
+      parsedEntries = d.entries || [];
+      if (d.rawText) {
+        document.getElementById('tlRawWrap').style.display = 'block';
+        document.getElementById('tlRawText').textContent = d.rawText;
+      } else document.getElementById('tlRawWrap').style.display = 'none';
+      msg.style.color = parsedEntries.length ? '#4ade80' : '#fbbf24';
+      msg.textContent = parsedEntries.length ? `✅ Parsed ${parsedEntries.length} record(s) from ${d.filename} — verify below and click Confirm Import All!` : 'No structured vouchers detected — check PDF text or upload Tally XML/CSV.';
+      document.getElementById('tlCommitBtn').style.display = parsedEntries.length ? 'inline-flex' : 'none';
+      document.getElementById('tlPreviewTbl').innerHTML = `<table class="ac-tbl"><thead><tr><th>Kind</th><th>Voucher/Inv</th><th>Date</th><th>Party / Client</th><th>Amount</th><th>Notes</th></tr></thead><tbody>` +
+        parsedEntries.map((x) => `<tr><td>${esc(x.kind)} (${esc(x.voucherType)})</td><td>${esc(x.invoiceNo)}</td><td>${esc(x.date)}</td><td><strong>${esc(x.partyName)}</strong></td><td>₹${x.amount}</td><td>${esc(x.notes)}</td></tr>`).join('') + '</tbody></table>';
+    };
+
+    document.getElementById('tlCommitBtn').onclick = async () => {
+      const r = await fetch(`${P.baseUrl()}/api/admin/accounts/import/commit`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ ...lastImportMeta, entries: parsedEntries })
+      });
+      const d = await r.json().catch(() => ({}));
+      document.getElementById('tlMsg').textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Import failed');
+      if (r.ok) { parsedEntries = []; document.getElementById('tlCommitBtn').style.display = 'none'; document.getElementById('tlPreviewTbl').innerHTML = ''; loadAll(); }
+    };
+
+    document.getElementById('acRefreshBtn').onclick = loadAll;
+    document.getElementById('acMonth').onchange = loadAll;
+    P.waitForAuth(loadAll);
+  });
+  </script>
+</body>
+</html>
