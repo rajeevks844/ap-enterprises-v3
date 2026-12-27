@@ -607,9 +607,28 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
             <button type="button" class="adm-subtab" data-adm-tab="serial" role="tab">🔎 Serial History</button>
           </div>
 
-          <!-- TAB 1: REPAIRS QUEUE -->
+          <!-- TAB 1: ENTERPRISE REPAIRS QUEUE (List + Kanban + SLA + Bulk Actions) -->
           <div class="adm-pane active" id="admPaneQueue">
             <div class="admin-stats-row" id="admin-stats-row"></div>
+            <div id="admTechWorkload" style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 10px"></div>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin:8px 0">
+              <div style="display:flex;gap:6px;flex-wrap:wrap">
+                <button type="button" class="btn-sm btn-cms" id="rmaViewListBtn">📋 List View</button>
+                <button type="button" class="btn-sm btn-edit" id="rmaViewKanbanBtn">📊 Kanban Board</button>
+                <button type="button" class="btn-sm btn-edit" id="rmaExportCsvBtn">⬇️ Export CSV</button>
+              </div>
+              <div id="rmaBulkBar" style="display:none;gap:6px;align-items:center;flex-wrap:wrap;padding:5px 10px;border-radius:10px;background:rgba(2,132,199,.14);border:1px solid rgba(56,189,248,.35)">
+                <strong style="font-size:11.5px" id="rmaBulkCount">0 selected</strong>
+                <select id="rmaBulkStatusSel" class="rma-input" style="padding:4px 8px;font-size:11.5px;width:auto">
+                  <option value="diagnosed">Diagnosed</option>
+                  <option value="repairing">Repairing</option>
+                  <option value="quality">Quality Check</option>
+                  <option value="ready">Ready</option>
+                  <option value="delivered">Delivered</option>
+                </select>
+                <button type="button" class="btn-sm btn-cms" id="rmaBulkApplyBtn" style="padding:5px 10px;font-size:11.5px">Apply</button>
+              </div>
+            </div>
             <div class="adm-pill-row" id="admStatusPills">
               <button type="button" class="adm-pill active" data-st="all">All</button>
               <button type="button" class="adm-pill" data-st="received">📥 Received</button>
@@ -822,13 +841,13 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261227v21" defer></script>
+<script src="./auth.js?v=20261227v22" defer></script>
 <script src="./site-data.js?v=20261226v17" defer></script>
 <script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261226v19" defer></script>
-<script src="./quick-nav.js?v=20261227v21" defer></script>
-<script src="./festive-fx.js?v=20261227v21" defer></script>
-<script src="./pwa-install.js?v=20261227v21" defer></script>
+<script src="./quick-nav.js?v=20261227v22" defer></script>
+<script src="./festive-fx.js?v=20261227v22" defer></script>
+<script src="./pwa-install.js?v=20261227v22" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
 
@@ -1403,55 +1422,143 @@ function switchRMATab(tab) {
   if (el) el.classList.add('active');
 }
 
+let rmaViewMode = 'list';
+const rmaSelectedIds = new Set();
+
+function rmaAgeDays(createdAt) {
+  if (!createdAt) return 0;
+  const ms = Date.now() - Date.parse(createdAt);
+  return ms > 0 ? Math.floor(ms / 86400000) : 0;
+}
+
+function updateBulkBar() {
+  const bar = document.getElementById('rmaBulkBar');
+  const cnt = document.getElementById('rmaBulkCount');
+  if (!bar || !cnt) return;
+  bar.style.display = rmaSelectedIds.size ? 'inline-flex' : 'none';
+  cnt.textContent = `${rmaSelectedIds.size} selected`;
+}
+
 function renderAdminDashboard() {
   const sess = window.APAuth ? window.APAuth.getSession() : null;
   if (!sess || !sess.isAdmin) return;
   const role = sess.role;
   const counts = {received:0,diagnosed:0,repairing:0,quality:0,ready:0,delivered:0};
-  rmaDB.forEach(r => counts[r.status] = (counts[r.status] || 0) + 1);
+  const techCounts = {};
+  let overdueCount = 0;
+  let totalRev = 0;
+  rmaDB.forEach(r => {
+    counts[r.status] = (counts[r.status] || 0) + 1;
+    totalRev += Number(r.repairCost || 0);
+    if (r.status !== 'delivered' && rmaAgeDays(r.createdAt) >= 7) overdueCount++;
+    if (r.technician && r.status !== 'delivered') {
+      techCounts[r.technician] = (techCounts[r.technician] || 0) + 1;
+    }
+  });
   document.getElementById('admin-stats-row').innerHTML = `
-    <div class="admin-stat-box"><div style="font-size:20px">📋</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700">${rmaDB.length}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Total RMAs</div></div>
-    <div class="admin-stat-box"><div style="font-size:20px">🔧</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--red)">${(counts.received||0)+(counts.diagnosed||0)+(counts.repairing||0)+(counts.quality||0)}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">In Progress</div></div>
-    <div class="admin-stat-box"><div style="font-size:20px">✅</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--green)">${counts.ready||0}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Ready</div></div>
-    <div class="admin-stat-box"><div style="font-size:20px">🚚</div><div style="font-family:'Rajdhani',sans-serif;font-size:28px;font-weight:700;color:var(--blue)">${counts.delivered||0}</div><div style="font-size:10.5px;color:var(--gray);text-transform:uppercase">Delivered</div></div>`;
+    <div class="admin-stat-box"><div style="font-size:18px">📋</div><div style="font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700">${rmaDB.length}</div><div style="font-size:10px;color:var(--gray);text-transform:uppercase">Total RMAs</div></div>
+    <div class="admin-stat-box"><div style="font-size:18px">🔧</div><div style="font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;color:var(--blue)">${(counts.received||0)+(counts.diagnosed||0)+(counts.repairing||0)+(counts.quality||0)}</div><div style="font-size:10px;color:var(--gray);text-transform:uppercase">In Progress</div></div>
+    <div class="admin-stat-box"><div style="font-size:18px">⚠️</div><div style="font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;color:${overdueCount?'#ef4444':'var(--green)'}">${overdueCount}</div><div style="font-size:10px;color:var(--gray);text-transform:uppercase">SLA &gt;7d Overdue</div></div>
+    <div class="admin-stat-box"><div style="font-size:18px">💰</div><div style="font-family:'Rajdhani',sans-serif;font-size:26px;font-weight:700;color:var(--green)">₹${totalRev.toLocaleString('en-IN')}</div><div style="font-size:10px;color:var(--gray);text-transform:uppercase">Billed Value</div></div>`;
+
+  const techBox = document.getElementById('admTechWorkload');
+  if (techBox) {
+    const entries = Object.entries(techCounts);
+    techBox.innerHTML = entries.length
+      ? `<span style="font-size:11px;color:var(--gray);font-weight:800;align-self:center">👷 Workload:</span>` +
+        entries.map(([name, c]) => `<span style="font-size:11px;padding:3px 9px;border-radius:999px;background:rgba(56,189,248,.14);border:1px solid rgba(56,189,248,.3);font-weight:800">${esc(name)}: ${c}</span>`).join('')
+      : '';
+  }
 
   const q = (document.getElementById('admin-search').value || '').trim().toLowerCase();
   const st = document.getElementById('admin-filter-status').value;
   const filtered = rmaDB.filter(r => {
     const matchStatus = st === 'all' || r.status === st;
-    const matchQ = !q || [r.rmaId, r.userId, r.customerName, r.phone, r.deviceType, r.brand].some(v => String(v || '').toLowerCase().includes(q));
+    const matchQ = !q || [r.rmaId, r.userId, r.customerName, r.phone, r.deviceType, r.brand, r.serialNumber, r.technician].some(v => String(v || '').toLowerCase().includes(q));
     return matchStatus && matchQ;
   });
 
   const canEdit = role === 'superadmin' || role === 'subadmin';
   const canDelete = role === 'superadmin';
-  document.getElementById('rma-admin-list').innerHTML = `
+  const target = document.getElementById('rma-admin-list');
+
+  if (rmaViewMode === 'kanban') {
+    const cols = ['received','diagnosed','repairing','quality','ready','delivered'];
+    target.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;margin-top:8px">
+      ${cols.map(col => {
+        const items = filtered.filter(x => x.status === col);
+        return `<div style="background:var(--panel-soft);border:1px solid var(--border);border-radius:12px;padding:10px;min-height:140px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;font-weight:800">
+            <span>${esc(STATUS_LABEL[col] || col)}</span>
+            <span style="padding:1px 7px;border-radius:999px;background:rgba(2,132,199,.2);color:#38bdf8">${items.length}</span>
+          </div>
+          <div style="display:grid;gap:7px">
+            ${items.map(r => {
+              const age = rmaAgeDays(r.createdAt);
+              const priCol = r.priority === 'urgent' ? '#ef4444' : r.priority === 'high' ? '#f59e0b' : '#38bdf8';
+              return `<div style="padding:9px;border-radius:10px;background:var(--panel,#0f172a);border:1px solid var(--border);border-left:3px solid ${priCol};font-size:11.5px">
+                <div style="display:flex;justify-content:space-between;gap:4px"><strong>${esc(r.rmaId)}</strong><span style="color:${age>=7 && col!=='delivered'?'#ef4444':'var(--gray)'}">${age}d</span></div>
+                <div style="font-weight:700;margin:2px 0">${esc(r.deviceType)}</div>
+                <div style="color:var(--gray)">${esc(r.customerName)}</div>
+                ${r.technician ? `<div style="color:#38bdf8;margin-top:2px">👷 ${esc(r.technician)}</div>` : ''}
+                ${canEdit ? `<div style="margin-top:6px;display:flex;gap:4px"><button type="button" class="btn-sm btn-edit" style="padding:3px 8px;font-size:10.5px" data-action="edit" data-id="${esc(r.rmaId)}">✏️ Update</button></div>` : ''}
+              </div>`;
+            }).join('') || `<div style="font-size:11px;color:var(--gray);opacity:.7">No jobs</div>`}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+    return;
+  }
+
+  target.innerHTML = `
     <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;flex-wrap:wrap;gap:6px">
       <h4 style="font-size:14px;font-weight:700">Showing ${filtered.length} of ${rmaDB.length} RMAs</h4>
       <span style="font-size:11.5px;color:var(--gray)">${role==='superadmin'?'Super Admin: Full Access':role==='subadmin'?'Sub Admin: Update Progress & Bills':'Viewer: Read Only'}</span>
     </div>
     ${filtered.length ? filtered.map(r => {
       const billHref = isCompletedStatus(r.status) ? getBillDownloadHref(r) : '';
+      const age = rmaAgeDays(r.createdAt);
+      const isOverdue = r.status !== 'delivered' && age >= 7;
+      const priBadge = r.priority && r.priority !== 'normal'
+        ? `<span style="font-size:10px;padding:2px 7px;border-radius:999px;font-weight:800;background:${r.priority==='urgent'?'rgba(239,68,68,.2);color:#ef4444':r.priority==='high'?'rgba(245,158,11,.2);color:#f59e0b':'rgba(148,163,184,.2);color:#94a3b8'}">${esc(r.priority.toUpperCase())}</span>` : '';
+      const warBadge = r.warrantyStatus === 'amc'
+        ? `<span style="font-size:10px;padding:2px 7px;border-radius:999px;font-weight:800;background:rgba(168,85,247,.2);color:#c084fc">AMC</span>`
+        : (r.warrantyStatus === 'in_warranty' ? `<span style="font-size:10px;padding:2px 7px;border-radius:999px;font-weight:800;background:rgba(34,197,94,.2);color:#22c55e">WARRANTY</span>` : '');
       return `
     <div class="rma-list-item">
-      <div>
-        <div style="display:flex;align-items:center;gap:9px;margin-bottom:3px;flex-wrap:wrap">
-          <span class="rli-id">${esc(r.rmaId)}</span>
-          <span class="tr-status ${STATUS_CLASS[r.status]||''}" style="font-size:10px;padding:3px 9px">${esc(STATUS_LABEL[r.status]||r.status)}</span>
-          ${billHref ? `<span style="font-size:10.5px;color:var(--green);font-weight:700">🧾 Bill Uploaded</span>` : ''}
+      <div style="display:flex;gap:10px;align-items:flex-start">
+        ${canEdit ? `<input type="checkbox" class="rma-bulk-chk" data-rma-id="${esc(r.rmaId)}" ${rmaSelectedIds.has(r.rmaId)?'checked':''} style="margin-top:4px;cursor:pointer">` : ''}
+        <div>
+          <div style="display:flex;align-items:center;gap:7px;margin-bottom:3px;flex-wrap:wrap">
+            <span class="rli-id">${esc(r.rmaId)}</span>
+            <span class="tr-status ${STATUS_CLASS[r.status]||''}" style="font-size:10px;padding:3px 9px">${esc(STATUS_LABEL[r.status]||r.status)}</span>
+            ${priBadge}${warBadge}
+            ${isOverdue ? `<span style="font-size:10px;padding:2px 7px;border-radius:999px;background:rgba(239,68,68,.2);color:#ef4444;font-weight:800">⏰ ${age}d Overdue</span>` : `<span style="font-size:10.5px;color:var(--gray)">${age}d</span>`}
+            ${billHref ? `<span style="font-size:10.5px;color:var(--green);font-weight:700">🧾 Bill</span>` : ''}
+          </div>
+          <div class="rli-device">${esc(r.deviceType)} — ${esc(r.brand||'N/A')}${r.serialNumber ? ` <span style="font-size:11px;color:var(--gray)">[${esc(r.serialNumber)}]</span>` : ''}</div>
+          <div class="rli-customer">${esc(r.customerName)} &bull; ${esc(r.phone)}${r.technician ? ` &bull; 👷 ${esc(r.technician)}` : ''}${r.repairCost ? ` &bull; ₹${Number(r.repairCost).toLocaleString('en-IN')}` : ''} &bull; ${esc(r.createdAt)}</div>
         </div>
-        <div class="rli-device">${esc(r.deviceType)} — ${esc(r.brand||'N/A')}</div>
-        <div class="rli-customer">${esc(r.customerName)} &bull; ${esc(r.phone)} &bull; ${esc(r.createdAt)}</div>
       </div>
       <div class="rli-actions">
         ${billHref ? `<a class="btn-sm" style="background:var(--green);color:#fff" href="${esc(billHref)}" download="${esc(r.billFileName || (r.rmaId + '-Bill'))}">📄 Bill</a>` : ''}
         <a class="btn-sm" style="background:#16a34a;color:#fff" href="${esc(buildWhatsAppUrl(r))}" target="_blank" rel="noopener noreferrer">💬 WP</a>
-        ${canEdit && r.email ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff" data-action="notify-mail" data-id="${esc(r.rmaId)}" title="Send live update email to ${esc(r.email)}">📨 Mail Update</button>` : `<a class="btn-sm" style="background:#c0392b;color:#fff" href="${esc(buildMailtoUrl(r))}">✉️ Mail</a>`}
+        ${canEdit && r.email ? `<button type="button" class="btn-sm" style="background:#0284c7;color:#fff" data-action="notify-mail" data-id="${esc(r.rmaId)}" title="Send live update email to ${esc(r.email)}">📨 Mail</button>` : `<a class="btn-sm" style="background:#c0392b;color:#fff" href="${esc(buildMailtoUrl(r))}">✉️ Mail</a>`}
         ${canEdit ? `<button type="button" class="btn-sm btn-edit" data-action="edit" data-id="${esc(r.rmaId)}">✏️ Edit</button>` : ''}
         ${canDelete ? `<button type="button" class="btn-sm btn-delete" data-action="delete" data-id="${esc(r.rmaId)}">🗑️</button>` : ''}
       </div>
     </div>`;
     }).join('') : '<p style="color:var(--gray);font-size:13.5px;padding:14px 0">No matching RMA records found.</p>'}`;
+
+  target.querySelectorAll('.rma-bulk-chk').forEach((chk) => {
+    chk.addEventListener('change', () => {
+      if (chk.checked) rmaSelectedIds.add(chk.dataset.rmaId);
+      else rmaSelectedIds.delete(chk.dataset.rmaId);
+      updateBulkBar();
+    });
+  });
+  updateBulkBar();
 }
 
 function toggleEditBillSection() {
@@ -2189,7 +2296,7 @@ window.addEventListener('DOMContentLoaded', async () => {
       <table><thead><tr><th>#</th><th>RMA ID</th><th>Device / Brand</th><th>Serial Number</th><th>Reported Issue</th></tr></thead><tbody>${rowsHtml}</tbody></table>
       <p style="font-size:11.5px;color:#475569;line-height:1.5"><strong>Terms:</strong> Standard diagnosis SLA is 24 business hours. Please retain this receiving slip or your RMA ID for pickup &amp; GST invoicing. Data backup before submission is customer's responsibility.</p>
       <div class="sign"><div>Customer Signature</div><div>Authorized Receiver (A.P. Enterprises)</div></div>
-      </body></html>`);
+</body></html>`);
     w.document.close();
   }
 
@@ -2442,7 +2549,48 @@ window.addEventListener('DOMContentLoaded', async () => {
       msg.textContent = '❌ ' + err.message;
     }
   });
+
+  // ── Enterprise RMA: List/Kanban Toggle, CSV Export & Bulk Status Update ──
+  document.getElementById('rmaViewListBtn')?.addEventListener('click', () => {
+    rmaViewMode = 'list';
+    document.getElementById('rmaViewListBtn').className = 'btn-sm btn-cms';
+    document.getElementById('rmaViewKanbanBtn').className = 'btn-sm btn-edit';
+    renderAdminDashboard();
+  });
+  document.getElementById('rmaViewKanbanBtn')?.addEventListener('click', () => {
+    rmaViewMode = 'kanban';
+    document.getElementById('rmaViewKanbanBtn').className = 'btn-sm btn-cms';
+    document.getElementById('rmaViewListBtn').className = 'btn-sm btn-edit';
+    renderAdminDashboard();
+  });
+  document.getElementById('rmaExportCsvBtn')?.addEventListener('click', () => {
+    const hdr = ['RMA ID','Customer','Phone','Email','Device','Brand','Serial','Status','Priority','Warranty','Technician','Cost','Created'];
+    const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = rmaDB.map(r => [r.rmaId, r.customerName, r.phone, r.email, r.deviceType, r.brand, r.serialNumber, r.status, r.priority || 'normal', r.warrantyStatus || 'out_of_warranty', r.technician, r.repairCost || 0, r.createdAt].map(escCsv).join(','));
+    const blob = new Blob([[hdr.join(','), ...rows].join('\n')], { type: 'text/csv;charset=utf-8' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `ap-rma-report-${new Date().toISOString().slice(0,10)}.csv`;
+    a.click();
+  });
+  document.getElementById('rmaBulkApplyBtn')?.addEventListener('click', async () => {
+    const ids = Array.from(rmaSelectedIds);
+    const status = document.getElementById('rmaBulkStatusSel').value;
+    if (!ids.length) return;
+    const res = await fetch(`${window.APAuth.getBackendUrl()}/api/admin/rma/bulk-status`, {
+      method: 'POST', credentials: 'include', headers: rmaReqHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ rmaIds: ids, status })
+    });
+    const d = await res.json().catch(() => ({}));
+    if (!res.ok) { alert(d.error || 'Bulk update failed'); return; }
+    rmaSelectedIds.clear();
+    await loadRMAs();
+    renderAdminDashboard();
+    const am = document.getElementById('admin-action-msg');
+    if (am) { am.className = 'rma-msg success'; am.textContent = '✅ ' + d.message; }
+  });
 });
 </script>
+<script src="./scroll-fx.js?v=20261227v22" defer></script>
 </body>
 </html>

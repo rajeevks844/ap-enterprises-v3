@@ -960,6 +960,7 @@
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="enquiries"> 📩 Enquiries</label>
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="mail"> 📧 Domain Mail</label>
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#f59e0b"><input type="checkbox" name="newAdmPerm" value="db_access"> 🗄️ DB Access ⚠️</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#38bdf8"><input type="checkbox" name="newAdmPerm" value="ip_scanner"> 📹 IP &amp; ONVIF Scanner</label>
             </div>
           </div>
           <button type="submit" class="ap-auth-submit" style="margin-top:12px">+ Create Admin &amp; Send Gmail Invite ✉️</button>
@@ -1050,7 +1051,8 @@
       ['offers', '📨 Offers'],
       ['enquiries', '📩 Enquiries'],
       ['mail', '📧 Domain Mail'],
-      ['db_access', '🗄️ DB Access ⚠️']
+      ['db_access', '🗄️ DB Access ⚠️'],
+      ['ip_scanner', '📹 IP & ONVIF Scanner']
     ];
     box.innerHTML = list.map((a) => {
       const curPerms = Array.isArray(a.permissions) ? a.permissions : [];

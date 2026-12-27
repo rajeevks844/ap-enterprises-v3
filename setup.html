@@ -115,6 +115,29 @@
         <div class="pg-msg" id="suUndoMsg"></div>
       </section>
 
+      <!-- UI Experience Controls: Mobile Reels Toggle & Scroll Flow Animation Picker -->
+      <section class="pg-card" id="suUiPrefsCard" style="margin-bottom:14px">
+        <h3 style="margin:0 0 6px">✨ UI Experience Controls (Mobile Reels &amp; Scroll Animations)</h3>
+        <p class="pg-sub">Control whether the Reels tab shows on mobile bottom nav (desktop never shows it), and pick the website's scroll-flow animation style.</p>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <label style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:13px;cursor:pointer">
+            <input type="checkbox" id="suReelsEnabledChk" checked> 🎬 Show Reels Tab (Mobile Only)
+          </label>
+          <label style="display:inline-flex;align-items:center;gap:8px;font-weight:800;font-size:13px">
+            🌊 Scroll Animation:
+            <select id="suScrollAnimSel" class="pg-input" style="width:auto;padding:7px 10px">
+              <option value="slide-up">Slide Up Flow</option>
+              <option value="fade-flow">Soft Fade Flow</option>
+              <option value="zoom-soft">Zoom Soft Reveal</option>
+              <option value="wave-left">Wave Left Slide</option>
+              <option value="off">Off (Static Instant)</option>
+            </select>
+          </label>
+          <button type="button" class="pg-btn pg-btn-primary" id="suSaveUiPrefsBtn">💾 Save UI Settings</button>
+          <span id="suUiPrefsMsg" style="font-size:12.5px;font-weight:700"></span>
+        </div>
+      </section>
+
       <!-- Data Cleanup / Delete Controls -->
       <section class="pg-card su-danger-card">
         <h3>🗑️ Data Cleanup &amp; Purge (Super Admin)</h3>
@@ -131,13 +154,13 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261227v21" defer></script>
+  <script src="./auth.js?v=20261227v22" defer></script>
   <script src="./site-data.js?v=20261226v17" defer></script>
   <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v21" defer></script>
-  <script src="./quick-nav.js?v=20261227v21" defer></script>
-  <script src="./festive-fx.js?v=20261227v21" defer></script>
-  <script src="./pwa-install.js?v=20261227v21" defer></script>
+  <script src="./page-common.js?v=20261227v22" defer></script>
+  <script src="./quick-nav.js?v=20261227v22" defer></script>
+  <script src="./festive-fx.js?v=20261227v22" defer></script>
+  <script src="./pwa-install.js?v=20261227v22" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -254,6 +277,35 @@
       });
     });
 
+    async function loadUiPrefs() {
+      try {
+        const res = await fetch(`${P.baseUrl()}/api/ui-prefs`, { cache: 'no-store' });
+        const d = await res.json().catch(() => ({}));
+        if (res.ok) {
+          document.getElementById('suReelsEnabledChk').checked = d.reelsEnabled !== false;
+          document.getElementById('suScrollAnimSel').value = d.scrollAnimation || 'slide-up';
+        }
+      } catch {}
+    }
+    document.getElementById('suSaveUiPrefsBtn')?.addEventListener('click', async () => {
+      const msg = document.getElementById('suUiPrefsMsg');
+      msg.textContent = 'Saving…';
+      const res = await fetch(`${P.baseUrl()}/api/ui-prefs`, {
+        method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          reelsEnabled: document.getElementById('suReelsEnabledChk').checked,
+          scrollAnimation: document.getElementById('suScrollAnimSel').value
+        })
+      });
+      const d = await res.json().catch(() => ({}));
+      msg.style.color = res.ok ? '#22c55e' : '#ef4444';
+      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Save failed');
+      if (res.ok) {
+        if (window.APScrollFx?.setStyle) window.APScrollFx.setStyle(d.scrollAnimation);
+        if (window.APProfile?.refreshBar) window.APProfile.refreshBar();
+      }
+    });
+
     P.waitForAuth((sess) => {
       if (!sess || !sess.isAdmin || sess.role !== 'superadmin') {
         document.getElementById('suMain').style.display = 'none';
@@ -264,8 +316,10 @@
       document.getElementById('suMain').style.display = 'block';
       loadOverview();
       loadChangeLogs();
+      loadUiPrefs();
     });
   });
   </script>
+<script src="./scroll-fx.js?v=20261227v22" defer></script>
 </body>
 </html>

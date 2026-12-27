@@ -22,6 +22,7 @@ const { SHARE_TEMPLATES, applyTemplateTokens, renderBrandedEmailHtml, renderRich
 const { generateAiReply } = require('./ai-agent');
 const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = require('./xlsx');
 const { FESTIVAL_MODES, getUpcomingFestivals, detectActiveFestivalTheme } = require('./festivals');
+const netTools = require('./network-tools');
 const {
   encryptSecret,
   decryptSecret,
@@ -201,7 +202,7 @@ function buildWhatsAppUrl(rma) {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
-const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'db_access'];
+const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'db_access', 'ip_scanner'];
 const DEFAULT_SUBADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries'];
 
 function parseAdminPerms(raw, role = 'subadmin') {
@@ -1468,6 +1469,210 @@ async function handleApi(req, res, urlObj) {
     let sections = [];
     try { sections = JSON.parse(row.sections_json || '[]'); } catch {}
     return sendJson(res, 200, { ok: true, page: { ...row, sections } });
+  }
+
+  // ── UI PREFERENCES (Mobile Reels Toggle + Scroll-Reveal Animation Style) ──
+  const VALID_SCROLL_ANIMS = ['slide-up', 'fade-flow', 'zoom-soft', 'wave-left', 'off'];
+  if (m === 'GET' && p === '/api/ui-prefs') {
+    const prefs = getStore('ui_prefs', { reelsEnabled: true, scrollAnimation: 'slide-up' });
+    res.setHeader('Cache-Control', 'public, max-age=30');
+    return sendJson(res, 200, {
+      ok: true,
+      reelsEnabled: prefs.reelsEnabled !== false,
+      scrollAnimation: VALID_SCROLL_ANIMS.includes(prefs.scrollAnimation) ? prefs.scrollAnimation : 'slide-up',
+      availableAnimations: VALID_SCROLL_ANIMS
+    });
+  }
+  if (m === 'PUT' && p === '/api/ui-prefs') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Admin Site Content permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const cur = getStore('ui_prefs', { reelsEnabled: true, scrollAnimation: 'slide-up' });
+    const next = {
+      reelsEnabled: body.reelsEnabled !== undefined ? Boolean(body.reelsEnabled) : cur.reelsEnabled !== false,
+      scrollAnimation: VALID_SCROLL_ANIMS.includes(String(body.scrollAnimation || '')) ? String(body.scrollAnimation) : (cur.scrollAnimation || 'slide-up')
+    };
+    setStore('ui_prefs', next);
+    return sendJson(res, 200, { ok: true, ...next, message: 'UI preferences saved!' });
+  }
+
+  // ── ADMIN-ONLY IP SCANNER, ONVIF CAMERA / NVR / DVR MANAGER & FFPROBE ──
+  const redactNetDev = (r) => ({
+    id: r.id, name: r.name, deviceType: r.device_type, ip: r.ip,
+    port: r.port, rtspPort: r.rtsp_port, onvifPort: r.onvif_port,
+    vendor: r.vendor, model: r.model, customerSite: r.customer_site,
+    webUrl: r.web_url, rtspUrl: r.rtsp_url, snapshotUrl: r.snapshot_url,
+    username: r.username, hasPassword: Boolean(r.password_enc),
+    status: r.status, lastLatencyMs: r.last_latency_ms, lastCheckedAt: r.last_checked_at,
+    notes: r.notes, createdAt: r.created_at
+  });
+
+  if (m === 'GET' && p === '/api/admin/network/devices') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only IP & ONVIF Scanner permission required.' });
+    }
+    const rows = db.prepare('SELECT * FROM network_devices ORDER BY id DESC LIMIT 200').all();
+    return sendJson(res, 200, { ok: true, devices: rows.map(redactNetDev), ports: netTools.CAMERA_PORTS });
+  }
+
+  if (m === 'POST' && p === '/api/admin/network/devices') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only IP & ONVIF Scanner permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const name = String(body.name || '').trim().slice(0, 80);
+    const ipTarget = String(body.ip || '').trim();
+    if (!name || !ipTarget || netTools.isBlockedTarget(ipTarget)) {
+      return sendJson(res, 400, { error: 'Valid device name and non-blocked IP/hostname are required.' });
+    }
+    const deviceType = ['camera', 'nvr', 'dvr', 'router', 'wifi', 'other'].includes(body.deviceType) ? body.deviceType : 'camera';
+    const port = Math.min(65535, Math.max(1, Number(body.port) || 80));
+    const rtspPort = Math.min(65535, Math.max(1, Number(body.rtspPort) || 554));
+    const onvifPort = Math.min(65535, Math.max(1, Number(body.onvifPort) || 8899));
+    const passEnc = body.password ? encryptSecret(String(body.password), config.jwtSecret) : '';
+    const webUrl = String(body.webUrl || (port === 443 ? `https://${ipTarget}` : `http://${ipTarget}${port === 80 ? '' : `:${port}`}`)).trim().slice(0, 300);
+    const rtspUrl = String(body.rtspUrl || `rtsp://${ipTarget}:${rtspPort}/stream1`).trim().slice(0, 350);
+    const info = db.prepare(`
+      INSERT INTO network_devices (name, device_type, ip, port, rtsp_port, onvif_port, vendor, model, customer_site, web_url, rtsp_url, snapshot_url, username, password_enc, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      name, deviceType, ipTarget, port, rtspPort, onvifPort,
+      String(body.vendor || '').slice(0, 80), String(body.model || '').slice(0, 80),
+      String(body.customerSite || '').slice(0, 100), webUrl, rtspUrl,
+      String(body.snapshotUrl || '').slice(0, 350),
+      String(body.username || '').slice(0, 80), passEnc,
+      String(body.notes || '').slice(0, 300), auth.adminId || auth.sub
+    );
+    const created = db.prepare('SELECT * FROM network_devices WHERE id = ?').get(Number(info.lastInsertRowid));
+    logSecurityEvent(db, { event: 'network_device_added', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Added ${deviceType} ${name} (${ipTarget})` });
+    return sendJson(res, 201, { ok: true, device: redactNetDev(created), message: `${name} added to camera/network dashboard!` });
+  }
+
+  const netDevMatch = p.match(/^\/api\/admin\/network\/devices\/(\d+)$/);
+  if (m === 'DELETE' && netDevMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) return sendJson(res, 403, { error: 'Admin-only access required.' });
+    db.prepare('DELETE FROM network_devices WHERE id = ?').run(Number(netDevMatch[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === 'POST' && p === '/api/admin/network/scan') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only IP Scanner permission required.' });
+    }
+    if (isRateLimited(`ipscan:${auth.sub}`, 6, 60_000)) {
+      return sendJson(res, 429, { error: 'Please wait a few seconds between scans.' });
+    }
+    const body = await readJsonBody(req);
+    const target = String(body.target || '').trim();
+    try {
+      const result = await netTools.scanNetwork(target, { ports: body.ports, timeoutMs: 420, maxHosts: 64 });
+      logSecurityEvent(db, { event: 'network_scan_run', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Scanned ${target} (${result.found.length} online)` });
+      return sendJson(res, 200, { ok: true, target, ...result });
+    } catch (err) {
+      return sendJson(res, 400, { error: err.message });
+    }
+  }
+
+  if (m === 'POST' && p === '/api/admin/network/onvif-discover') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only ONVIF discovery permission required.' });
+    }
+    const devices = await netTools.discoverOnvif(2200);
+    return sendJson(res, 200, { ok: true, devices, note: devices.length ? `Found ${devices.length} ONVIF device(s) on server LAN.` : 'No ONVIF cameras responded on the server multicast LAN. If your camera is on a different Wi-Fi/office LAN, use the IP/DDNS Scanner or connect via VPN/port-forward.' });
+  }
+
+  if (m === 'POST' && p === '/api/admin/network/probe') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only probe permission required.' });
+    }
+    const body = await readJsonBody(req);
+    let targetIp = String(body.ip || '').trim();
+    let rtspUrl = String(body.rtspUrl || '').trim();
+    let deviceId = Number(body.deviceId || 0);
+    let port = Number(body.port || 80);
+    let devRow = null;
+    if (deviceId) {
+      devRow = db.prepare('SELECT * FROM network_devices WHERE id = ?').get(deviceId);
+      if (devRow) {
+        targetIp = devRow.ip;
+        port = devRow.port || 80;
+        rtspUrl = rtspUrl || devRow.rtsp_url;
+        if (devRow.username && devRow.password_enc && rtspUrl && !rtspUrl.includes('@')) {
+          try {
+            const pw = decryptSecret(devRow.password_enc, config.jwtSecret);
+            rtspUrl = rtspUrl.replace(/^rtsp:\/\//i, `rtsp://${encodeURIComponent(devRow.username)}:${encodeURIComponent(pw)}@`);
+          } catch {}
+        }
+      }
+    }
+    if (!targetIp || netTools.isBlockedTarget(targetIp)) {
+      return sendJson(res, 400, { error: 'Valid non-blocked IP/host is required.' });
+    }
+    const tcpPortCheck = await netTools.tcpCheck(targetIp, port, 1200);
+    const rtspCheck = rtspUrl ? await netTools.rtspHandshake(rtspUrl, 2200) : null;
+    const ffprobeRes = rtspUrl ? await netTools.runFfprobe(rtspUrl, 4500) : { available: false };
+    const isOnline = Boolean(tcpPortCheck.open || (rtspCheck && rtspCheck.ok) || ffprobeRes.ok);
+    if (deviceId && devRow) {
+      db.prepare("UPDATE network_devices SET status = ?, last_latency_ms = ?, last_checked_at = datetime('now') WHERE id = ?")
+        .run(isOnline ? 'online' : 'offline', tcpPortCheck.latencyMs || 0, deviceId);
+    }
+    return sendJson(res, 200, { ok: true, ip: targetIp, status: isOnline ? 'online' : 'offline', tcpPortCheck, rtspCheck, ffprobe: ffprobeRes });
+  }
+
+  const netSnapMatch = p.match(/^\/api\/admin\/network\/devices\/(\d+)\/snapshot$/);
+  if (m === 'GET' && netSnapMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) return sendJson(res, 403, { error: 'Admin-only access required.' });
+    const row = db.prepare('SELECT * FROM network_devices WHERE id = ?').get(Number(netSnapMatch[1]));
+    if (!row || !row.snapshot_url) return sendJson(res, 404, { error: 'No snapshot URL configured for this device.' });
+    let snapUrl;
+    try { snapUrl = new URL(row.snapshot_url); } catch { return sendJson(res, 400, { error: 'Invalid snapshot URL.' }); }
+    if (!['http:', 'https:'].includes(snapUrl.protocol) || netTools.isBlockedTarget(snapUrl.hostname)) {
+      return sendJson(res, 400, { error: 'Blocked snapshot host.' });
+    }
+    try {
+      const headers = {};
+      if (row.username && row.password_enc) {
+        const pw = decryptSecret(row.password_enc, config.jwtSecret);
+        headers.Authorization = `Basic ${Buffer.from(`${row.username}:${pw}`).toString('base64')}`;
+      }
+      const ctrl = new AbortController();
+      const tm = setTimeout(() => ctrl.abort(), 3500);
+      const imgRes = await fetch(snapUrl.toString(), { headers, signal: ctrl.signal });
+      clearTimeout(tm);
+      if (!imgRes.ok) return sendJson(res, 502, { error: `Camera returned HTTP ${imgRes.status}` });
+      const buf = Buffer.from(await imgRes.arrayBuffer());
+      res.writeHead(200, { 'Content-Type': imgRes.headers.get('content-type') || 'image/jpeg', 'Cache-Control': 'no-store' });
+      return res.end(buf);
+    } catch (err) {
+      return sendJson(res, 502, { error: `Snapshot unreachable: ${err.message}` });
+    }
+  }
+
+  // ── ENTERPRISE RMA BULK STATUS ACTION ──
+  if (m === 'POST' && p === '/api/admin/rma/bulk-status') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'rma')) {
+      return sendJson(res, 403, { error: 'RMA edit permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const ids = Array.isArray(body.rmaIds) ? body.rmaIds.map((x) => String(x).toUpperCase()).slice(0, 100) : [];
+    const status = String(body.status || '').trim();
+    if (!ids.length || !VALID_STATUSES.has(status)) return sendJson(res, 400, { error: 'Select RMAs and a valid status.' });
+    const stmt = db.prepare('UPDATE rmas SET status = ?, updated_at_ms = ? WHERE UPPER(rma_id) = ?');
+    let updated = 0;
+    const now = Date.now();
+    for (const id of ids) { updated += Number(stmt.run(status, now, id).changes || 0); }
+    recordChangeLog({ actorId: auth.adminId || auth.sub, actorName: auth.label || auth.sub, entityType: 'rma', entityId: ids.join(','), action: 'bulk_status', summary: `Bulk moved ${updated} RMA(s) to ${status}` });
+    return sendJson(res, 200, { ok: true, updated, message: `Moved ${updated} RMA(s) to ${status.toUpperCase()}!` });
   }
 
   if (m === 'GET' && p === '/api/cms/pages') {
@@ -4105,13 +4310,21 @@ async function handleApi(req, res, urlObj) {
     const billDataUrl = body.billDataUrl !== undefined ? String(body.billDataUrl) : existing.bill_data_url;
     const billFileName = body.billFileName !== undefined ? String(body.billFileName) : existing.bill_file_name;
     const billMimeType = body.billMimeType !== undefined ? String(body.billMimeType) : existing.bill_mime_type;
+    const priority = ['low', 'normal', 'high', 'urgent'].includes(body.priority) ? body.priority : (existing.priority || 'normal');
+    const warrantyStatus = ['out_of_warranty', 'in_warranty', 'amc'].includes(body.warrantyStatus) ? body.warrantyStatus : (existing.warranty_status || 'out_of_warranty');
+    const accessories = body.accessories !== undefined ? String(body.accessories).trim().slice(0, 200) : (existing.accessories || '');
+    const partsCost = auth.role === 'superadmin' && body.partsCost !== undefined ? Math.max(0, Number(body.partsCost) || 0) : Number(existing.parts_cost || 0);
+    const laborCost = auth.role === 'superadmin' && body.laborCost !== undefined ? Math.max(0, Number(body.laborCost) || 0) : Number(existing.labor_cost || 0);
+    const slaDueDate = body.slaDueDate !== undefined ? String(body.slaDueDate).trim().slice(0, 20) : (existing.sla_due_date || '');
 
     db.prepare(`
       UPDATE rmas SET
         status = ?, estimated_days = ?, technician = ?, notes = ?, bill_number = ?, repair_cost = ?,
-        bill_data_url = ?, bill_file_name = ?, bill_mime_type = ?, updated_at_ms = ?
+        bill_data_url = ?, bill_file_name = ?, bill_mime_type = ?,
+        priority = ?, warranty_status = ?, accessories = ?, parts_cost = ?, labor_cost = ?, sla_due_date = ?,
+        updated_at_ms = ?
       WHERE rma_id = ?
-    `).run(status, estimatedDays, technician, notes, billNumber, repairCost, billDataUrl, billFileName, billMimeType, Date.now(), existing.rma_id);
+    `).run(status, estimatedDays, technician, notes, billNumber, repairCost, billDataUrl, billFileName, billMimeType, priority, warrantyStatus, accessories, partsCost, laborCost, slaDueDate, Date.now(), existing.rma_id);
 
     recordChangeLog({
       actorId: auth.adminId || auth.sub,

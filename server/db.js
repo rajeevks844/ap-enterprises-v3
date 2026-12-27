@@ -286,6 +286,31 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_sec_reset_status ON security_reset_requests(status, id DESC);
+
+  CREATE TABLE IF NOT EXISTS network_devices (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    name TEXT NOT NULL,
+    device_type TEXT NOT NULL DEFAULT 'camera' CHECK(device_type IN ('camera','nvr','dvr','router','wifi','other')),
+    ip TEXT NOT NULL,
+    port INTEGER NOT NULL DEFAULT 80,
+    rtsp_port INTEGER NOT NULL DEFAULT 554,
+    onvif_port INTEGER NOT NULL DEFAULT 8899,
+    vendor TEXT NOT NULL DEFAULT '',
+    model TEXT NOT NULL DEFAULT '',
+    customer_site TEXT NOT NULL DEFAULT '',
+    web_url TEXT NOT NULL DEFAULT '',
+    rtsp_url TEXT NOT NULL DEFAULT '',
+    snapshot_url TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    password_enc TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'unknown',
+    last_latency_ms INTEGER NOT NULL DEFAULT 0,
+    last_checked_at TEXT,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_net_dev_ip ON network_devices(ip);
 `);
 
 // Safe additive migrations for existing databases
@@ -309,6 +334,12 @@ ensureColumn('security_audit_logs', 'device_os', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('security_audit_logs', 'device_model', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('security_audit_logs', 'browser', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('security_audit_logs', 'location', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('rmas', 'priority', "TEXT NOT NULL DEFAULT 'normal'");
+ensureColumn('rmas', 'warranty_status', "TEXT NOT NULL DEFAULT 'out_of_warranty'");
+ensureColumn('rmas', 'accessories', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('rmas', 'parts_cost', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('rmas', 'labor_cost', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('rmas', 'sla_due_date', "TEXT NOT NULL DEFAULT ''");
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);
@@ -417,6 +448,12 @@ function mapRmaRow(row, includeBillData = true) {
     billFileName: row.bill_file_name,
     billMimeType: row.bill_mime_type,
     hasBill,
+    priority: row.priority || 'normal',
+    warrantyStatus: row.warranty_status || 'out_of_warranty',
+    accessories: row.accessories || '',
+    partsCost: Number(row.parts_cost || 0),
+    laborCost: Number(row.labor_cost || 0),
+    slaDueDate: row.sla_due_date || '',
     createdAt: row.created_at,
     updatedAt: row.updated_at_ms
   };

@@ -63,50 +63,75 @@
         body.ap-has-qbar { padding-top: 106px !important; }
         .ap-qb-btn { padding: 6px 10px; font-size: 11.5px; }
       }
-      /* Instagram-style mobile bottom tab navigation */
+      /* Instagram-style mobile bottom tab navigation (uses <div> so bare nav{top:0} CSS never moves it up!) */
       #apIgBottomNav {
         display: none;
-        position: fixed; left: 0; right: 0; bottom: 0; height: 62px; z-index: 985;
-        background: rgba(6, 11, 22, 0.95);
-        border-top: 1px solid rgba(56, 189, 248, 0.2);
+        position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
+        height: calc(60px + env(safe-area-inset-bottom, 0px));
+        padding-bottom: env(safe-area-inset-bottom, 0px);
+        z-index: 985;
+        background: rgba(6, 11, 22, 0.96);
+        border-top: 1px solid rgba(56, 189, 248, 0.25);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.35);
         backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
         justify-content: space-around; align-items: center;
         font-family: 'Nunito', sans-serif;
       }
       body[data-theme="light"] #apIgBottomNav {
-        background: rgba(255, 255, 255, 0.96);
-        border-top-color: rgba(15, 23, 42, 0.12);
+        background: rgba(255, 255, 255, 0.97);
+        border-top-color: rgba(15, 23, 42, 0.14);
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12);
       }
       #apIgBottomNav a {
         flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
         gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10px; font-weight: 800; padding: 6px 0;
+        white-space: nowrap;
       }
       body[data-theme="light"] #apIgBottomNav a { color: #475569; }
       #apIgBottomNav a.active { color: #38bdf8; }
       body[data-theme="light"] #apIgBottomNav a.active { color: #0284c7; }
-      #apIgBottomNav a span { font-size: 19px; line-height: 1; }
+      #apIgBottomNav a span { font-size: 18px; line-height: 1; }
       @media (max-width: 768px) {
-        #apIgBottomNav { display: flex; }
-        body { padding-bottom: 72px !important; }
+        #apIgBottomNav { display: flex !important; }
+        body { padding-bottom: 78px !important; }
+        /* Lift floating live-updates pill cleanly above bottom bar */
+        #apRmaNotifyWrap, #apNotifyWrap, .ap-notify-wrap { bottom: 76px !important; }
+        #apBotToggleBtn { bottom: 74px !important; }
       }
     `;
     document.head.appendChild(st);
   }
 
+  let uiPrefs = { reelsEnabled: true };
+  async function loadUiPrefsOnce() {
+    try {
+      const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
+      const r = await fetch(`${base}/api/ui-prefs`, { cache: 'no-store' });
+      if (r.ok) {
+        uiPrefs = await r.json();
+        window.APUiPrefs = uiPrefs;
+      }
+    } catch {}
+    ensureMobileBottomNav();
+  }
+
   function ensureMobileBottomNav() {
     if (currentFile() === 'reels.html' || currentFile() === 'mail-hub.html') return;
     let nav = document.getElementById('apIgBottomNav');
+    if (nav && nav.tagName === 'NAV') { nav.remove(); nav = null; }
     if (!nav) {
-      nav = document.createElement('nav');
+      nav = document.createElement('div');
       nav.id = 'apIgBottomNav';
-      nav.setAttribute('aria-label', 'Mobile App Navigation');
+      nav.setAttribute('role', 'navigation');
+      nav.setAttribute('aria-label', 'Mobile Bottom Navigation');
       document.body.appendChild(nav);
     }
     const cur = currentFile();
     const h = location.hash;
+    const showReels = uiPrefs.reelsEnabled !== false;
     nav.innerHTML = `
       <a href="./index.html#home" class="${cur === 'index.html' ? 'active' : ''}"><span>🏠</span>Home</a>
-      <a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>
+      ${showReels ? `<a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>` : ''}
       <a href="./rma.html#register" class="${cur === 'rma.html' && h === '#register' ? 'active' : ''}"><span>➕</span>New RMA</a>
       <a href="./rma.html#track" class="${cur === 'rma.html' && h === '#track' ? 'active' : ''}"><span>🔍</span>Track</a>
       <a href="./profile.html" class="${cur === 'profile.html' ? 'active' : ''}"><span>👤</span>Profile</a>
@@ -146,13 +171,13 @@
       bar.innerHTML = `
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
-        <a class="ap-qb-btn${isAct('reels.html')}" href="./reels.html">🎬 Reels</a>
         ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA</a>` : ''}
         ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients</a>` : ''}
         ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offers</a>` : ''}
         ${can('enquiries') ? `<a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>` : ''}
         ${can('site_content') ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🧩 Builder</a>` : ''}
+        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('ip_scanner'))) ? `<a class="ap-qb-btn${isAct('ip-scanner.html')}" href="./ip-scanner.html">📹 IP &amp; ONVIF</a>` : ''}
         <a class="ap-qb-btn${isAct('live-dashboard.html')}" href="./live-dashboard.html">📡 Live</a>
         ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('db_access'))) ? `<a class="ap-qb-btn${isAct('db-console.html')}" href="./db-console.html">🗄️ DB</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup</a>` : ''}
@@ -166,7 +191,6 @@
       bar.innerHTML = `
         <span class="ap-qb-pill customer">👤 ${first}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
-        <a class="ap-qb-btn${isAct('reels.html')}" href="./reels.html">🎬 Reels</a>
         <a class="ap-qb-btn${isAct('rma.html') && location.hash !== '#register' && location.hash !== '#track' ? ' active' : ''}" href="./rma.html#account">📦 My RMAs</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#register' ? ' active' : ''}" href="./rma.html#register">➕ New RMA</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track</a>
@@ -194,11 +218,12 @@
 
   window.APProfile = {
     open: () => { window.location.href = './profile.html'; },
-    refreshBar: renderQuickBar
+    refreshBar: () => { loadUiPrefsOnce(); renderQuickBar(); }
   };
 
   function init() {
     renderQuickBar();
+    loadUiPrefsOnce();
     window.addEventListener('hashchange', renderQuickBar);
     if (window.APAuth && window.APAuth.onAuthChange) window.APAuth.onAuthChange(renderQuickBar);
     if (window.APAuth && window.APAuth.whenReady) window.APAuth.whenReady().then(renderQuickBar).catch(() => {});
