@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Direct Database Access &amp; Backups (Restricted) | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .db-pills { display: flex; gap: 7px; flex-wrap: wrap; margin-bottom: 14px; }
+    .db-pill { padding: 7px 12px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); color: var(--pg-text); font-weight: 800; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .db-pill.active { background: #0284c7; color: #fff; border-color: #38bdf8; }
+    .db-wrap { overflow-x: auto; max-height: 520px; overflow-y: auto; border-radius: 12px; border: 1px solid var(--pg-border); }
+    .db-table { width: 100%; border-collapse: collapse; font-size: 12px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+    .db-table th { text-align: left; padding: 8px 10px; background: var(--pg-soft); border-bottom: 2px solid var(--pg-border); position: sticky; top: 0; white-space: nowrap; }
+    .db-table td { padding: 7px 10px; border-bottom: 1px solid var(--pg-border); max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell">
+    <div class="pg-hero">
+      <div>
+        <h1>🗄️ Direct Database Access &amp; Backups</h1>
+        <p>Strictly restricted to <strong>Super Admin</strong> (or accounts explicitly assigned <code>db_access</code>). Password hashes, TOTP secrets &amp; API credentials are automatically redacted. Every view is audit-logged.</p>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+        <span class="pg-pill" id="dbEngineBadge">SQLite WAL</span>
+        <button type="button" class="pg-btn pg-btn-primary" id="dbBackupBtn">⬇️ Download JSON Backup</button>
+      </div>
+    </div>
+
+    <div id="dbGate"></div>
+
+    <div id="dbApp" style="display:none">
+      <div class="pg-card" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
+          <h3 style="margin:0">📊 Database Tables (<span id="dbTotalRows">0</span> total rows)</h3>
+          <span style="font-size:12px;color:#22c55e;font-weight:800">🔒 Read-only safe inspector • All reads logged</span>
+        </div>
+        <div class="db-pills" id="dbTablePills"></div>
+        <div id="dbMeta" style="font-size:12.5px;color:var(--pg-muted);margin-bottom:8px"></div>
+        <div class="db-wrap"><table class="db-table" id="dbDataTable"></table></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="./auth.js?v=20261227v20" defer></script>
+  <script src="./quick-nav.js?v=20261227v20" defer></script>
+  <script src="./tech-fx.js?v=20261226v19" defer></script>
+  <script src="./page-common.js?v=20261227v20" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('db-console.html');
+    const esc = P.esc;
+
+    async function loadTable(name) {
+      document.querySelectorAll('.db-pill').forEach((b) => b.classList.toggle('active', b.dataset.tbl === name));
+      document.getElementById('dbMeta').textContent = `Loading ${name}…`;
+      const res = await fetch(`${P.baseUrl()}/api/admin/db/table/${encodeURIComponent(name)}?limit=50`, { credentials: 'include', headers: P.headers() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) { document.getElementById('dbMeta').textContent = '❌ ' + (d.error || 'Access denied'); return; }
+      document.getElementById('dbMeta').textContent = `Table "${d.table}" — showing ${d.rows.length} of ${d.total} row(s). Sensitive columns redacted.`;
+      const tbl = document.getElementById('dbDataTable');
+      tbl.innerHTML = `<thead><tr>${d.columns.map((c) => `<th>${esc(c)}</th>`).join('')}</tr></thead>
+        <tbody>${d.rows.map((r) => `<tr>${d.columns.map((c) => `<td title="${esc(String(r[c] ?? ''))}">${esc(String(r[c] ?? ''))}</td>`).join('')}</tr>`).join('')}</tbody>`;
+    }
+
+    async function loadOverview() {
+      const res = await fetch(`${P.baseUrl()}/api/admin/db/overview`, { credentials: 'include', headers: P.headers() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        document.getElementById('dbApp').style.display = 'none';
+        P.showGate('dbGate', 'Direct Database Access Restricted', d.error || 'Only Super Admin or explicitly granted db_access users may open this console.');
+        return;
+      }
+      document.getElementById('dbGate').innerHTML = '';
+      document.getElementById('dbApp').style.display = 'block';
+      document.getElementById('dbEngineBadge').textContent = d.engine;
+      document.getElementById('dbTotalRows').textContent = d.totalRows;
+      document.getElementById('dbTablePills').innerHTML = d.tables.map((t) =>
+        `<button type="button" class="db-pill" data-tbl="${esc(t.name)}">${esc(t.name)} (${t.rows})</button>`
+      ).join('');
+      document.querySelectorAll('.db-pill').forEach((b) => b.onclick = () => loadTable(b.dataset.tbl));
+      if (d.tables[0]) loadTable(d.tables[0].name);
+    }
+
+    document.getElementById('dbBackupBtn').addEventListener('click', async () => {
+      const res = await fetch(`${P.baseUrl()}/api/admin/db/backup`, { credentials: 'include', headers: P.headers() });
+      if (!res.ok) { const j = await res.json().catch(() => ({})); alert(j.error || 'Super Admin access required for DB backup export.'); return; }
+      const blob = await res.blob();
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `ap-enterprises-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('dbApp').style.display = 'none';
+        P.showGate('dbGate', 'Super Admin Required', 'Sign in with a Super Admin account or explicitly granted db_access permission.');
+        return;
+      }
+      loadOverview();
+    });
+  });
+  </script>
+</body>
+</html>

@@ -105,7 +105,10 @@
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>` : ''}
         ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offer Templates</a>` : ''}
         ${can('enquiries') ? `<a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>` : ''}
+        ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail Hub</a>` : ''}
+        ${can('site_content') ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🎨 Page Builder</a>` : ''}
         ${can('site_content') ? `<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Site Content</button>` : ''}
+        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('db_access'))) ? `<a class="ap-qb-btn${isAct('db-console.html')}" href="./db-console.html">🗄️ DB Access</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup &amp; Health</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>

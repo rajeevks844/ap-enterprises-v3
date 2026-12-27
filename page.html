@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <title>A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+  <main class="pg-shell" id="pubPageRoot" style="max-width:1180px">
+    <div class="pg-card" style="text-align:center;padding:48px 20px">Loading page…</div>
+  </main>
+  <script src="./auth.js?v=20261227v20" defer></script>
+  <script src="./quick-nav.js?v=20261227v20" defer></script>
+  <script src="./tech-fx.js?v=20261226v19" defer></script>
+  <script src="./page-common.js?v=20261227v20" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', async () => {
+    const P = window.APPage;
+    P.renderNav('page.html');
+    const esc = P.esc;
+    const slug = new URLSearchParams(location.search).get('slug') || '';
+    const root = document.getElementById('pubPageRoot');
+    if (!slug) {
+      root.innerHTML = `<div class="pg-card" style="text-align:center;padding:48px 20px"><h2>404 — Page Not Specified</h2><p style="color:var(--pg-muted)">Return to homepage to browse A.P. Enterprises.</p><a class="pg-btn pg-btn-primary" href="./index.html#home">← Back to Home</a></div>`;
+      return;
+    }
+    try {
+      const res = await fetch(`${P.baseUrl()}/api/public/pages/${encodeURIComponent(slug)}`);
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.page) {
+        root.innerHTML = `<div class="pg-card" style="text-align:center;padding:48px 20px"><h2>404 — Page Not Found</h2><p style="color:var(--pg-muted)">This page may be a draft or removed.</p><a class="pg-btn pg-btn-primary" href="./index.html#home">← Back to Home</a></div>`;
+        return;
+      }
+      document.title = `${d.page.seo_title || d.page.title} | A.P. Enterprises`;
+      const secs = Array.isArray(d.page.sections) ? d.page.sections : [];
+      root.innerHTML = secs.map((s) => `
+        <section style="border-radius:18px;margin-bottom:16px;color:#fff;background:${esc(s.bg || '#0f172a')};padding:${Number(s.pad) || 32}px;box-shadow:0 16px 36px rgba(0,0,0,.28)">
+          <h2 style="margin:0 0 10px;font-family:'Rajdhani',sans-serif;font-size:${s.type === 'hero' ? '36' : '26'}px">${esc(s.heading || '')}</h2>
+          <p style="margin:0;white-space:pre-line;line-height:1.65;font-size:15px;opacity:.95">${esc(s.body || '')}</p>
+          ${s.btnLabel ? `<a href="${esc(s.btnUrl || '#')}" style="display:inline-block;margin-top:16px;padding:10px 20px;border-radius:999px;background:#fff;color:#0f172a;font-weight:800;font-size:13.5px;text-decoration:none">${esc(s.btnLabel)}</a>` : ''}
+        </section>`).join('');
+    } catch {
+      root.innerHTML = `<div class="pg-card" style="text-align:center;padding:48px 20px">Unable to load page right now.</div>`;
+    }
+  });
+  </script>
+</body>
+</html>

@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#04070e">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <title>Visual Drag-and-Drop Website Builder &amp; CMS | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .pb-layout { display: grid; grid-template-columns: 240px 1fr 290px; gap: 12px; align-items: start; }
+    .pb-panel { padding: 14px; border-radius: 16px; border: 1px solid var(--pg-border); background: var(--pg-panel); }
+    .pb-block-btn { width: 100%; text-align: left; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); color: var(--pg-text); font-weight: 700; font-size: 12.5px; cursor: pointer; font-family: inherit; margin-bottom: 6px; }
+    .pb-block-btn:hover { border-color: #38bdf8; background: rgba(2,132,199,.14); }
+    .pb-canvas-wrap { border-radius: 16px; border: 1px solid var(--pg-border); background: #0b1220; padding: 14px; min-height: 460px; overflow: auto; }
+    .pb-canvas { margin: 0 auto; transition: width .2s ease; width: 100%; display: grid; gap: 10px; }
+    .pb-canvas.tablet { width: 768px; max-width: 100%; }
+    .pb-canvas.mobile { width: 390px; max-width: 100%; }
+    .pb-sec { border: 2px dashed rgba(56,189,248,.28); border-radius: 14px; padding: 18px; position: relative; cursor: grab; color: #fff; }
+    .pb-sec.selected { border: 2px solid #38bdf8; box-shadow: 0 0 0 3px rgba(56,189,248,.25); }
+    .pb-sec-bar { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; background: rgba(2,6,23,.82); padding: 3px 6px; border-radius: 8px; font-size: 11px; }
+    .pb-sec-bar button { background: none; border: none; color: #fff; cursor: pointer; padding: 2px 5px; font-weight: 800; }
+    .pb-page-item { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 7px 9px; border-radius: 9px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 12px; margin-bottom: 5px; cursor: pointer; }
+    .pb-page-item.active { border-color: #38bdf8; background: rgba(2,132,199,.18); }
+    @media (max-width: 1080px) { .pb-layout { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="pg-shell" style="max-width:1440px">
+    <div class="pg-hero">
+      <div>
+        <h1>🎨 Visual Drag-and-Drop Website Builder &amp; CMS</h1>
+        <p>Create &amp; publish custom pages visually — drag sections to reorder, edit colors/text/SEO, undo/redo, preview Desktop/Tablet/Mobile, import/export JSON, and save persistently to DB.</p>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+        <button type="button" class="pg-btn pg-btn-ghost" id="pbUndoBtn">↩ Undo</button>
+        <button type="button" class="pg-btn pg-btn-ghost" id="pbRedoBtn">↪ Redo</button>
+        <button type="button" class="pg-btn pg-btn-ghost" data-vp="desktop">🖥️ Desktop</button>
+        <button type="button" class="pg-btn pg-btn-ghost" data-vp="tablet">📱 Tablet</button>
+        <button type="button" class="pg-btn pg-btn-ghost" data-vp="mobile">📲 Mobile</button>
+        <button type="button" class="pg-btn pg-btn-primary" id="pbSaveBtn">💾 Save Page</button>
+      </div>
+    </div>
+
+    <div id="pbGate"></div>
+
+    <div id="pbApp" style="display:none">
+      <div id="pbMsg" style="margin-bottom:10px;font-size:13px;font-weight:700"></div>
+      <div class="pb-layout">
+        <!-- LEFT: PAGES & BLOCK LIBRARY -->
+        <aside class="pb-panel">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px">
+            <strong style="font-size:13px">📄 CMS Pages</strong>
+            <button type="button" class="pg-btn pg-btn-primary" id="pbNewPageBtn" style="padding:4px 9px;font-size:11.5px">+ New</button>
+          </div>
+          <div id="pbPageList" style="margin-bottom:14px;max-height:190px;overflow-y:auto"></div>
+          <strong style="font-size:13px;display:block;margin-bottom:8px">🧩 Drag / Click to Add Block</strong>
+          <button type="button" class="pb-block-btn" data-add="hero">🦸 Hero Banner</button>
+          <button type="button" class="pb-block-btn" data-add="features">✨ Services / Features Grid</button>
+          <button type="button" class="pb-block-btn" data-add="stats">📊 Stats &amp; Achievements</button>
+          <button type="button" class="pb-block-btn" data-add="text">📝 Text / About Section</button>
+          <button type="button" class="pb-block-btn" data-add="cta">🚀 Call-to-Action Banner</button>
+          <button type="button" class="pb-block-btn" data-add="faq">❓ FAQ Accordion</button>
+          <button type="button" class="pb-block-btn" data-add="pricing">💳 Pricing Cards</button>
+          <hr style="border-color:var(--pg-border);margin:12px 0">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="pg-btn pg-btn-ghost" id="pbExportBtn" style="flex:1;font-size:11.5px">⬇️ Export JSON</button>
+            <label class="pg-btn pg-btn-ghost" style="flex:1;font-size:11.5px;text-align:center;cursor:pointer">⬆️ Import<input type="file" id="pbImportFile" accept=".json" style="display:none"></label>
+          </div>
+        </aside>
+
+        <!-- CENTER: LIVE CANVAS -->
+        <section class="pb-canvas-wrap">
+          <div class="pb-canvas" id="pbCanvas"></div>
+        </section>
+
+        <!-- RIGHT: PAGE & SECTION INSPECTOR -->
+        <aside class="pb-panel">
+          <strong style="font-size:13px;display:block;margin-bottom:8px">⚙️ Page Settings &amp; SEO</strong>
+          <div class="pg-field"><label>Title</label><input id="pbPageTitle" class="pg-input"></div>
+          <div class="pg-field"><label>URL Slug (/slug)</label><input id="pbPageSlug" class="pg-input"></div>
+          <div class="pg-field"><label>Status</label>
+            <select id="pbPageStatus" class="pg-input">
+              <option value="draft">Draft</option>
+              <option value="published">Published</option>
+              <option value="scheduled">Scheduled</option>
+            </select>
+          </div>
+          <div class="pg-field"><label>SEO Description</label><textarea id="pbSeoDesc" class="pg-input" rows="2"></textarea></div>
+          <hr style="border-color:var(--pg-border);margin:12px 0">
+          <strong style="font-size:13px;display:block;margin-bottom:8px">🎛️ Selected Section</strong>
+          <div id="pbSecInspector" style="font-size:12.5px;color:var(--pg-muted)">Click any section on the canvas to edit text, background, button &amp; spacing.</div>
+        </aside>
+      </div>
+    </div>
+  </main>
+
+  <script src="./auth.js?v=20261227v20" defer></script>
+  <script src="./quick-nav.js?v=20261227v20" defer></script>
+  <script src="./tech-fx.js?v=20261226v19" defer></script>
+  <script src="./page-common.js?v=20261227v20" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const P = window.APPage;
+    P.renderNav('page-builder.html');
+    const esc = P.esc;
+
+    const TEMPLATES = {
+      hero: { type: 'hero', heading: 'Enterprise IT & Networking Solutions', body: 'Fast, reliable Cisco, CCTV & hardware repair services across Delhi NCR.', btnLabel: 'Request Quote', btnUrl: './index.html#contact', bg: 'linear-gradient(135deg,#0f172a,#0369a1)', pad: 44 },
+      features: { type: 'features', heading: 'Our Core Services', body: '• Network Switching & Routing\n• 4K CCTV & NVR Setup\n• Chip-Level Motherboard Repair\n• AMC & On-Site Support', btnLabel: 'Explore', btnUrl: './index.html#services', bg: '#111827', pad: 30 },
+      stats: { type: 'stats', heading: '10+ Years | 500+ Clients | 99.8% Uptime | 24/7 Support', body: 'Trusted by corporates, schools, hospitals & government offices.', btnLabel: '', btnUrl: '', bg: 'linear-gradient(135deg,#0c4a6e,#1e3a8a)', pad: 28 },
+      text: { type: 'text', heading: 'About Our Company', body: 'Write your story, mission, and value proposition here visually without writing any code.', btnLabel: '', btnUrl: '', bg: '#0f172a', pad: 28 },
+      cta: { type: 'cta', heading: 'Ready to Upgrade Your IT Infrastructure?', body: 'Get a free site inspection and same-day quotation from our engineers.', btnLabel: 'Call Now', btnUrl: 'tel:+919891375767', bg: 'linear-gradient(135deg,#b91c1c,#0284c7)', pad: 32 },
+      faq: { type: 'faq', heading: 'Frequently Asked Questions', body: 'Q: Do you offer warranty?\nA: Yes, 90-day repair warranty.\n\nQ: Same-day pickup?\nA: Available across Delhi NCR.', btnLabel: '', btnUrl: '', bg: '#111827', pad: 28 },
+      pricing: { type: 'pricing', heading: 'AMC Plans — Starter ₹9,999 | Pro ₹24,999 | Enterprise Custom', body: 'Preventive maintenance, SLA response & priority hardware swap.', btnLabel: 'Book Plan', btnUrl: './index.html#contact', bg: '#0f172a', pad: 30 }
+    };
+
+    let pages = [];
+    let current = { id: null, title: 'New Landing Page', slug: 'new-landing-page', status: 'draft', seo_description: '', sections: [{ ...TEMPLATES.hero }] };
+    let selectedIdx = 0;
+    let historyStack = [];
+    let redoStack = [];
+    let dragFromIdx = null;
+
+    const msg = (txt, ok = true) => {
+      const el = document.getElementById('pbMsg');
+      el.style.color = ok ? '#22c55e' : '#ef4444';
+      el.textContent = txt;
+    };
+    const pushHistory = () => {
+      historyStack.push(JSON.stringify(current.sections));
+      if (historyStack.length > 25) historyStack.shift();
+      redoStack = [];
+    };
+
+    function renderCanvas() {
+      const cv = document.getElementById('pbCanvas');
+      cv.innerHTML = current.sections.length ? current.sections.map((s, i) => `
+        <div class="pb-sec${i === selectedIdx ? ' selected' : ''}" draggable="true" data-idx="${i}" style="background:${esc(s.bg || '#0f172a')};padding:${Number(s.pad) || 28}px">
+          <div class="pb-sec-bar">
+            <button type="button" data-mv="-1" title="Move Up">↑</button>
+            <button type="button" data-mv="1" title="Move Down">↓</button>
+            <button type="button" data-dup="1" title="Duplicate">⧉</button>
+            <button type="button" data-rm="1" title="Delete">✕</button>
+          </div>
+          <div style="font-size:10px;opacity:.7;letter-spacing:1px;text-transform:uppercase;margin-bottom:4px">${esc(s.type)}</div>
+          <h3 style="margin:0 0 8px;font-family:'Rajdhani',sans-serif;font-size:${s.type === 'hero' ? '30' : '22'}px">${esc(s.heading || 'Untitled')}</h3>
+          <p style="margin:0;white-space:pre-line;font-size:13.5px;opacity:.92;line-height:1.55">${esc(s.body || '')}</p>
+          ${s.btnLabel ? `<a href="${esc(s.btnUrl || '#')}" onclick="return false" style="display:inline-block;margin-top:14px;padding:8px 16px;border-radius:999px;background:#fff;color:#0f172a;font-weight:800;font-size:12.5px;text-decoration:none">${esc(s.btnLabel)}</a>` : ''}
+        </div>`).join('') : '<div style="padding:48px;text-align:center;color:#94a3b8">Canvas is empty — add a section block from the left panel!</div>';
+
+      cv.querySelectorAll('.pb-sec').forEach((el) => {
+        const idx = Number(el.dataset.idx);
+        el.addEventListener('click', (e) => {
+          if (e.target.closest('button')) return;
+          selectedIdx = idx;
+          renderCanvas();
+          renderInspector();
+        });
+        el.addEventListener('dragstart', () => { dragFromIdx = idx; });
+        el.addEventListener('dragover', (e) => e.preventDefault());
+        el.addEventListener('drop', (e) => {
+          e.preventDefault();
+          if (dragFromIdx === null || dragFromIdx === idx) return;
+          pushHistory();
+          const [moved] = current.sections.splice(dragFromIdx, 1);
+          current.sections.splice(idx, 0, moved);
+          selectedIdx = idx;
+          dragFromIdx = null;
+          renderCanvas();
+          renderInspector();
+        });
+        el.querySelectorAll('button').forEach((b) => b.addEventListener('click', (e) => {
+          e.stopPropagation();
+          pushHistory();
+          if (b.dataset.rm) { current.sections.splice(idx, 1); selectedIdx = Math.max(0, idx - 1); }
+          if (b.dataset.dup) { current.sections.splice(idx + 1, 0, { ...current.sections[idx] }); selectedIdx = idx + 1; }
+          if (b.dataset.mv) {
+            const to = idx + Number(b.dataset.mv);
+            if (to >= 0 && to < current.sections.length) {
+              const [m] = current.sections.splice(idx, 1);
+              current.sections.splice(to, 0, m);
+              selectedIdx = to;
+            }
+          }
+          renderCanvas();
+          renderInspector();
+        }));
+      });
+    }
+
+    function renderInspector() {
+      const box = document.getElementById('pbSecInspector');
+      const s = current.sections[selectedIdx];
+      if (!s) { box.innerHTML = 'No section selected.'; return; }
+      box.innerHTML = `
+        <div class="pg-field"><label>Heading</label><input id="insHead" class="pg-input" value="${esc(s.heading || '')}"></div>
+        <div class="pg-field"><label>Body Text</label><textarea id="insBody" class="pg-input" rows="4">${esc(s.body || '')}</textarea></div>
+        <div class="pg-field"><label>Button Text</label><input id="insBtn" class="pg-input" value="${esc(s.btnLabel || '')}"></div>
+        <div class="pg-field"><label>Button URL</label><input id="insUrl" class="pg-input" value="${esc(s.btnUrl || '')}"></div>
+        <div class="pg-field"><label>Background (Color or Gradient)</label><input id="insBg" class="pg-input" value="${esc(s.bg || '#0f172a')}"></div>
+        <div class="pg-field"><label>Padding (px)</label><input id="insPad" type="number" class="pg-input" value="${Number(s.pad) || 28}"></div>`;
+      const bind = (id, key, num = false) => {
+        document.getElementById(id).addEventListener('input', (e) => {
+          s[key] = num ? (Number(e.target.value) || 24) : e.target.value;
+          renderCanvas();
+        });
+      };
+      bind('insHead', 'heading');
+      bind('insBody', 'body');
+      bind('insBtn', 'btnLabel');
+      bind('insUrl', 'btnUrl');
+      bind('insBg', 'bg');
+      bind('insPad', 'pad', true);
+    }
+
+    function loadIntoEditor(p) {
+      current = { id: p.id, title: p.title, slug: p.slug, status: p.status, seo_description: p.seo_description || '', sections: Array.isArray(p.sections) ? JSON.parse(JSON.stringify(p.sections)) : [] };
+      document.getElementById('pbPageTitle').value = current.title;
+      document.getElementById('pbPageSlug').value = current.slug;
+      document.getElementById('pbPageStatus').value = current.status;
+      document.getElementById('pbSeoDesc').value = current.seo_description;
+      selectedIdx = 0;
+      renderCanvas();
+      renderInspector();
+      renderPageList();
+    }
+
+    function renderPageList() {
+      document.getElementById('pbPageList').innerHTML = pages.length ? pages.map((p) => `
+        <div class="pb-page-item${current.id === p.id ? ' active' : ''}" data-open="${p.id}">
+          <div><strong>${esc(p.title)}</strong><div style="font-size:10.5px;color:var(--pg-muted)">/${esc(p.slug)} • ${esc(p.status)}</div></div>
+          <button type="button" data-del="${p.id}" style="background:none;border:none;color:#ef4444;cursor:pointer;font-weight:800">✕</button>
+        </div>`).join('') : '<div style="font-size:12px;color:var(--pg-muted)">No saved pages yet — edit and hit Save Page!</div>';
+      document.querySelectorAll('[data-open]').forEach((el) => el.addEventListener('click', (e) => {
+        if (e.target.closest('button')) return;
+        const found = pages.find((x) => x.id === Number(el.dataset.open));
+        if (found) loadIntoEditor(found);
+      }));
+      document.querySelectorAll('[data-del]').forEach((b) => b.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        if (!confirm('Delete this CMS page?')) return;
+        await fetch(`${P.baseUrl()}/api/cms/pages/${b.dataset.del}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        loadPages();
+      }));
+    }
+
+    async function loadPages() {
+      const res = await fetch(`${P.baseUrl()}/api/cms/pages`, { credentials: 'include', headers: P.headers() });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        document.getElementById('pbApp').style.display = 'none';
+        P.showGate('pbGate', 'Site Content Permission Required', d.error || 'Ask Super Admin to grant Site Content access.');
+        return;
+      }
+      document.getElementById('pbGate').innerHTML = '';
+      document.getElementById('pbApp').style.display = 'block';
+      pages = d.pages || [];
+      renderPageList();
+      if (!current.id && pages[0]) loadIntoEditor(pages[0]);
+      else { renderCanvas(); renderInspector(); }
+    }
+
+    document.querySelectorAll('[data-add]').forEach((b) => b.addEventListener('click', () => {
+      pushHistory();
+      current.sections.push({ ...TEMPLATES[b.dataset.add] });
+      selectedIdx = current.sections.length - 1;
+      renderCanvas(); renderInspector();
+    }));
+    document.querySelectorAll('[data-vp]').forEach((b) => b.addEventListener('click', () => {
+      const cv = document.getElementById('pbCanvas');
+      cv.className = 'pb-canvas' + (b.dataset.vp === 'desktop' ? '' : ` ${b.dataset.vp}`);
+    }));
+    document.getElementById('pbUndoBtn').addEventListener('click', () => {
+      if (!historyStack.length) return;
+      redoStack.push(JSON.stringify(current.sections));
+      current.sections = JSON.parse(historyStack.pop());
+      renderCanvas(); renderInspector();
+    });
+    document.getElementById('pbRedoBtn').addEventListener('click', () => {
+      if (!redoStack.length) return;
+      historyStack.push(JSON.stringify(current.sections));
+      current.sections = JSON.parse(redoStack.pop());
+      renderCanvas(); renderInspector();
+    });
+    document.getElementById('pbNewPageBtn').addEventListener('click', () => {
+      loadIntoEditor({ id: null, title: 'Custom Page', slug: `page-${Date.now().toString(36).slice(-4)}`, status: 'draft', seo_description: '', sections: [{ ...TEMPLATES.hero }] });
+    });
+    document.getElementById('pbSaveBtn').addEventListener('click', async () => {
+      const payload = {
+        title: document.getElementById('pbPageTitle').value.trim(),
+        slug: document.getElementById('pbPageSlug').value.trim(),
+        status: document.getElementById('pbPageStatus').value,
+        seoDescription: document.getElementById('pbSeoDesc').value.trim(),
+        sections: current.sections
+      };
+      const url = current.id ? `${P.baseUrl()}/api/cms/pages/${current.id}` : `${P.baseUrl()}/api/cms/pages`;
+      const method = current.id ? 'PUT' : 'POST';
+      const res = await fetch(url, { method, credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(payload) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok) return msg('❌ ' + (d.error || 'Save failed'), false);
+      current.id = d.page.id;
+      msg(`✅ Saved "/${d.page.slug}" (${d.page.status}) — persistent in SQLite!`);
+      loadPages();
+    });
+    document.getElementById('pbExportBtn').addEventListener('click', () => {
+      const blob = new Blob([JSON.stringify({ title: document.getElementById('pbPageTitle').value, sections: current.sections }, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${document.getElementById('pbPageSlug').value || 'page'}.json`;
+      a.click();
+    });
+    document.getElementById('pbImportFile').addEventListener('change', async (e) => {
+      const f = e.target.files?.[0];
+      if (!f) return;
+      try {
+        const parsed = JSON.parse(await f.text());
+        if (Array.isArray(parsed.sections)) {
+          pushHistory();
+          current.sections = parsed.sections;
+          renderCanvas(); renderInspector();
+          msg('✅ Imported template JSON!');
+        }
+      } catch { msg('❌ Invalid JSON file.', false); }
+    });
+
+    P.waitForAuth((sess) => {
+      if (!sess || !sess.isAdmin) {
+        document.getElementById('pbApp').style.display = 'none';
+        P.showGate('pbGate', 'Admin Login Required', 'Sign in with Site Content permission to use the Website Builder.');
+        return;
+      }
+      loadPages();
+    });
+  });
+  </script>
+</body>
+</html>

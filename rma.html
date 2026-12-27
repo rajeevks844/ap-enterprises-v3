@@ -233,6 +233,32 @@ footer span{color:#e74c3c}
   .progress-stepper::before,.progress-line{top:15px}
   .step-lbl{font-size:9px;max-width:48px}
 }
+
+/* ── Clean Tabbed Admin Workspace & Searchable Client Dropdown ── */
+.adm-subtabs{display:flex;gap:8px;flex-wrap:wrap;padding:6px;border-radius:14px;background:var(--panel-soft);border:1px solid var(--border);margin:14px 0 16px}
+.adm-subtab{flex:1;min-width:130px;padding:10px 14px;border-radius:10px;border:1px solid transparent;background:transparent;color:var(--gray);font-family:inherit;font-size:12.5px;font-weight:800;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:6px;transition:all .16s ease}
+.adm-subtab:hover{color:var(--text);background:rgba(56,189,248,.08)}
+.adm-subtab.active{background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border-color:#38bdf8;box-shadow:0 6px 18px rgba(2,132,199,.32)}
+.adm-pane{display:none}.adm-pane.active{display:block;animation:admFade .18s ease}
+@keyframes admFade{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.adm-pill-row{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0 14px}
+.adm-pill{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--panel-soft);color:var(--text);font-family:inherit;font-size:11.5px;font-weight:700;cursor:pointer;transition:all .14s}
+.adm-pill:hover{border-color:#38bdf8}
+.adm-pill.active{background:#0284c7;color:#fff;border-color:#38bdf8}
+.adm-client-picker{position:relative;margin-bottom:14px}
+.adm-client-input-wrap{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.adm-client-dd{position:absolute;left:0;right:0;top:calc(100% + 4px);z-index:80;max-height:280px;overflow-y:auto;border-radius:14px;border:1px solid rgba(56,189,248,.42);background:var(--panel,#0f172a);box-shadow:0 18px 40px rgba(0,0,0,.45);display:none;padding:6px}
+.adm-client-dd.open{display:block}
+body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px rgba(15,23,42,.18)}
+.adm-client-opt{width:100%;text-align:left;padding:10px 12px;border-radius:10px;border:none;background:transparent;color:var(--text);cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:10px;font-family:inherit;transition:background .12s}
+.adm-client-opt:hover{background:rgba(2,132,199,.15)}
+.adm-client-badge{font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:rgba(2,132,199,.18);color:#38bdf8;white-space:nowrap}
+.adm-client-badge.multi{background:rgba(22,163,74,.2);color:#22c55e}
+.adm-quick-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px}
+.adm-quick-tile{display:flex;flex-direction:column;gap:4px;padding:16px;border-radius:14px;border:1px solid var(--border);background:var(--panel-soft);text-decoration:none;color:var(--text);transition:transform .14s,border-color .14s,box-shadow .14s}
+.adm-quick-tile:hover{transform:translateY(-2px);border-color:#38bdf8;box-shadow:0 10px 24px rgba(2,132,199,.18)}
+.adm-quick-tile strong{font-size:14.5px}.adm-quick-tile span{font-size:12px;color:var(--gray);line-height:1.4}
+@media(max-width:640px){.adm-subtab{min-width:calc(50% - 4px);padding:9px 10px;font-size:11.5px}}
 </style>
 <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
 </head>
@@ -557,13 +583,13 @@ footer span{color:#e74c3c}
         </div>
       </div>
 
-      <!-- Logged In Admin View (Same Login Place!) -->
+      <!-- Logged In Admin View (Clean 4-Tab Workspace) -->
       <div id="portalAdminView" style="display:none">
         <div class="rma-card">
           <div class="admin-header">
             <div>
-              <h3 style="margin:0">⚙️ Admin Dashboard</h3>
-              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Manage RMAs, upload completion bills, edit site branding &amp; clients.</p>
+              <h3 style="margin:0">⚙️ RMA Operations Dashboard</h3>
+              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Manage repairs, search existing clients (e.g. Vani Infra), scan serials &amp; send PDF slips.</p>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
               <span class="admin-badge" id="admin-role-badge">Admin</span>
@@ -572,82 +598,129 @@ footer span{color:#e74c3c}
             </div>
           </div>
 
-          <!-- Live Health & Pending Queue Strip -->
-          <div id="rmaAdminHealthCard" style="margin:12px 0;padding:12px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.28);background:rgba(2,132,199,.08);display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:8px">
-            <div style="font-size:12px;color:var(--gray)">Loading live system health &amp; pending queue…</div>
+          <!-- Compact Health & Pending Queue Strip -->
+          <div id="rmaAdminHealthCard" style="margin:12px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.28);background:rgba(2,132,199,.08);display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
+            <div style="font-size:12px;color:var(--gray)">Loading live system health…</div>
           </div>
 
-          <!-- Quick Serial Number Lookup + Scan -->
-          <div style="margin:12px 0;padding:13px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.32);background:rgba(15,23,42,.22)">
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-              <strong style="font-size:13.5px">🔎 Instant Serial Number Lookup (Full Repair History)</strong>
-              <button type="button" class="btn-sm btn-cms" id="toggleBulkRmaBtn" style="padding:7px 12px">➕ Add New Repair (Multi-Device)</button>
-            </div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap">
-              <input class="rma-input" id="admSerialSearchInput" type="search" placeholder="Type or scan Serial No., RMA ID, Phone, or Name…" style="flex:1;min-width:200px">
-              <button type="button" class="btn-sm btn-cms" id="admSerialScanBtn" style="padding:0 14px;white-space:nowrap">📷 Scan QR / Barcode</button>
-              <button type="button" class="btn-sm btn-edit" id="admSerialGoBtn" style="padding:0 14px">Search</button>
-            </div>
-            <div id="admSerialResults" style="margin-top:10px;display:grid;gap:8px"></div>
+          <!-- Clean 4-Tab Navigation -->
+          <div class="adm-subtabs" role="tablist" aria-label="Admin RMA Sections">
+            <button type="button" class="adm-subtab active" data-adm-tab="queue" role="tab">📋 Repairs Queue</button>
+            <button type="button" class="adm-subtab" data-adm-tab="new-repair" role="tab">➕ New Repair (Client Search)</button>
+            <button type="button" class="adm-subtab" data-adm-tab="serial" role="tab">🔎 Serial History</button>
+            <button type="button" class="adm-subtab" data-adm-tab="tools" role="tab">⚡ Modules &amp; Tools</button>
           </div>
 
-          <!-- Multi-Device New Repair Receiving Form (Admin / Sub-Admin) -->
-          <div id="admBulkRmaCard" style="display:none;margin:12px 0 16px;padding:16px;border-radius:16px;border:1.5px solid rgba(34,197,94,.42);background:rgba(22,163,74,.07)">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
-              <div>
-                <h4 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:21px">📦 Receive Multi-Device Repair + Auto Receiving Mail &amp; PDF</h4>
-                <p style="margin:2px 0 0;font-size:12px;color:var(--gray)">Add 1 or multiple devices at once — automatically sends receiving slip email with customer signup link!</p>
+          <!-- TAB 1: REPAIRS QUEUE -->
+          <div class="adm-pane active" id="admPaneQueue">
+            <div class="admin-stats-row" id="admin-stats-row"></div>
+            <div class="adm-pill-row" id="admStatusPills">
+              <button type="button" class="adm-pill active" data-st="all">All</button>
+              <button type="button" class="adm-pill" data-st="received">📥 Received</button>
+              <button type="button" class="adm-pill" data-st="diagnosed">🔍 Diagnosed</button>
+              <button type="button" class="adm-pill" data-st="repairing">🔧 Repairing</button>
+              <button type="button" class="adm-pill" data-st="quality">🧪 Quality</button>
+              <button type="button" class="adm-pill" data-st="ready">✅ Ready</button>
+              <button type="button" class="adm-pill" data-st="delivered">🚚 Delivered</button>
+            </div>
+            <div class="admin-toolbar">
+              <input class="rma-input" id="admin-search" type="search" placeholder="Search RMA ID, client name (e.g. Vani Infra), phone, serial, or device…">
+              <select class="rma-input" id="admin-filter-status">
+                <option value="all">All Statuses</option>
+                <option value="received">Received</option>
+                <option value="diagnosed">Diagnosed</option>
+                <option value="repairing">Repairing</option>
+                <option value="quality">Quality Check</option>
+                <option value="ready">Ready</option>
+                <option value="delivered">Delivered</option>
+              </select>
+            </div>
+            <div id="rma-admin-list"></div>
+            <div class="rma-msg" id="admin-action-msg"></div>
+          </div>
+
+          <!-- TAB 2: NEW REPAIR + SEARCHABLE CLIENT DROPDOWN + MULTI-DEVICE -->
+          <div class="adm-pane" id="admPaneNewRepair">
+            <button type="button" id="toggleBulkRmaBtn" style="display:none" aria-hidden="true"></button>
+            <div id="admBulkRmaCard" style="display:block;padding:18px;border-radius:16px;border:1.5px solid rgba(34,197,94,.42);background:rgba(22,163,74,.06)">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+                <div>
+                  <h4 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:22px">📦 Create RMA — Pick Client &amp; Add 1 or Multiple Devices</h4>
+                  <p style="margin:2px 0 0;font-size:12.5px;color:var(--gray)">Search existing client (like <strong>Vani Infra</strong>), auto-fill details, add multiple devices at once &amp; email PDF receiving slip!</p>
+                </div>
+                <button type="button" class="btn-sm btn-edit" id="closeBulkRmaBtn">↩ Back to Queue</button>
               </div>
-              <button type="button" class="btn-sm btn-edit" id="closeBulkRmaBtn">✕ Close</button>
+
+              <!-- Searchable Client Picker Dropdown -->
+              <div class="adm-client-picker" id="bkClientPickerWrap">
+                <label class="rma-label" for="bkClientSearch">🏢 Select Existing Client (Search / Dropdown — e.g. Vani Infra)</label>
+                <div class="adm-client-input-wrap">
+                  <input class="rma-input" id="bkClientSearch" type="search" autocomplete="off" placeholder="Click or type client / company name, phone, or email (e.g. Vani Infra)…" style="flex:1;min-width:220px;border-color:rgba(56,189,248,.45)">
+                  <button type="button" class="btn-sm btn-cms" id="bkClientListToggleBtn" style="padding:10px 14px;white-space:nowrap">📋 Browse List ▾</button>
+                  <button type="button" class="btn-sm btn-edit" id="bkClientClearBtn" style="padding:10px 12px;white-space:nowrap">✕ Clear</button>
+                </div>
+                <div class="adm-client-dd" id="bkClientDropdown" role="listbox" aria-label="Saved Clients List"></div>
+                <div id="bkSelectedClientPill" style="display:none;margin-top:8px;padding:8px 12px;border-radius:10px;background:rgba(2,132,199,.14);border:1px solid rgba(56,189,248,.35);font-size:12.5px;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap"></div>
+              </div>
+
+              <div class="rma-form-grid" style="margin-bottom:14px">
+                <div class="rma-form-group"><label class="rma-label">Customer / Company Name *</label><input class="rma-input" id="bkCustName" type="text" placeholder="e.g. Vani Infra — Rajesh"></div>
+                <div class="rma-form-group"><label class="rma-label">Phone (WhatsApp) *</label><input class="rma-input" id="bkCustPhone" type="tel" placeholder="10-digit mobile"></div>
+                <div class="rma-form-group"><label class="rma-label">Customer Email (for Receiving Slip + Signup Link)</label><input class="rma-input" id="bkCustEmail" type="email" placeholder="customer@company.com"></div>
+                <div class="rma-form-group"><label class="rma-label">Preferred Contact</label><select class="rma-input" id="bkCustPref"><option value="whatsapp">WhatsApp</option><option value="call">Phone Call</option><option value="email">Email</option></select></div>
+              </div>
+
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+                <strong style="font-size:13.5px">🖥️ Devices in this RMA Batch</strong>
+                <div style="display:flex;gap:6px;flex-wrap:wrap">
+                  <button type="button" class="btn-sm btn-edit" id="bkAddDeviceBtn" style="padding:7px 12px">➕ +1 Device</button>
+                  <button type="button" class="btn-sm btn-cms" id="bkAdd3Btn" style="padding:7px 12px">➕ +3 Devices</button>
+                  <button type="button" class="btn-sm btn-cms" id="bkAdd5Btn" style="padding:7px 12px">➕ +5 Devices</button>
+                </div>
+              </div>
+              <div id="bkDevicesList" style="display:grid;gap:10px;margin-bottom:14px"></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+                <button type="button" class="rma-submit" id="bkSubmitBtn" style="margin-top:0">✅ Save RMA &amp; Send Receiving Slip Mail</button>
+                <button type="button" class="btn-sm btn-cms" id="bkPrintPdfBtn" style="display:none;padding:10px 15px">🖨️ Download / Print Receiving PDF</button>
+              </div>
+              <div class="rma-msg" id="bkRmaMsg"></div>
             </div>
-            <div class="rma-form-grid" style="margin-bottom:12px">
-              <div class="rma-form-group"><label class="rma-label">Customer Name *</label><input class="rma-input" id="bkCustName" type="text" placeholder="Full Name"></div>
-              <div class="rma-form-group"><label class="rma-label">Phone (WhatsApp) *</label><input class="rma-input" id="bkCustPhone" type="tel" placeholder="10-digit mobile"></div>
-              <div class="rma-form-group"><label class="rma-label">Customer Email (for Receiving Slip + Signup Link)</label><input class="rma-input" id="bkCustEmail" type="email" placeholder="customer@gmail.com"></div>
-              <div class="rma-form-group"><label class="rma-label">Preferred Contact</label><select class="rma-input" id="bkCustPref"><option value="whatsapp">WhatsApp</option><option value="call">Phone Call</option><option value="email">Email</option></select></div>
-            </div>
-            <div id="bkDevicesList" style="display:grid;gap:10px;margin-bottom:12px"></div>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-              <button type="button" class="btn-sm btn-edit" id="bkAddDeviceBtn" style="padding:9px 14px">➕ Add Another Device</button>
-              <button type="button" class="rma-submit" id="bkSubmitBtn" style="margin-top:0">✅ Save &amp; Send Receiving Slip Mail</button>
-              <button type="button" class="btn-sm btn-cms" id="bkPrintPdfBtn" style="display:none;padding:9px 14px">🖨️ Download / Print Receiving PDF</button>
-            </div>
-            <div class="rma-msg" id="bkRmaMsg"></div>
           </div>
 
-          <div class="admin-stats-row" id="admin-stats-row"></div>
-          <div class="admin-toolbar">
-            <input class="rma-input" id="admin-search" type="search" placeholder="Search by RMA ID, customer name, phone, serial, or device...">
-            <select class="rma-input" id="admin-filter-status">
-              <option value="all">All Statuses</option>
-              <option value="received">Received</option>
-              <option value="diagnosed">Diagnosed</option>
-              <option value="repairing">Repairing</option>
-              <option value="quality">Quality Check</option>
-              <option value="ready">Ready</option>
-              <option value="delivered">Delivered</option>
-            </select>
+          <!-- TAB 3: SERIAL NUMBER HISTORY -->
+          <div class="adm-pane" id="admPaneSerial">
+            <div style="padding:18px;border-radius:16px;border:1px solid rgba(56,189,248,.32);background:rgba(15,23,42,.22)">
+              <h4 style="margin:0 0 4px;font-family:'Rajdhani',sans-serif;font-size:21px">🔎 Instant Serial Number Lookup (Full Repair History)</h4>
+              <p style="margin:0 0 12px;font-size:12.5px;color:var(--gray)">Scan any QR/barcode or type Serial No., RMA ID, Phone, or Client Name to see complete in/out repair history.</p>
+              <div style="display:flex;gap:8px;flex-wrap:wrap">
+                <input class="rma-input" id="admSerialSearchInput" type="search" placeholder="Type or scan Serial No., RMA ID, Phone, or Name…" style="flex:1;min-width:200px">
+                <button type="button" class="btn-sm btn-cms" id="admSerialScanBtn" style="padding:0 14px;white-space:nowrap">📷 Scan QR / Barcode</button>
+                <button type="button" class="btn-sm btn-edit" id="admSerialGoBtn" style="padding:0 14px">Search</button>
+              </div>
+              <div id="admSerialResults" style="margin-top:12px;display:grid;gap:8px"></div>
+            </div>
           </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 14px">
-            <a class="btn-sm" style="background:#0284c7;color:#fff;text-decoration:none;padding:8px 13px" href="./clients-group.html">👥 Clients Group &amp; Add Client</a>
-            <a class="btn-sm" style="background:#db2777;color:#fff;text-decoration:none;padding:8px 13px" href="./offers.html">🎨 320+ Offer &amp; Festival Templates</a>
-            <a class="btn-sm" style="background:#d97706;color:#fff;text-decoration:none;padding:8px 13px" href="./enquiries.html">📩 Enquiries Inbox</a>
-            <a class="btn-sm" style="background:#059669;color:#fff;text-decoration:none;padding:8px 13px" href="./clients-details.html">🏢 All Clients Directory</a>
+
+          <!-- TAB 4: MODULES & TOOLS -->
+          <div class="adm-pane" id="admPaneTools">
+            <div class="adm-quick-grid">
+              <a class="adm-quick-tile" href="./mail-hub.html"><strong>📧 Domain Mail Hub</strong><span>Create 5–6+ custom @domain emails, DNS records &amp; send mail right from dashboard.</span></a>
+              <a class="adm-quick-tile" href="./page-builder.html"><strong>🎨 Visual Page Builder</strong><span>Drag-and-drop sections, edit text/colors/SEO, draft/publish CMS pages.</span></a>
+              <a class="adm-quick-tile" href="./clients-group.html"><strong>👥 Clients Group &amp; Bulk Mail</strong><span>Excel upload/export, client segments &amp; 1-click thank-you/offer emails.</span></a>
+              <a class="adm-quick-tile" href="./clients-details.html"><strong>🏢 All Clients Directory</strong><span>Complete company showcase &amp; client profiles.</span></a>
+              <a class="adm-quick-tile" href="./offers.html"><strong>🎁 320+ Offer Templates</strong><span>Festival &amp; promotional email templates with live preview.</span></a>
+              <a class="adm-quick-tile" href="./enquiries.html"><strong>📩 Enquiries Inbox</strong><span>Manage contact form leads with WhatsApp &amp; email replies.</span></a>
+              <a class="adm-quick-tile" href="./live-dashboard.html"><strong>📡 Live Monitor (5s)</strong><span>Active users, live RMAs, registrations &amp; queue metrics.</span></a>
+              <a class="adm-quick-tile" href="./setup.html"><strong>🛠️ Setup, Health &amp; Undo Logs</strong><span>SMTP/domain setup, change logs &amp; 1-click Undo.</span></a>
+              <a class="adm-quick-tile" href="./db-console.html"><strong>🗄️ Direct DB &amp; Backups</strong><span>Restricted Super Admin table inspector &amp; JSON backup export.</span></a>
+              <a class="adm-quick-tile" href="./security.html"><strong>🛡️ Security Center</strong><span>2FA Authenticator, Passkeys, login audit trail &amp; logout all.</span></a>
+            </div>
           </div>
-          <div id="rma-admin-list"></div>
-          <div class="rma-msg" id="admin-action-msg"></div>
         </div>
 
-        <!-- Compact link card pointing to dedicated enquiries.html (keeps rma.html clean!) -->
-        <div class="rma-card" id="adminContactsCard" style="margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-          <div>
-            <h3 style="margin:0">📩 Enquiries &amp; Service Requests</h3>
-            <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Manage all customer leads on the dedicated Enquiries Inbox page with WP/Mail reply &amp; status filters.</p>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <a href="./enquiries.html" class="rma-submit" style="margin-top:0;text-decoration:none;padding:10px 16px">Open Enquiries Page →</a>
-            <button type="button" id="refreshContactsBtn" class="btn-sm btn-edit" style="display:none">↻ Refresh</button>
-          </div>
+        <!-- Hidden legacy anchor kept for JS compatibility -->
+        <div id="adminContactsCard" style="display:none" aria-hidden="true">
+          <button type="button" id="refreshContactsBtn" style="display:none"></button>
           <div id="adminContactsList" style="display:none"></div>
         </div>
 
@@ -769,11 +842,11 @@ footer span{color:#e74c3c}
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261226v19" defer></script>
+<script src="./auth.js?v=20261227v20" defer></script>
 <script src="./site-data.js?v=20261226v17" defer></script>
 <script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261226v19" defer></script>
-<script src="./quick-nav.js?v=20261226v18" defer></script>
+<script src="./quick-nav.js?v=20261227v20" defer></script>
 <script src="./festive-fx.js?v=20261226v18" defer></script>
 <script src="./pwa-install.js?v=20261226v17" defer></script>
 <script>
@@ -2219,13 +2292,138 @@ window.addEventListener('DOMContentLoaded', async () => {
     bkList.appendChild(row);
   }
   if (bkList && !bkList.children.length) addBulkDeviceRow();
-  document.getElementById('toggleBulkRmaBtn')?.addEventListener('click', () => {
-    if (!bkCard) return;
-    bkCard.style.display = bkCard.style.display === 'none' ? 'block' : 'none';
-    if (bkCard.style.display === 'block') bkCard.scrollIntoView({ behavior: 'smooth', block: 'center' });
+
+  // ── Clean 4-Tab Admin Switcher ──
+  function switchAdmTab(key) {
+    document.querySelectorAll('.adm-subtab').forEach((b) => b.classList.toggle('active', b.getAttribute('data-adm-tab') === key));
+    const map = { queue: 'admPaneQueue', 'new-repair': 'admPaneNewRepair', serial: 'admPaneSerial', tools: 'admPaneTools' };
+    Object.entries(map).forEach(([k, id]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('active', k === key);
+    });
+    if (key === 'new-repair') loadClientSuggestions('');
+  }
+  document.querySelectorAll('.adm-subtab').forEach((b) => {
+    b.addEventListener('click', () => switchAdmTab(b.getAttribute('data-adm-tab')));
   });
-  document.getElementById('closeBulkRmaBtn')?.addEventListener('click', () => { if (bkCard) bkCard.style.display = 'none'; });
+  document.getElementById('toggleBulkRmaBtn')?.addEventListener('click', () => switchAdmTab('new-repair'));
+  document.getElementById('closeBulkRmaBtn')?.addEventListener('click', () => switchAdmTab('queue'));
+
+  // ── Status Filter Pills Sync ──
+  const admStSelect = document.getElementById('admin-filter-status');
+  document.querySelectorAll('#admStatusPills .adm-pill').forEach((pill) => {
+    pill.addEventListener('click', () => {
+      const st = pill.getAttribute('data-st') || 'all';
+      if (admStSelect) { admStSelect.value = st; admStSelect.dispatchEvent(new Event('change')); }
+      document.querySelectorAll('#admStatusPills .adm-pill').forEach((p) => p.classList.toggle('active', p === pill));
+    });
+  });
+  admStSelect?.addEventListener('change', () => {
+    const val = admStSelect.value;
+    document.querySelectorAll('#admStatusPills .adm-pill').forEach((p) => p.classList.toggle('active', p.getAttribute('data-st') === val));
+  });
+
+  // ── Searchable Client Dropdown / Autocomplete (e.g. Vani Infra / Vani Infra multiple) ──
+  const cliSearch = document.getElementById('bkClientSearch');
+  const cliDd = document.getElementById('bkClientDropdown');
+  const cliPill = document.getElementById('bkSelectedClientPill');
+  let cliTimer = null;
+  let cliCache = [];
+
+  function selectClientRecord(c) {
+    const nameStr = c.company && c.name && c.company.toLowerCase() !== c.name.toLowerCase()
+      ? `${c.company} — ${c.name}`
+      : (c.company || c.name || '');
+    document.getElementById('bkCustName').value = nameStr;
+    document.getElementById('bkCustPhone').value = c.phone || '';
+    document.getElementById('bkCustEmail').value = c.email || '';
+    if (cliSearch) cliSearch.value = nameStr;
+    if (cliDd) cliDd.classList.remove('open');
+    if (cliPill) {
+      cliPill.style.display = 'flex';
+      const multiTag = c.rmaCount > 1 ? ` <span class="adm-client-badge multi">${c.rmaCount} prior RMAs (multiple)</span>` : (c.rmaCount === 1 ? ' <span class="adm-client-badge">1 prior RMA</span>' : '');
+      cliPill.innerHTML = `<div>✅ Selected: <strong>${esc(nameStr)}</strong>${multiTag}${c.phone ? ` • ${esc(c.phone)}` : ''}${c.email ? ` • ${esc(c.email)}` : ''}</div>
+        <button type="button" class="btn-sm btn-cms" id="bkQuickMultiBtn" style="padding:4px 10px">➕ Add 3 Devices</button>`;
+      document.getElementById('bkQuickMultiBtn')?.addEventListener('click', () => {
+        for (let i = 0; i < 3; i++) addBulkDeviceRow();
+      });
+    }
+  }
+
+  function renderClientDropdown(list) {
+    if (!cliDd) return;
+    if (!list.length) {
+      cliDd.innerHTML = `<div style="padding:12px;font-size:12.5px;color:var(--gray)">No saved client matches. Type details directly below — it will auto-sync to Clients Group on save!</div>`;
+      cliDd.classList.add('open');
+      return;
+    }
+    cliDd.innerHTML = list.map((c, idx) => {
+      const label = c.company && c.name && c.company.toLowerCase() !== c.name.toLowerCase()
+        ? `${c.company} — ${c.name}`
+        : (c.company || c.name);
+      const badge = c.rmaCount > 1
+        ? `<span class="adm-client-badge multi">${c.rmaCount} RMAs • multiple</span>`
+        : `<span class="adm-client-badge">${esc(c.groupTag || (c.source === 'rma' ? 'RMA' : 'Client'))}</span>`;
+      return `<button type="button" class="adm-client-opt" data-cli-idx="${idx}" role="option">
+        <div><div style="font-weight:800;font-size:13px">${esc(label)}</div>
+        <div style="font-size:11.5px;color:var(--gray)">${esc([c.phone, c.email].filter(Boolean).join(' • ') || 'No phone/email')}</div></div>
+        ${badge}
+      </button>`;
+    }).join('');
+    cliDd.classList.add('open');
+    cliDd.querySelectorAll('[data-cli-idx]').forEach((btn) => {
+      btn.addEventListener('click', () => selectClientRecord(list[Number(btn.getAttribute('data-cli-idx'))]));
+    });
+  }
+
+  async function loadClientSuggestions(q) {
+    const query = String(q || '').trim();
+    try {
+      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/clients/suggest?q=${encodeURIComponent(query)}`, {
+        credentials: 'include', headers: rmaReqHeaders()
+      });
+      if (res.ok) {
+        const d = await res.json().catch(() => ({}));
+        if (Array.isArray(d.clients)) { cliCache = d.clients; return d.clients; }
+      }
+    } catch {}
+    // Local fallback from already-loaded rmaDB
+    const map = new Map();
+    rmaDB.forEach((r) => {
+      const key = (r.phone || r.customerName || '').toLowerCase();
+      if (!key) return;
+      const cur = map.get(key) || { name: r.customerName, company: '', phone: r.phone, email: r.email, groupTag: 'rma', rmaCount: 0, source: 'rma' };
+      cur.rmaCount += 1;
+      map.set(key, cur);
+    });
+    const ql = query.toLowerCase();
+    cliCache = Array.from(map.values()).filter((c) => !ql || [c.name, c.phone, c.email].some((v) => String(v || '').toLowerCase().includes(ql)));
+    return cliCache;
+  }
+
+  cliSearch?.addEventListener('focus', async () => { renderClientDropdown(await loadClientSuggestions(cliSearch.value)); });
+  cliSearch?.addEventListener('input', () => {
+    clearTimeout(cliTimer);
+    cliTimer = setTimeout(async () => renderClientDropdown(await loadClientSuggestions(cliSearch.value)), 180);
+  });
+  document.getElementById('bkClientListToggleBtn')?.addEventListener('click', async () => {
+    if (cliDd?.classList.contains('open')) { cliDd.classList.remove('open'); return; }
+    renderClientDropdown(await loadClientSuggestions(''));
+    cliSearch?.focus();
+  });
+  document.getElementById('bkClientClearBtn')?.addEventListener('click', () => {
+    if (cliSearch) cliSearch.value = '';
+    ['bkCustName', 'bkCustPhone', 'bkCustEmail'].forEach((id) => { const el = document.getElementById(id); if (el) el.value = ''; });
+    if (cliPill) cliPill.style.display = 'none';
+    if (cliDd) cliDd.classList.remove('open');
+  });
+  document.addEventListener('click', (e) => {
+    if (cliDd && !e.target.closest('#bkClientPickerWrap')) cliDd.classList.remove('open');
+  });
+
   document.getElementById('bkAddDeviceBtn')?.addEventListener('click', addBulkDeviceRow);
+  document.getElementById('bkAdd3Btn')?.addEventListener('click', () => { for (let i = 0; i < 3; i++) addBulkDeviceRow(); });
+  document.getElementById('bkAdd5Btn')?.addEventListener('click', () => { for (let i = 0; i < 5; i++) addBulkDeviceRow(); });
   document.getElementById('bkPrintPdfBtn')?.addEventListener('click', () => printReceivingSlip(lastBulkBatch));
   document.getElementById('bkSubmitBtn')?.addEventListener('click', async () => {
     const msg = document.getElementById('bkRmaMsg');

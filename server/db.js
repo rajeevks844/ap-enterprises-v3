@@ -203,6 +203,54 @@ db.exec(`
   );
   CREATE INDEX IF NOT EXISTS idx_change_logs_created ON admin_change_logs(id DESC);
   CREATE INDEX IF NOT EXISTS idx_rmas_serial ON rmas(serial_number);
+
+  CREATE TABLE IF NOT EXISTS domain_mailboxes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    address TEXT NOT NULL UNIQUE,
+    local_part TEXT NOT NULL,
+    domain TEXT NOT NULL,
+    display_name TEXT NOT NULL DEFAULT '',
+    department TEXT NOT NULL DEFAULT 'General',
+    forward_to TEXT NOT NULL DEFAULT '',
+    quota_mb INTEGER NOT NULL DEFAULT 1024,
+    active INTEGER NOT NULL DEFAULT 1,
+    notes TEXT NOT NULL DEFAULT '',
+    created_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_mailboxes_domain ON domain_mailboxes(domain);
+
+  CREATE TABLE IF NOT EXISTS sent_emails (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    from_address TEXT NOT NULL,
+    from_name TEXT NOT NULL DEFAULT '',
+    to_address TEXT NOT NULL,
+    cc_address TEXT NOT NULL DEFAULT '',
+    subject TEXT NOT NULL,
+    body_preview TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'sent',
+    error_text TEXT NOT NULL DEFAULT '',
+    sent_by TEXT NOT NULL DEFAULT '',
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_sent_emails_created ON sent_emails(id DESC);
+
+  CREATE TABLE IF NOT EXISTS cms_pages (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    slug TEXT NOT NULL UNIQUE,
+    title TEXT NOT NULL,
+    seo_title TEXT NOT NULL DEFAULT '',
+    seo_description TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','published','scheduled')),
+    page_type TEXT NOT NULL DEFAULT 'page',
+    sections_json TEXT NOT NULL DEFAULT '[]',
+    custom_css TEXT NOT NULL DEFAULT '',
+    updated_by TEXT NOT NULL DEFAULT '',
+    published_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now')),
+    updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_cms_pages_status ON cms_pages(status);
 `);
 
 // Safe additive migrations for existing databases

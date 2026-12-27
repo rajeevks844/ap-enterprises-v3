@@ -73,6 +73,9 @@ window.APPage = (() => {
         <a href="./clients-group.html">👥 Clients Group</a>
         <a href="./offers.html">🎨 320+ Offer Templates</a>
         <a href="./enquiries.html">📩 Enquiries Inbox</a>
+        <a href="./mail-hub.html">📧 Domain Mail Hub</a>
+        <a href="./page-builder.html">🎨 Visual Page Builder</a>
+        <a href="./db-console.html">🗄️ Direct DB &amp; Backups</a>
         <a href="./admin-settings.html">⚙️ Admin Settings</a>
         <a href="./profile.html">👤 My Profile</a>
         <a href="./security.html">🛡️ Security (2FA / Passkeys)</a>

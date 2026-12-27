@@ -199,7 +199,8 @@ function buildWhatsAppUrl(rma) {
   return `https://wa.me/${waPhone}?text=${encodeURIComponent(text)}`;
 }
 
-const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries'];
+const ALL_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'db_access'];
+const DEFAULT_SUBADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries'];
 
 function parseAdminPerms(raw, role = 'subadmin') {
   if (role === 'superadmin') return [...ALL_ADMIN_PERMS];
@@ -210,7 +211,7 @@ function parseAdminPerms(raw, role = 'subadmin') {
     const parsed = JSON.parse(raw || '[]');
     if (Array.isArray(parsed)) return parsed.filter((p) => ALL_ADMIN_PERMS.includes(String(p)));
   } catch {}
-  return role === 'viewer' ? ['rma'] : [...ALL_ADMIN_PERMS];
+  return role === 'viewer' ? ['rma'] : [...DEFAULT_SUBADMIN_PERMS];
 }
 
 function hasAdminPerm(auth, perm) {
@@ -811,6 +812,486 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true, target, deleted, message: `Deleted ${deleted} record(s) from ${target.replace('_', ' ')}.` });
   }
 
+  // ── RESTRICTED DIRECT DATABASE INSPECTOR & BACKUP (SUPER ADMIN OR EXPLICIT db_access ONLY) ──
+  const SAFE_DB_TABLES = [
+    'rmas', 'clients', 'contacts', 'users', 'admins',
+    'domain_mailboxes', 'sent_emails', 'cms_pages',
+    'admin_change_logs', 'security_audit_logs', 'site_store'
+  ];
+  const REDACT_COLS = new Set(['password_hash', 'secret_enc', 'backup_hashes_json', 'token_hash', 'otp_hash', 'bill_data_url']);
+  function sanitizeDbRow(tableName, row) {
+    if (!row || typeof row !== 'object') return row;
+    const out = {};
+    for (const [k, v] of Object.entries(row)) {
+      if (REDACT_COLS.has(k)) {
+        out[k] = v ? '[REDACTED]' : '';
+      } else if (tableName === 'site_store' && k === 'value_json' && String(row.key || '') === 'integrations') {
+        out[k] = '[REDACTED: sensitive credentials]';
+      } else if (typeof v === 'string' && v.length > 260) {
+        out[k] = v.slice(0, 260) + '…';
+      } else {
+        out[k] = v;
+      }
+    }
+    return out;
+  }
+
+  if (m === 'GET' && p === '/api/admin/db/overview') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'db_access')) {
+      return sendJson(res, 403, { error: 'Direct Database Access permission required (Super Admin only by default).' });
+    }
+    const tables = SAFE_DB_TABLES.map((t) => {
+      try {
+        const cnt = Number(db.prepare(`SELECT COUNT(*) AS c FROM ${t}`).get()?.c || 0);
+        return { name: t, rows: cnt };
+      } catch {
+        return { name: t, rows: 0 };
+      }
+    });
+    const totalRows = tables.reduce((s, t) => s + t.rows, 0);
+    return sendJson(res, 200, { ok: true, engine: 'SQLite WAL (zero-dep)', tables, totalRows });
+  }
+
+  const dbTableMatch = p.match(/^\/api\/admin\/db\/table\/([a-z_]+)$/);
+  if (m === 'GET' && dbTableMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'db_access')) {
+      return sendJson(res, 403, { error: 'Direct Database Access permission required.' });
+    }
+    const tableName = dbTableMatch[1];
+    if (!SAFE_DB_TABLES.includes(tableName)) {
+      return sendJson(res, 400, { error: 'Table not allowlisted.' });
+    }
+    const limit = Math.min(100, Math.max(10, Number(urlObj.searchParams.get('limit')) || 40));
+    const offset = Math.max(0, Number(urlObj.searchParams.get('offset')) || 0);
+    const total = Number(db.prepare(`SELECT COUNT(*) AS c FROM ${tableName}`).get()?.c || 0);
+    const cols = db.prepare(`PRAGMA table_info(${tableName})`).all().map((c) => c.name);
+    const orderCol = cols.includes('id') ? 'id DESC' : (cols.includes('updated_at_ms') ? 'updated_at_ms DESC' : (cols.includes('created_at') ? 'created_at DESC' : cols[0]));
+    const rawRows = db.prepare(`SELECT * FROM ${tableName} ORDER BY ${orderCol} LIMIT ? OFFSET ?`).all(limit, offset);
+    logSecurityEvent(db, { event: 'db_table_viewed', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Viewed ${tableName} (${rawRows.length}/${total})` });
+    return sendJson(res, 200, {
+      ok: true,
+      table: tableName,
+      total,
+      columns: cols,
+      rows: rawRows.map((r) => sanitizeDbRow(tableName, r))
+    });
+  }
+
+  if (m === 'GET' && p === '/api/admin/db/backup') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required for database backup export.' });
+    }
+    const dump = { exportedAt: new Date().toISOString(), exportedBy: auth.adminId || auth.sub, tables: {} };
+    for (const t of SAFE_DB_TABLES) {
+      if (t === 'security_audit_logs') continue;
+      try {
+        const rows = db.prepare(`SELECT * FROM ${t} LIMIT 5000`).all();
+        dump.tables[t] = rows.map((r) => (t === 'admins' || t === 'users' || t === 'site_store') ? sanitizeDbRow(t, r) : r);
+      } catch {}
+    }
+    logSecurityEvent(db, { event: 'db_backup_exported', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: 'Downloaded sanitized JSON DB backup' });
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.writeHead(200, {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Content-Disposition': `attachment; filename="ap-enterprises-backup-${stamp}.json"`,
+      'Cache-Control': 'no-store'
+    });
+    return res.end(JSON.stringify(dump, null, 2));
+  }
+
+  // ── DOMAIN MAIL & CUSTOM MAILBOX HUB (e.g. info@yourdomain.tech) ──
+  function getMailHubConfig() {
+    const domDns = getStore('domain_dns', {});
+    const saved = getStore('mail_hub_config', {});
+    const defaultDomain = String(saved.domain || domDns.primaryDomain || 'apenterprises.store').trim().toLowerCase();
+    return {
+      domain: defaultDomain,
+      provider: String(saved.provider || 'zoho').trim().toLowerCase(),
+      brandName: String(saved.brandName || 'A.P. Enterprises').trim(),
+      signature: String(saved.signature || 'Best Regards,\nA.P. Enterprises — Nehru Place, New Delhi\nPhone: +91 9891375767').trim(),
+      dkimSelector: String(saved.dkimSelector || 'zmail').trim(),
+      dkimValue: String(saved.dkimValue || '').trim()
+    };
+  }
+  function buildMailDnsRecords(cfg) {
+    const d = cfg.domain || 'yourdomain.tech';
+    if (cfg.provider === 'google') {
+      return [
+        { type: 'MX', name: '@', value: 'SMTP.GOOGLE.COM', priority: 1, purpose: 'Receive emails via Google Workspace' },
+        { type: 'TXT', name: '@', value: 'v=spf1 include:_spf.google.com ~all', priority: '', purpose: 'Allow Google SMTP sending (SPF)' },
+        { type: 'TXT', name: '_dmarc', value: `v=DMARC1; p=quarantine; rua=mailto:admin@${d}`, priority: '', purpose: 'Protect domain from spoofing (DMARC)' },
+        { type: 'TXT', name: 'google._domainkey', value: cfg.dkimValue || '(Copy DKIM key from Google Admin Console)', priority: '', purpose: 'DKIM email signing' }
+      ];
+    }
+    if (cfg.provider === 'cloudflare') {
+      return [
+        { type: 'MX', name: '@', value: 'route1.mx.cloudflare.net', priority: 69, purpose: 'Cloudflare Email Routing (Free Receive)' },
+        { type: 'MX', name: '@', value: 'route2.mx.cloudflare.net', priority: 44, purpose: 'Cloudflare Backup MX' },
+        { type: 'TXT', name: '@', value: 'v=spf1 include:_spf.mx.cloudflare.net include:_spf.google.com ~all', priority: '', purpose: 'SPF for Cloudflare + Gmail SMTP' },
+        { type: 'TXT', name: '_dmarc', value: `v=DMARC1; p=none; rua=mailto:admin@${d}`, priority: '', purpose: 'DMARC monitoring' }
+      ];
+    }
+    return [
+      { type: 'MX', name: '@', value: 'mx.zoho.in', priority: 10, purpose: 'Zoho Mail Free (5 custom mailboxes)' },
+      { type: 'MX', name: '@', value: 'mx2.zoho.in', priority: 20, purpose: 'Zoho Backup MX' },
+      { type: 'MX', name: '@', value: 'mx3.zoho.in', priority: 50, purpose: 'Zoho Fallback MX' },
+      { type: 'TXT', name: '@', value: 'v=spf1 include:zoho.in include:_spf.google.com ~all', priority: '', purpose: 'SPF (Zoho + Website SMTP)' },
+      { type: 'TXT', name: '_dmarc', value: `v=DMARC1; p=quarantine; rua=mailto:admin@${d}`, priority: '', purpose: 'DMARC spoofing protection' },
+      { type: 'TXT', name: `${cfg.dkimSelector || 'zmail'}._domainkey`, value: cfg.dkimValue || '(Paste DKIM key from Zoho Admin Panel)', priority: '', purpose: 'DKIM email signature' }
+    ];
+  }
+
+  if (m === 'GET' && p === '/api/mail/overview') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail Hub permission required.' });
+    }
+    const mailCfg = getMailHubConfig();
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    const mailboxes = db.prepare('SELECT * FROM domain_mailboxes ORDER BY active DESC, id ASC').all();
+    const sent = db.prepare('SELECT * FROM sent_emails ORDER BY id DESC LIMIT 60').all();
+    return sendJson(res, 200, {
+      ok: true,
+      config: mailCfg,
+      smtpReady: Boolean(smtpCfg),
+      smtpHost: smtpCfg ? `${smtpCfg.host}:${smtpCfg.port}` : '',
+      smtpUser: smtpCfg ? smtpCfg.user : '',
+      dnsRecords: buildMailDnsRecords(mailCfg),
+      mailboxes,
+      sent
+    });
+  }
+
+  if (m === 'PUT' && p === '/api/mail/domain') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to change mail domain settings.' });
+    }
+    const body = await readJsonBody(req);
+    const domain = String(body.domain || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/.*$/, '');
+    if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+      return sendJson(res, 400, { error: 'Enter a valid domain (e.g. epintapreneur.tech or apenterprises.store).' });
+    }
+    const next = {
+      domain,
+      provider: ['zoho', 'google', 'cloudflare', 'custom'].includes(String(body.provider || '').toLowerCase()) ? String(body.provider).toLowerCase() : 'zoho',
+      brandName: String(body.brandName || 'A.P. Enterprises').trim().slice(0, 80),
+      signature: String(body.signature || '').trim().slice(0, 500),
+      dkimSelector: String(body.dkimSelector || 'zmail').trim().replace(/[^a-z0-9_-]/gi, '').slice(0, 40),
+      dkimValue: String(body.dkimValue || '').trim().slice(0, 600)
+    };
+    setStore('mail_hub_config', next);
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'mail_config',
+      entityId: domain,
+      action: 'update',
+      summary: `Updated Domain Mail Hub: ${domain} (${next.provider})`
+    });
+    return sendJson(res, 200, { ok: true, config: next, dnsRecords: buildMailDnsRecords(next), message: `Mail domain saved: ${domain}` });
+  }
+
+  if (m === 'POST' && p === '/api/mail/mailboxes') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail edit permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const mailCfg = getMailHubConfig();
+    const domain = String(body.domain || mailCfg.domain || '').trim().toLowerCase().replace(/^@/, '');
+    const localPart = String(body.localPart || '').trim().toLowerCase().replace(/@.*$/, '').replace(/[^a-z0-9._-]/g, '');
+    if (!localPart || !domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+      return sendJson(res, 400, { error: 'Enter a valid mailbox name (e.g. info, sales, support) and domain.' });
+    }
+    const address = `${localPart}@${domain}`;
+    const displayName = String(body.displayName || `${mailCfg.brandName} ${localPart.toUpperCase()}`).trim().slice(0, 80);
+    const department = String(body.department || 'General').trim().slice(0, 40);
+    const forwardTo = String(body.forwardTo || '').trim().toLowerCase();
+    if (forwardTo && !isValidEmail(forwardTo)) {
+      return sendJson(res, 400, { error: 'Invalid forward-to email address.' });
+    }
+    const quotaMb = Math.min(51200, Math.max(100, Number(body.quotaMb) || 1024));
+    try {
+      const info = db.prepare(`
+        INSERT INTO domain_mailboxes (address, local_part, domain, display_name, department, forward_to, quota_mb, active, notes, created_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?, ?)
+      `).run(address, localPart, domain, displayName, department, forwardTo, quotaMb, String(body.notes || '').slice(0, 240), auth.adminId || auth.sub);
+      const created = db.prepare('SELECT * FROM domain_mailboxes WHERE id = ?').get(Number(info.lastInsertRowid));
+      recordChangeLog({
+        actorId: auth.adminId || auth.sub,
+        actorName: auth.label || auth.sub,
+        entityType: 'mailbox',
+        entityId: address,
+        action: 'create',
+        summary: `Created custom mailbox identity ${address}`
+      });
+      return sendJson(res, 201, { ok: true, mailbox: created, message: `Mailbox ${address} created!` });
+    } catch {
+      return sendJson(res, 409, { error: `Mailbox ${address} already exists.` });
+    }
+  }
+
+  if (m === 'POST' && p === '/api/mail/mailboxes/seed-defaults') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const mailCfg = getMailHubConfig();
+    const domain = String(body.domain || mailCfg.domain || '').trim().toLowerCase();
+    if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+      return sendJson(res, 400, { error: 'Configure a valid domain first.' });
+    }
+    const presets = [
+      ['info', `${mailCfg.brandName} Info`, 'General'],
+      ['sales', `${mailCfg.brandName} Sales`, 'Sales'],
+      ['support', `${mailCfg.brandName} Support`, 'Support'],
+      ['rma', `${mailCfg.brandName} RMA Desk`, 'RMA'],
+      ['billing', `${mailCfg.brandName} Billing`, 'Accounts'],
+      ['admin', `${mailCfg.brandName} Admin`, 'Executive']
+    ];
+    const ins = db.prepare(`
+      INSERT OR IGNORE INTO domain_mailboxes (address, local_part, domain, display_name, department, forward_to, quota_mb, active, notes, created_by)
+      VALUES (?, ?, ?, ?, ?, ?, 1024, 1, 'Preset business identity', ?)
+    `);
+    let added = 0;
+    const fallbackFwd = config.smtp.adminEmail || '';
+    for (const [lp, name, dept] of presets) {
+      const r = ins.run(`${lp}@${domain}`, lp, domain, name, dept, fallbackFwd, auth.adminId || auth.sub);
+      if (r.changes > 0) added++;
+    }
+    return sendJson(res, 200, { ok: true, added, message: `Added ${added} default business email IDs for @${domain}.` });
+  }
+
+  const mbMatch = p.match(/^\/api\/mail\/mailboxes\/(\d+)$/);
+  if (m === 'PATCH' && mbMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    }
+    const id = Number(mbMatch[1]);
+    const existing = db.prepare('SELECT * FROM domain_mailboxes WHERE id = ?').get(id);
+    if (!existing) return sendJson(res, 404, { error: 'Mailbox not found.' });
+    const body = await readJsonBody(req);
+    const active = body.active !== undefined ? (body.active ? 1 : 0) : existing.active;
+    const displayName = body.displayName !== undefined ? String(body.displayName).trim().slice(0, 80) : existing.display_name;
+    const forwardTo = body.forwardTo !== undefined ? String(body.forwardTo).trim().toLowerCase() : existing.forward_to;
+    if (forwardTo && !isValidEmail(forwardTo)) return sendJson(res, 400, { error: 'Invalid forward-to email.' });
+    db.prepare('UPDATE domain_mailboxes SET active = ?, display_name = ?, forward_to = ? WHERE id = ?').run(active, displayName, forwardTo, id);
+    return sendJson(res, 200, { ok: true, mailbox: db.prepare('SELECT * FROM domain_mailboxes WHERE id = ?').get(id) });
+  }
+  if (m === 'DELETE' && mbMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to delete mailbox.' });
+    }
+    db.prepare('DELETE FROM domain_mailboxes WHERE id = ?').run(Number(mbMatch[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === 'POST' && p === '/api/mail/send') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail send permission required.' });
+    }
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (!smtpCfg) return sendJson(res, 503, { error: 'SMTP is not configured yet. Configure SMTP in Setup & Health first.' });
+    const body = await readJsonBody(req);
+    const to = String(body.to || '').trim();
+    const cc = String(body.cc || '').trim();
+    const bcc = String(body.bcc || '').trim();
+    const subject = String(body.subject || '').trim();
+    const message = String(body.message || '').trim();
+    const fromAddress = String(body.fromAddress || smtpCfg.fromEmail || smtpCfg.user).trim().toLowerCase();
+    const mailCfg = getMailHubConfig();
+    const mbRow = db.prepare('SELECT * FROM domain_mailboxes WHERE LOWER(address) = ? AND active = 1').get(fromAddress);
+    const fromName = String(body.fromName || (mbRow ? mbRow.display_name : mailCfg.brandName) || 'A.P. Enterprises').trim();
+    if (!to || !subject || !message) {
+      return sendJson(res, 400, { error: 'Recipient (To), Subject, and Message are required.' });
+    }
+    const fullText = mailCfg.signature ? `${message}\n\n--\n${mailCfg.signature}` : message;
+    const html = renderBrandedEmailHtml({
+      badge: fromName.toUpperCase(),
+      headline: subject,
+      highlight: `FROM: ${fromAddress}`,
+      accent: '#0284c7',
+      accent2: '#0f172a',
+      gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
+      greeting: '',
+      paragraphs: fullText.split(/\n{2,}/).map((p) => escapeHtml(p).replace(/\n/g, '<br>')),
+      ctaLabel: `Visit ${mailCfg.domain}`,
+      ctaUrl: SITE_URL
+    });
+    try {
+      await sendSmtpMail(smtpCfg, {
+        to,
+        cc: cc || undefined,
+        bcc: bcc || undefined,
+        fromName,
+        fromEmail: fromAddress,
+        replyTo: fromAddress,
+        subject,
+        text: fullText,
+        html
+      });
+      db.prepare(`
+        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, subject, body_preview, status, error_text, sent_by)
+        VALUES (?, ?, ?, ?, ?, ?, 'sent', '', ?)
+      `).run(fromAddress, fromName, to, cc, subject, message.slice(0, 200), auth.adminId || auth.sub);
+      return sendJson(res, 200, { ok: true, message: `Email sent from ${fromAddress} to ${to}!` });
+    } catch (err) {
+      db.prepare(`
+        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, subject, body_preview, status, error_text, sent_by)
+        VALUES (?, ?, ?, ?, ?, ?, 'failed', ?, ?)
+      `).run(fromAddress, fromName, to, cc, subject, message.slice(0, 200), err.message.slice(0, 240), auth.adminId || auth.sub);
+      return sendJson(res, 502, { error: `Failed to send email: ${err.message}` });
+    }
+  }
+
+  if (m === 'POST' && p === '/api/mail/dns-check') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) {
+      return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const domain = String(body.domain || getMailHubConfig().domain || '').trim().toLowerCase();
+    if (!domain || !/^[a-z0-9.-]+\.[a-z]{2,}$/.test(domain)) {
+      return sendJson(res, 400, { error: 'Enter a valid domain.' });
+    }
+    const out = { domain, mx: [], spf: [], dmarc: [] };
+    try { out.mx = await dns.resolveMx(domain); } catch {}
+    try {
+      const txts = await dns.resolveTxt(domain);
+      out.spf = txts.map((parts) => parts.join('')).filter((t) => /^v=spf1/i.test(t));
+    } catch {}
+    try {
+      const dTxts = await dns.resolveTxt(`_dmarc.${domain}`);
+      out.dmarc = dTxts.map((parts) => parts.join('')).filter((t) => /^v=DMARC1/i.test(t));
+    } catch {}
+    return sendJson(res, 200, { ok: true, ...out });
+  }
+
+  // ── VISUAL CMS / DRAG-AND-DROP PAGE BUILDER APIs ──
+  if (m === 'GET' && p === '/api/public/pages') {
+    const rows = db.prepare("SELECT id, slug, title, seo_title, seo_description, page_type, published_at, updated_at FROM cms_pages WHERE status = 'published' ORDER BY updated_at DESC").all();
+    return sendJson(res, 200, { ok: true, pages: rows });
+  }
+  const pubPageMatch = p.match(/^\/api\/public\/pages\/([a-z0-9-]+)$/);
+  if (m === 'GET' && pubPageMatch) {
+    const row = db.prepare("SELECT * FROM cms_pages WHERE slug = ? AND status = 'published'").get(pubPageMatch[1]);
+    if (!row) return sendJson(res, 404, { error: 'Page not found.' });
+    let sections = [];
+    try { sections = JSON.parse(row.sections_json || '[]'); } catch {}
+    return sendJson(res, 200, { ok: true, page: { ...row, sections } });
+  }
+
+  if (m === 'GET' && p === '/api/cms/pages') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content permission required.' });
+    }
+    const rows = db.prepare('SELECT * FROM cms_pages ORDER BY updated_at DESC').all().map((r) => {
+      let sections = [];
+      try { sections = JSON.parse(r.sections_json || '[]'); } catch {}
+      return { ...r, sections };
+    });
+    return sendJson(res, 200, { ok: true, pages: rows });
+  }
+
+  if (m === 'POST' && p === '/api/cms/pages') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content edit permission required.' });
+    }
+    const body = await readJsonBody(req);
+    const title = String(body.title || '').trim().slice(0, 120);
+    const slug = String(body.slug || title).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+    if (!title || !slug) return sendJson(res, 400, { error: 'Page title and valid URL slug are required.' });
+    const status = ['draft', 'published', 'scheduled'].includes(body.status) ? body.status : 'draft';
+    const sections = Array.isArray(body.sections) ? body.sections.slice(0, 40) : [];
+    const customCss = String(body.customCss || '').slice(0, 8000);
+    try {
+      const info = db.prepare(`
+        INSERT INTO cms_pages (slug, title, seo_title, seo_description, status, page_type, sections_json, custom_css, updated_by, published_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `).run(
+        slug, title,
+        String(body.seoTitle || title).slice(0, 160),
+        String(body.seoDescription || '').slice(0, 300),
+        status,
+        String(body.pageType || 'page').slice(0, 30),
+        JSON.stringify(sections),
+        customCss,
+        auth.adminId || auth.sub,
+        status === 'published' ? new Date().toISOString() : null
+      );
+      const created = db.prepare('SELECT * FROM cms_pages WHERE id = ?').get(Number(info.lastInsertRowid));
+      recordChangeLog({ actorId: auth.adminId || auth.sub, actorName: auth.label || auth.sub, entityType: 'cms_page', entityId: slug, action: 'create', summary: `Created CMS page /${slug} (${status})` });
+      return sendJson(res, 201, { ok: true, page: { ...created, sections } });
+    } catch {
+      return sendJson(res, 409, { error: `A page with slug "/${slug}" already exists.` });
+    }
+  }
+
+  const cmsMatch = p.match(/^\/api\/cms\/pages\/(\d+)$/);
+  if (m === 'PUT' && cmsMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content edit permission required.' });
+    }
+    const id = Number(cmsMatch[1]);
+    const existing = db.prepare('SELECT * FROM cms_pages WHERE id = ?').get(id);
+    if (!existing) return sendJson(res, 404, { error: 'Page not found.' });
+    const body = await readJsonBody(req);
+    const title = String(body.title || existing.title).trim().slice(0, 120);
+    const slug = String(body.slug || existing.slug).trim().toLowerCase().replace(/[^a-z0-9-]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 80);
+    const status = ['draft', 'published', 'scheduled'].includes(body.status) ? body.status : existing.status;
+    const sections = Array.isArray(body.sections) ? body.sections.slice(0, 40) : JSON.parse(existing.sections_json || '[]');
+    const customCss = body.customCss !== undefined ? String(body.customCss).slice(0, 8000) : existing.custom_css;
+    db.prepare(`
+      UPDATE cms_pages
+      SET slug = ?, title = ?, seo_title = ?, seo_description = ?, status = ?, page_type = ?, sections_json = ?, custom_css = ?, updated_by = ?,
+          published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
+          updated_at = datetime('now')
+      WHERE id = ?
+    `).run(
+      slug, title,
+      String(body.seoTitle !== undefined ? body.seoTitle : existing.seo_title).slice(0, 160),
+      String(body.seoDescription !== undefined ? body.seoDescription : existing.seo_description).slice(0, 300),
+      status,
+      String(body.pageType || existing.page_type || 'page').slice(0, 30),
+      JSON.stringify(sections),
+      customCss,
+      auth.adminId || auth.sub,
+      status,
+      id
+    );
+    recordChangeLog({
+      actorId: auth.adminId || auth.sub,
+      actorName: auth.label || auth.sub,
+      entityType: 'cms_page',
+      entityId: slug,
+      action: 'update',
+      summary: `Updated CMS page /${slug} (${status}, ${sections.length} sections)`
+    });
+    const updated = db.prepare('SELECT * FROM cms_pages WHERE id = ?').get(id);
+    return sendJson(res, 200, { ok: true, page: { ...updated, sections }, message: `Saved page "${title}" (${status})!` });
+  }
+  if (m === 'DELETE' && cmsMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content edit permission required.' });
+    }
+    db.prepare('DELETE FROM cms_pages WHERE id = ?').run(Number(cmsMatch[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
   // ── SITE PUBLIC & CMS (Cached in Redis Cluster w/ Stampede Guard) ──
   if (m === 'GET' && p === '/api/site') {
     const payload = await cache.getOrSet(cache.tagKey('site', 'bundle'), 120, async () => {
@@ -1181,7 +1662,7 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'GET' && p === '/api/contacts') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'enquiries')) return sendJson(res, 403, { error: 'Enquiries permission required.' });
     const rows = db.prepare('SELECT * FROM contacts ORDER BY id DESC LIMIT 100').all();
     return sendJson(res, 200, rows);
   }
@@ -1189,8 +1670,8 @@ async function handleApi(req, res, urlObj) {
   const contactPatch = p.match(/^\/api\/contacts\/(\d+)$/);
   if (m === 'PATCH' && contactPatch) {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'enquiries')) {
+      return sendJson(res, 403, { error: 'Enquiries edit permission required.' });
     }
     const body = await readJsonBody(req);
     const status = String(body.status || 'contacted');
@@ -1209,10 +1690,10 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true, message: 'Enquiry deleted.' });
   }
 
-  // ── SHARE TEMPLATES (114 Offer / Festival / Welcome / Service Templates) ──
+  // ── SHARE TEMPLATES (Offer / Festival / Welcome / Service Templates) ──
   if (m === 'GET' && p === '/api/share-templates') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || (!hasAdminPerm(auth, 'offers') && !hasAdminPerm(auth, 'mail'))) return sendJson(res, 403, { error: 'Offers/Mail permission required.' });
     const categories = Array.from(new Set(SHARE_TEMPLATES.map((t) => t.category)));
     return sendJson(res, 200, { ok: true, total: SHARE_TEMPLATES.length, categories, templates: SHARE_TEMPLATES, siteUrl: SITE_URL, phone: PHONE, address: ADDRESS });
   }
@@ -1220,7 +1701,7 @@ async function handleApi(req, res, urlObj) {
   const tplPrevMatch = p.match(/^\/api\/share-templates\/([^/]+)\/preview$/);
   if (m === 'GET' && tplPrevMatch) {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || (!hasAdminPerm(auth, 'offers') && !hasAdminPerm(auth, 'mail'))) return sendJson(res, 403, { error: 'Offers/Mail permission required.' });
     const tid = decodeURIComponent(tplPrevMatch[1]);
     const tpl = SHARE_TEMPLATES.find((t) => t.id === tid);
     if (!tpl) return sendJson(res, 404, { error: 'Template not found.' });
@@ -1324,7 +1805,7 @@ async function handleApi(req, res, urlObj) {
   // ── CLIENTS EXCEL / CSV TEMPLATE, EXPORT & BULK IMPORT ──
   if (m === 'GET' && p === '/api/clients/template') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'clients')) return sendJson(res, 403, { error: 'Clients permission required.' });
     const csv = buildCsv(
       ['name', 'company', 'email', 'phone', 'group_tag', 'notes'],
       [
@@ -1342,7 +1823,7 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'GET' && p === '/api/clients/export') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'clients')) return sendJson(res, 403, { error: 'Clients permission required.' });
     const rows = db.prepare('SELECT id, name, company, email, phone, group_tag, notes, source, created_at FROM clients ORDER BY id DESC').all();
     const csv = buildCsv(['id', 'name', 'company', 'email', 'phone', 'group_tag', 'notes', 'source', 'created_at'], rows);
     const stamp = new Date().toISOString().slice(0, 10);
@@ -1356,8 +1837,8 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'POST' && p === '/api/clients/import') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Team edit access (Super Admin or Sub Admin) required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'clients')) {
+      return sendJson(res, 403, { error: 'Clients edit permission required.' });
     }
     const body = await readJsonBody(req);
     const sendThankYou = Boolean(body.sendThankYou);
@@ -1423,9 +1904,73 @@ async function handleApi(req, res, urlObj) {
   }
 
   // ── CLIENTS GROUP & TEAM MANAGEMENT ──
+  // Fast autocomplete for RMA New Repair dropdown (combines clients table + prior RMA customers)
+  if (m === 'GET' && p === '/api/clients/suggest') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || (!hasAdminPerm(auth, 'rma') && !hasAdminPerm(auth, 'clients'))) {
+      return sendJson(res, 403, { error: 'RMA or Clients permission required.' });
+    }
+    const q = String(urlObj.searchParams.get('q') || '').trim().toLowerCase();
+    const map = new Map();
+    const keyOf = (name, phone, email) => {
+      const pn = normalizePhone(phone);
+      return pn.length >= 10 ? `p:${pn}` : (email ? `e:${email.toLowerCase()}` : `n:${String(name || '').trim().toLowerCase()}`);
+    };
+    const rmaStats = db.prepare(`
+      SELECT customer_name, phone, email, COUNT(*) AS rma_count, MAX(created_at) AS last_rma
+      FROM rmas
+      GROUP BY phone_norm, LOWER(customer_name)
+    `).all();
+    const rmaByKey = new Map();
+    for (const r of rmaStats) {
+      const k = keyOf(r.customer_name, r.phone, r.email);
+      const prev = rmaByKey.get(k) || { count: 0, lastRma: '' };
+      rmaByKey.set(k, {
+        count: prev.count + Number(r.rma_count || 0),
+        lastRma: r.last_rma > prev.lastRma ? r.last_rma : prev.lastRma
+      });
+    }
+    for (const c of db.prepare('SELECT id, name, company, email, phone, group_tag FROM clients ORDER BY id DESC LIMIT 500').all()) {
+      const k = keyOf(c.name, c.phone, c.email);
+      const st = rmaByKey.get(k) || { count: 0, lastRma: '' };
+      map.set(k, {
+        name: c.name || c.company || 'Client',
+        company: c.company || '',
+        email: c.email || '',
+        phone: c.phone || '',
+        groupTag: c.group_tag || 'new',
+        rmaCount: st.count,
+        lastRma: st.lastRma,
+        source: 'client'
+      });
+    }
+    for (const r of rmaStats) {
+      const k = keyOf(r.customer_name, r.phone, r.email);
+      if (map.has(k)) continue;
+      map.set(k, {
+        name: r.customer_name || 'Customer',
+        company: '',
+        email: r.email || '',
+        phone: r.phone || '',
+        groupTag: Number(r.rma_count) > 1 ? 'repeat' : 'rma',
+        rmaCount: Number(r.rma_count || 0),
+        lastRma: r.last_rma || '',
+        source: 'rma'
+      });
+    }
+    let items = Array.from(map.values());
+    if (q) {
+      items = items.filter((it) =>
+        [it.name, it.company, it.phone, it.email, it.groupTag].some((v) => String(v || '').toLowerCase().includes(q))
+      );
+    }
+    items.sort((a, b) => (b.rmaCount - a.rmaCount) || String(a.company || a.name).localeCompare(String(b.company || b.name)));
+    return sendJson(res, 200, { ok: true, clients: items.slice(0, 60) });
+  }
+
   if (m === 'GET' && p === '/api/clients') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'clients')) return sendJson(res, 403, { error: 'Clients permission required.' });
     const groupFilter = String(urlObj.searchParams.get('group') || 'all').trim().toLowerCase();
     const rows = groupFilter && groupFilter !== 'all'
       ? db.prepare('SELECT * FROM clients WHERE LOWER(group_tag) = ? ORDER BY id DESC LIMIT 500').all(groupFilter)
@@ -1441,8 +1986,8 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'POST' && p === '/api/clients') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Team edit access (Super Admin or Sub Admin) required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'clients')) {
+      return sendJson(res, 403, { error: 'Clients edit permission required.' });
     }
     const body = await readJsonBody(req);
     const name = String(body.name || '').trim();
@@ -1510,8 +2055,8 @@ async function handleApi(req, res, urlObj) {
   const clientDel = p.match(/^\/api\/clients\/(\d+)$/);
   if (m === 'DELETE' && clientDel) {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'clients')) {
+      return sendJson(res, 403, { error: 'Clients edit permission required.' });
     }
     db.prepare('DELETE FROM clients WHERE id = ?').run(Number(clientDel[1]));
     return sendJson(res, 200, { ok: true });
@@ -1519,8 +2064,8 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'POST' && p === '/api/clients/sync-existing') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'clients')) {
+      return sendJson(res, 403, { error: 'Clients edit permission required.' });
     }
     let added = 0;
     const existsStmt = db.prepare('SELECT id FROM clients WHERE LOWER(email) = ?');
@@ -1549,8 +2094,8 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'POST' && p === '/api/clients/broadcast') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || (!hasAdminPerm(auth, 'clients') && !hasAdminPerm(auth, 'offers'))) {
+      return sendJson(res, 403, { error: 'Clients or Offers permission required.' });
     }
     const body = await readJsonBody(req);
     const subjectTpl = String(body.subject || '').trim();
@@ -1629,8 +2174,8 @@ async function handleApi(req, res, urlObj) {
   const rmaNotifyMail = p.match(/^\/api\/rma\/([^/]+)\/notify-email$/);
   if (m === 'POST' && rmaNotifyMail) {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role)) {
-      return sendJson(res, 403, { error: 'Admin edit access required.' });
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'rma')) {
+      return sendJson(res, 403, { error: 'RMA edit permission required.' });
     }
     const rmaId = decodeURIComponent(rmaNotifyMail[1]).toUpperCase();
     const row = db.prepare('SELECT * FROM rmas WHERE UPPER(rma_id) = ?').get(rmaId);
@@ -2779,7 +3324,7 @@ async function handleApi(req, res, urlObj) {
     const ints = getStore('integrations', {});
     const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
     if (smtpCfg && email && isValidEmail(email)) {
-      const permLabels = perms.map((k) => ({ rma: 'RMA Management', site_content: 'Website Content', clients: 'Clients Group', offers: 'Offer Templates', enquiries: 'Enquiries Inbox' }[k] || k)).join(', ');
+      const permLabels = perms.map((k) => ({ rma: 'RMA Management', site_content: 'Website Content & Builder', clients: 'Clients Group', offers: 'Offer Templates', enquiries: 'Enquiries Inbox', mail: 'Domain Mail Hub', db_access: 'Direct DB Access' }[k] || k)).join(', ');
       const html = renderBrandedEmailHtml({
         badge: 'TEAM ACCOUNT CREATED',
         headline: `Welcome to A.P. Enterprises, ${label}!`,
@@ -3035,14 +3580,14 @@ async function handleApi(req, res, urlObj) {
 
   if (m === 'GET' && p === '/api/rma/all') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'rma')) return sendJson(res, 403, { error: 'RMA permission required.' });
     const rows = db.prepare('SELECT * FROM rmas ORDER BY updated_at_ms DESC').all();
     return sendJson(res, 200, rows.map((r) => mapRmaRow(r, true)));
   }
 
   if (m === 'GET' && p === '/api/rma/updates') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'rma')) return sendJson(res, 403, { error: 'RMA permission required.' });
     const since = Number(urlObj.searchParams.get('since') || 0);
     const rows = db.prepare('SELECT rma_id, device_type, status, updated_at_ms FROM rmas WHERE updated_at_ms > ? ORDER BY updated_at_ms DESC LIMIT 20').all(since);
     return sendJson(res, 200, rows.map((r) => ({ rmaId: r.rma_id, deviceType: r.device_type, status: r.status, updatedAt: r.updated_at_ms })));

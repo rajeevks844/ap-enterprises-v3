@@ -958,6 +958,8 @@
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="clients"> 👥 Clients Group</label>
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="offers"> 📨 Offer Templates</label>
               <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="enquiries"> 📩 Enquiries</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer"><input type="checkbox" name="newAdmPerm" value="mail"> 📧 Domain Mail</label>
+              <label style="display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:#f59e0b"><input type="checkbox" name="newAdmPerm" value="db_access"> 🗄️ DB Access ⚠️</label>
             </div>
           </div>
           <button type="submit" class="ap-auth-submit" style="margin-top:12px">+ Create Admin &amp; Send Gmail Invite ✉️</button>
@@ -1046,7 +1048,9 @@
       ['site_content', '🎨 Site Content'],
       ['clients', '👥 Clients'],
       ['offers', '📨 Offers'],
-      ['enquiries', '📩 Enquiries']
+      ['enquiries', '📩 Enquiries'],
+      ['mail', '📧 Domain Mail'],
+      ['db_access', '🗄️ DB Access ⚠️']
     ];
     box.innerHTML = list.map((a) => {
       const curPerms = Array.isArray(a.permissions) ? a.permissions : [];

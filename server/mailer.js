@@ -180,18 +180,34 @@ function upgradeToTls(socket, host, timeoutMs) {
   });
 }
 
-async function sendSmtpMail(smtpConfig, { to, subject, text, html, replyTo, timeoutMs = 12000 }) {
+async function sendSmtpMail(smtpConfig, { to, cc, bcc, fromName, fromEmail, subject, text, html, replyTo, timeoutMs = 12000 }) {
   if (!smtpConfig || !smtpConfig.host || !smtpConfig.user || !smtpConfig.pass) {
     throw new Error('SMTP is not configured.');
   }
-  const recipient = extractEmail(to);
-  if (!isValidEmail(recipient)) {
+  const parseList = (val) => {
+    if (!val) return [];
+    const arr = Array.isArray(val) ? val : String(val).split(/[,;]+/);
+    return Array.from(new Set(arr.map((x) => extractEmail(x)).filter((x) => isValidEmail(x))));
+  };
+  const toList = parseList(to);
+  if (!toList.length) {
     throw new Error('Invalid recipient email address.');
   }
-  const senderAddr = isValidEmail(smtpConfig.fromEmail) ? extractEmail(smtpConfig.fromEmail) : extractEmail(smtpConfig.user);
-  const fromHeader = smtpConfig.fromEmail && smtpConfig.fromEmail.includes('<')
+  const ccList = parseList(cc);
+  const bccList = parseList(bcc);
+  const allRcpts = Array.from(new Set([...toList, ...ccList, ...bccList]));
+  const authAddr = isValidEmail(smtpConfig.user) ? extractEmail(smtpConfig.user) : '';
+  const overrideAddr = fromEmail && isValidEmail(fromEmail) ? extractEmail(fromEmail) : '';
+  const configFromAddr = isValidEmail(smtpConfig.fromEmail) ? extractEmail(smtpConfig.fromEmail) : authAddr;
+  const senderAddr = overrideAddr || configFromAddr || authAddr;
+  const envelopeFrom = (smtpConfig.host || '').includes('gmail.com') && authAddr ? authAddr : senderAddr;
+  const displayLabel = sanitizeHeader(fromName || 'A.P. Enterprises').replace(/["<>]/g, '');
+  const fromHeader = !overrideAddr && smtpConfig.fromEmail && smtpConfig.fromEmail.includes('<')
     ? sanitizeHeader(smtpConfig.fromEmail)
-    : `"A.P. Enterprises" <${senderAddr}>`;
+    : `"${displayLabel}" <${senderAddr}>`;
+  const effectiveReplyTo = replyTo && isValidEmail(replyTo)
+    ? extractEmail(replyTo)
+    : (overrideAddr && overrideAddr !== envelopeFrom ? overrideAddr : '');
 
   let socket = await connectSocket({
     host: smtpConfig.host,
@@ -236,8 +252,10 @@ async function sendSmtpMail(smtpConfig, { to, subject, text, html, replyTo, time
     await cmd(Buffer.from(smtpConfig.user, 'utf8').toString('base64'), [334]);
     await cmd(Buffer.from(smtpConfig.pass, 'utf8').toString('base64'), [235]);
 
-    await cmd(`MAIL FROM:<${senderAddr}>`, [250]);
-    await cmd(`RCPT TO:<${recipient}>`, [250, 251]);
+    await cmd(`MAIL FROM:<${envelopeFrom}>`, [250]);
+    for (const rcpt of allRcpts) {
+      await cmd(`RCPT TO:<${rcpt}>`, [250, 251]);
+    }
     await cmd('DATA', [354]);
 
     const boundary = `=_ap_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 8)}`;
@@ -247,15 +265,18 @@ async function sendSmtpMail(smtpConfig, { to, subject, text, html, replyTo, time
 
     const headers = [
       `From: ${fromHeader}`,
-      `To: <${recipient}>`,
+      `To: ${toList.map((r) => `<${r}>`).join(', ')}`,
       `Subject: ${encodeSubject(subject)}`,
       `Date: ${new Date().toUTCString()}`,
       `Message-ID: ${msgId}`,
       'MIME-Version: 1.0',
       `Content-Type: multipart/alternative; boundary="${boundary}"`
     ];
-    if (replyTo && isValidEmail(replyTo)) {
-      headers.splice(2, 0, `Reply-To: <${extractEmail(replyTo)}>`);
+    if (ccList.length) {
+      headers.splice(2, 0, `Cc: ${ccList.map((r) => `<${r}>`).join(', ')}`);
+    }
+    if (effectiveReplyTo) {
+      headers.splice(2, 0, `Reply-To: <${effectiveReplyTo}>`);
     }
 
     const payload = [
