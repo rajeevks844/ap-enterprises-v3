@@ -64,16 +64,22 @@
     `;
     document.head.appendChild(st);
 
-    toggleBtn = document.createElement('button');
-    toggleBtn.type = 'button';
-    toggleBtn.id = 'apFxToggleChip';
-    toggleBtn.title = 'Turn festival effects ON / OFF';
-    toggleBtn.addEventListener('click', () => {
-      const nextOff = !isLocallyOff();
-      setLocallyOff(nextOff);
-      applyState();
+    toggleBtn = document.getElementById('apFxToggleChip');
+    if (!toggleBtn) {
+      toggleBtn = document.createElement('button');
+      toggleBtn.type = 'button';
+      toggleBtn.id = 'apFxToggleChip';
+      toggleBtn.style.display = 'none';
+    }
+    // Bind any compact [data-fx-toggle] controls placed cleanly in navbar/footer/menu
+    document.querySelectorAll('[data-fx-toggle]').forEach((el) => {
+      if (el.dataset.fxBound === '1') return;
+      el.dataset.fxBound = '1';
+      el.addEventListener('click', () => {
+        setLocallyOff(!isLocallyOff());
+        applyState();
+      });
     });
-    document.body.appendChild(toggleBtn);
   }
 
   function destroyCanvas() {

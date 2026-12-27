@@ -33,7 +33,7 @@
 <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%230a1628' stroke='%23c83228' stroke-width='4'/><text x='18' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ffffff'>A</text><text x='50' y='67' font-family='Arial Black,sans-serif' font-weight='900' font-size='44' fill='%23ef4444'>P</text></svg>">
 <title>RMA Tracking Portal | A.P. Enterprises — New Delhi</title>
-<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"A.P. Enterprises RMA Tracking Portal","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","url":"http://20.120.217.221/rma.html","provider":{"@type":"LocalBusiness","name":"A.P. Enterprises","telephone":"+91-9891375767","email":"rajeevks844@gmail.com","address":{"@type":"PostalAddress","streetAddress":"208 Raja House, Nehru Place","addressLocality":"New Delhi","addressRegion":"DL","postalCode":"110019","addressCountry":"IN"}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"http://20.120.217.221/"},{"@type":"ListItem","position":2,"name":"RMA Tracking Portal","item":"http://20.120.217.221/rma.html"}]}]}</script>
+<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"WebApplication","name":"A.P. Enterprises RMA Tracking Portal","applicationCategory":"BusinessApplication","operatingSystem":"Web, Android, iOS","url":"http://20.120.217.221/rma.html","provider":{"@type":"LocalBusiness","name":"A.P. Enterprises","telephone":"+91-9891375767","email":"info@apenterprises.store","address":{"@type":"PostalAddress","streetAddress":"208 Raja House, Nehru Place","addressLocality":"New Delhi","addressRegion":"DL","postalCode":"110019","addressCountry":"IN"}}},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Home","item":"http://20.120.217.221/"},{"@type":"ListItem","position":2,"name":"RMA Tracking Portal","item":"http://20.120.217.221/rma.html"}]}]}</script>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
 <style>
 :root{--navy:#0f172a;--blue:#1d4ed8;--accent:#0284c7;--red:#c83228;--gold:#f59e0b;--light:#f8fafc;--white:#ffffff;--gray:#1e293b;--card-bg:#f1f5f9;--border:#cbd5e1;--green:#16a34a;--orange:#ea580c;--panel:#ffffff;--panel-soft:#f1f5f9;--heading:#090d16;--nav-bg:rgba(7,13,24,.94);--shadow:0 18px 42px rgba(15,23,42,.08)}
@@ -297,7 +297,6 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
   <a href="./index.html#services">Services</a>
   <a href="./clients-details.html">Client Directory</a>
   <a href="./rma.html" class="m-rma">🔧 RMA Portal</a>
-  <a href="./app.html">📲 Download App (Android / iOS)</a>
   <a href="./index.html#location">Location</a>
   <a href="./index.html#contact" class="m-cta">Contact</a>
   <button type="button" class="m-auth" data-auth-trigger="login" onclick="closeMobile()">🔐 Login / Sign Up</button>
@@ -588,27 +587,24 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
         <div class="rma-card">
           <div class="admin-header">
             <div>
-              <h3 style="margin:0">⚙️ RMA Operations Dashboard</h3>
-              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Manage repairs, search existing clients (e.g. Vani Infra), scan serials &amp; send PDF slips.</p>
+              <h3 style="margin:0">📦 RMA Operations Dashboard</h3>
+              <p style="font-size:12.5px;color:var(--gray);margin-top:2px">Pure repair workspace — manage queue, select clients &amp; scan serial numbers.</p>
             </div>
             <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-              <span class="admin-badge" id="admin-role-badge">Admin</span>
-              <a href="./setup.html" class="btn-sm btn-cms" id="openSetupPageLink" style="display:none;text-decoration:none">🛠️ Setup &amp; Health</a>
-              <button type="button" id="adminLogoutBtn" style="display:none;background:rgba(192,57,43,.12);border:1px solid rgba(192,57,43,.32);color:var(--red);padding:7px 13px;border-radius:8px;cursor:pointer;font-size:12px;font-weight:700;font-family:inherit">Logout</button>
+              <span class="admin-badge" id="admin-role-badge">RMA</span>
+              <a href="./setup.html" id="openSetupPageLink" style="display:none" aria-hidden="true"></a>
+              <button type="button" id="adminLogoutBtn" style="display:none">Logout</button>
             </div>
           </div>
 
-          <!-- Compact Health & Pending Queue Strip -->
-          <div id="rmaAdminHealthCard" style="margin:12px 0;padding:10px 14px;border-radius:14px;border:1px solid rgba(56,189,248,.28);background:rgba(2,132,199,.08);display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px">
-            <div style="font-size:12px;color:var(--gray)">Loading live system health…</div>
-          </div>
+          <!-- Hidden legacy anchor kept so existing JS stays error-free -->
+          <div id="rmaAdminHealthCard" style="display:none" aria-hidden="true"></div>
 
-          <!-- Clean 4-Tab Navigation -->
-          <div class="adm-subtabs" role="tablist" aria-label="Admin RMA Sections">
+          <!-- Clean 3-Tab Pure RMA Navigation (System config lives in Setup/Settings navbar!) -->
+          <div class="adm-subtabs" role="tablist" aria-label="RMA Sections">
             <button type="button" class="adm-subtab active" data-adm-tab="queue" role="tab">📋 Repairs Queue</button>
             <button type="button" class="adm-subtab" data-adm-tab="new-repair" role="tab">➕ New Repair (Client Search)</button>
             <button type="button" class="adm-subtab" data-adm-tab="serial" role="tab">🔎 Serial History</button>
-            <button type="button" class="adm-subtab" data-adm-tab="tools" role="tab">⚡ Modules &amp; Tools</button>
           </div>
 
           <!-- TAB 1: REPAIRS QUEUE -->
@@ -698,22 +694,6 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
                 <button type="button" class="btn-sm btn-edit" id="admSerialGoBtn" style="padding:0 14px">Search</button>
               </div>
               <div id="admSerialResults" style="margin-top:12px;display:grid;gap:8px"></div>
-            </div>
-          </div>
-
-          <!-- TAB 4: MODULES & TOOLS -->
-          <div class="adm-pane" id="admPaneTools">
-            <div class="adm-quick-grid">
-              <a class="adm-quick-tile" href="./mail-hub.html"><strong>📧 Domain Mail Hub</strong><span>Create 5–6+ custom @domain emails, DNS records &amp; send mail right from dashboard.</span></a>
-              <a class="adm-quick-tile" href="./page-builder.html"><strong>🎨 Visual Page Builder</strong><span>Drag-and-drop sections, edit text/colors/SEO, draft/publish CMS pages.</span></a>
-              <a class="adm-quick-tile" href="./clients-group.html"><strong>👥 Clients Group &amp; Bulk Mail</strong><span>Excel upload/export, client segments &amp; 1-click thank-you/offer emails.</span></a>
-              <a class="adm-quick-tile" href="./clients-details.html"><strong>🏢 All Clients Directory</strong><span>Complete company showcase &amp; client profiles.</span></a>
-              <a class="adm-quick-tile" href="./offers.html"><strong>🎁 320+ Offer Templates</strong><span>Festival &amp; promotional email templates with live preview.</span></a>
-              <a class="adm-quick-tile" href="./enquiries.html"><strong>📩 Enquiries Inbox</strong><span>Manage contact form leads with WhatsApp &amp; email replies.</span></a>
-              <a class="adm-quick-tile" href="./live-dashboard.html"><strong>📡 Live Monitor (5s)</strong><span>Active users, live RMAs, registrations &amp; queue metrics.</span></a>
-              <a class="adm-quick-tile" href="./setup.html"><strong>🛠️ Setup, Health &amp; Undo Logs</strong><span>SMTP/domain setup, change logs &amp; 1-click Undo.</span></a>
-              <a class="adm-quick-tile" href="./db-console.html"><strong>🗄️ Direct DB &amp; Backups</strong><span>Restricted Super Admin table inspector &amp; JSON backup export.</span></a>
-              <a class="adm-quick-tile" href="./security.html"><strong>🛡️ Security Center</strong><span>2FA Authenticator, Passkeys, login audit trail &amp; logout all.</span></a>
             </div>
           </div>
         </div>
@@ -842,13 +822,13 @@ body[data-theme="light"] .adm-client-dd{background:#fff;box-shadow:0 18px 36px r
 
 <footer id="siteFooter"></footer>
 
-<script src="./auth.js?v=20261227v20" defer></script>
+<script src="./auth.js?v=20261227v21" defer></script>
 <script src="./site-data.js?v=20261226v17" defer></script>
 <script src="./scanner.js?v=20261226v17" defer></script>
 <script src="./tech-fx.js?v=20261226v19" defer></script>
-<script src="./quick-nav.js?v=20261227v20" defer></script>
-<script src="./festive-fx.js?v=20261226v18" defer></script>
-<script src="./pwa-install.js?v=20261226v17" defer></script>
+<script src="./quick-nav.js?v=20261227v21" defer></script>
+<script src="./festive-fx.js?v=20261227v21" defer></script>
+<script src="./pwa-install.js?v=20261227v21" defer></script>
 <script>
 const esc = (s) => window.APAuth ? window.APAuth.esc(s) : String(s ?? '');
 

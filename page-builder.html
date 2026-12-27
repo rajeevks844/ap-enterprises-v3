@@ -75,6 +75,18 @@
             <button type="button" class="pg-btn pg-btn-ghost" id="pbExportBtn" style="flex:1;font-size:11.5px">⬇️ Export JSON</button>
             <label class="pg-btn pg-btn-ghost" style="flex:1;font-size:11.5px;text-align:center;cursor:pointer">⬆️ Import<input type="file" id="pbImportFile" accept=".json" style="display:none"></label>
           </div>
+          <hr style="border-color:var(--pg-border);margin:12px 0">
+          <strong style="font-size:12.5px;display:block;margin-bottom:6px">📥 Starter Page Formats (Load / Download)</strong>
+          <div style="display:grid;gap:5px">
+            <button type="button" class="pb-block-btn" data-preset="about" style="font-size:11.5px;padding:6px 9px">🏢 About Us Format</button>
+            <button type="button" class="pb-block-btn" data-preset="services" style="font-size:11.5px;padding:6px 9px">🛠️ Services Format</button>
+            <button type="button" class="pb-block-btn" data-preset="pricing" style="font-size:11.5px;padding:6px 9px">💳 Pricing / AMC Format</button>
+            <button type="button" class="pg-btn pg-btn-ghost" id="pbSampleJsonBtn" style="font-size:11px;padding:6px">📄 Download Sample JSON Schema</button>
+          </div>
+          <details style="margin-top:8px;font-size:11px;color:var(--pg-muted);line-height:1.45">
+            <summary style="cursor:pointer;font-weight:800">JSON Import Format Guide</summary>
+            <pre style="white-space:pre-wrap;margin-top:4px;padding:6px;border-radius:8px;background:#020617;color:#38bdf8;font-size:10px">{"title":"My Page","sections":[{"type":"hero","heading":"Title","body":"Text","btnLabel":"Go","btnUrl":"./index.html","bg":"#0f172a","pad":36}]}</pre>
+          </details>
         </aside>
 
         <!-- CENTER: LIVE CANVAS -->
@@ -103,10 +115,10 @@
     </div>
   </main>
 
-  <script src="./auth.js?v=20261227v20" defer></script>
-  <script src="./quick-nav.js?v=20261227v20" defer></script>
+  <script src="./auth.js?v=20261227v21" defer></script>
+  <script src="./quick-nav.js?v=20261227v21" defer></script>
   <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v20" defer></script>
+  <script src="./page-common.js?v=20261227v21" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -330,6 +342,47 @@
           msg('✅ Imported template JSON!');
         }
       } catch { msg('❌ Invalid JSON file.', false); }
+    });
+
+    const PRESETS = {
+      about: {
+        title: 'About Us', slug: 'about-us', seo_description: 'About A.P. Enterprises Nehru Place — IT & Networking experts since 2016.',
+        sections: [
+          { ...TEMPLATES.hero, heading: 'Trusted Enterprise IT Partner Since 2016', body: 'Serving corporates, hospitals, schools & government teams across Delhi NCR.' },
+          { ...TEMPLATES.text, heading: 'Our Mission', body: 'Fast, transparent, chip-level repair & AMC solutions with live online RMA tracking.' },
+          { ...TEMPLATES.stats }
+        ]
+      },
+      services: {
+        title: 'Enterprise Services', slug: 'services-catalog', seo_description: 'Cisco Switch Repair, CCTV Installation, Server Repair & AMC Services.',
+        sections: [
+          { ...TEMPLATES.hero, heading: 'Complete IT & Networking Services' },
+          { ...TEMPLATES.features },
+          { ...TEMPLATES.cta }
+        ]
+      },
+      pricing: {
+        title: 'AMC Pricing Plans', slug: 'amc-pricing', seo_description: 'Affordable Annual Maintenance Contracts for offices, schools & factories.',
+        sections: [
+          { ...TEMPLATES.hero, heading: 'Transparent AMC & Support Plans' },
+          { ...TEMPLATES.pricing },
+          { ...TEMPLATES.faq }
+        ]
+      }
+    };
+    document.querySelectorAll('[data-preset]').forEach((b) => b.addEventListener('click', () => {
+      const p = PRESETS[b.dataset.preset];
+      if (!p) return;
+      loadIntoEditor({ id: null, status: 'draft', ...p, sections: p.sections.map((s) => ({ ...s })) });
+      msg(`✅ Loaded "${p.title}" format — edit & click Save Page!`);
+    }));
+    document.getElementById('pbSampleJsonBtn').addEventListener('click', () => {
+      const sample = { title: 'Sample Landing Page', slug: 'sample-page', seoDescription: 'SEO description here', sections: [TEMPLATES.hero, TEMPLATES.features, TEMPLATES.faq, TEMPLATES.cta] };
+      const blob = new Blob([JSON.stringify(sample, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'ap-page-import-sample.json';
+      a.click();
     });
 
     P.waitForAuth((sess) => {

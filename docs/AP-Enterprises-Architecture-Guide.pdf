@@ -1,0 +1,112 @@
+%PDF-1.4
+1 0 obj
+<< /Type /Catalog /Pages 2 0 R >>
+endobj
+2 0 obj
+<< /Type /Pages /Kids [5 0 R 7 0 R] /Count 2 >>
+endobj
+3 0 obj
+<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>
+endobj
+4 0 obj
+<< /Length 2417 >>
+stream
+BT
+/F1 10 Tf
+14 TL
+42 755 Td
+(A.P. ENTERPRISES - SYSTEM ARCHITECTURE & OPERATIONS GUIDE) Tj T*
+(Generated: 2026-12-27 | Live Stack: Node.js 22 + SQLite WAL + Redis 7 + Nginx \(Rocky Linux 9.9\)) Tj T*
+(-------------------------------------------------------------------------------------------) Tj T*
+(1. HIGH-LEVEL ARCHITECTURE) Tj T*
+(   Users \(Web / Android / iOS / Reels App\)) Tj T*
+(      -> HTTPS \(:443 Nginx reverse proxy, gzip, TLS Let's Encrypt\)) Tj T*
+(      -> Node.js 22 API Server \(server/index.js :8080\)) Tj T*
+(      -> SQLite WAL DB \(/mnt/data/ap-enterprises/data/ap-enterprises.db\)) Tj T*
+(      -> Redis 7 Cache \(128MB LRU, stampede guard\)) Tj T*
+(      -> SMTP Domain Mail Relay \(Zoho / Hostinger / Brevo / Gmail Relay\)) Tj T*
+(      -> Built-in AI Assistant \(Hindi + English, server/ai-agent.js\)) Tj T*
+() Tj T*
+(2. DEDICATED MODULES & RBAC PERMISSIONS) Tj T*
+(   - index.html            : Public website, SEO, contact form, AI assistant) Tj T*
+(   - reels.html            : Instagram-style vertical app showcase feed \(social_posts\)) Tj T*
+(   - rma.html              : Pure RMA-only dashboard \(Queue, Client Search + Multi-Device, Serials\)) Tj T*
+(   - mail-hub.html         : Dedicated Gmail-style Mail Hub \(Inbox, Sent, Drafts, Archive, Spam, Trash\)) Tj T*
+(   - page-builder.html     : Visual drag-and-drop CMS builder + JSON starter import formats) Tj T*
+(   - page.html?slug=...    : Public dynamic CMS page renderer) Tj T*
+(   - clients-group.html    : CRM clients directory, Excel import/export & broadcast mail) Tj T*
+(   - offers.html           : 320+ promotional & festival email templates) Tj T*
+(   - enquiries.html        : Leads inbox \(mirrored to Mail Hub Inbox\)) Tj T*
+(   - live-dashboard.html   : 5s auto-refresh live monitor) Tj T*
+(   - security.html         : 2FA TOTP, Passkeys, Device/OS/Model/Location logs & Reset Review) Tj T*
+(   - db-console.html       : Restricted read-only redacted DB inspector & JSON backup export) Tj T*
+(   - setup.html            : Super Admin health, SMTP/domain config & 1-click Undo logs) Tj T*
+() Tj T*
+(3. GRANULAR RBAC \(BACKEND ENFORCED\)) Tj T*
+(   Permissions: rma | site_content | clients | offers | enquiries | mail | db_access) Tj T*
+(   Every protected endpoint checks hasAdminPerm\(auth, perm\) server-side.) Tj T*
+(   db_access is Super Admin only by default; password_hash/secrets are [REDACTED].) Tj T*
+ET
+endstream
+endobj
+5 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 4 0 R >>
+endobj
+6 0 obj
+<< /Length 2322 >>
+stream
+BT
+/F1 10 Tf
+14 TL
+42 755 Td
+(4. DATABASE TABLES \(SQLite WAL\)) Tj T*
+(   admins, users, refresh_tokens, otp_challenges, password_reset_otps, mfa_totp,) Tj T*
+(   webauthn_credentials, security_challenges, security_audit_logs \(device_os,) Tj T*
+(   device_model, browser, location\), security_reset_requests, login_lockouts,) Tj T*
+(   admin_change_logs, rmas, clients, contacts, site_store, domain_mailboxes,) Tj T*
+(   sent_emails \(folder, starred, body_html, body_text\), cms_pages, social_posts.) Tj T*
+() Tj T*
+(5. DOMAIN EMAIL & REMOVING PERSONAL GMAIL) Tj T*
+(   - mail-hub.html sends CLEAN simple emails \(no forced heavy HTML template\) with font toolbar.) Tj T*
+(   - Only domain mailboxes appear in the From dropdown \(personal Gmail hidden\).) Tj T*
+(   - For true domain envelope delivery without Gmail relay rewriting:) Tj T*
+(     Option A \(Free\): Zoho Mail Free \(5 custom mailboxes\) -> SMTP_HOST=smtp.zoho.in:465) Tj T*
+(     Option B: Verify domain alias in Gmail -> Settings -> Accounts -> Send mail as.) Tj T*
+() Tj T*
+(6. SECURITY & ADMIN-REVIEWED RECOVERY FLOW \(NO BYPASS\)) Tj T*
+(   - Passwords hashed with Node scrypt + per-user random salt.) Tj T*
+(   - Audit logs parse Device/OS/Model/Browser & cache GeoIP city/region/country.) Tj T*
+(   - Forgot Password / Lost 2FA submits a ticket -> Super Admin manually approves/rejects) Tj T*
+(     -> 30-minute one-time REC-... code emailed -> old sessions revoked on completion.) Tj T*
+() Tj T*
+(7. OPERATIONS & TROUBLESHOOTING \(ROCKY LINUX 9.9\)) Tj T*
+(   Update & Restart : cd /opt/ap-enterprises && git pull origin main && sudo systemctl restart ap-enterprises) Tj T*
+(   Logs             : sudo journalctl -u ap-enterprises -n 80 --no-pager) Tj T*
+(   Health Check     : curl -s http://127.0.0.1:8080/api/health/ready) Tj T*
+(   Disk / RAM       : free -h && df -h / /mnt/data) Tj T*
+(   SSL Renew        : sudo certbot renew --dry-run) Tj T*
+(   502 Bad Gateway  : Check journalctl -u ap-enterprises and port 8080 listener.) Tj T*
+(   Stale UI / Cache : Hard refresh Ctrl+Shift+R \(SW cache & ?v= tags bumped on deploy\).) Tj T*
+(   SMTP 535 Error   : Use 16-char App Password or domain mailbox SMTP password \(no spaces\).) Tj T*
+(   Backup           : Download JSON from db-console.html or copy /mnt/data/ap-enterprises/data/.) Tj T*
+ET
+endstream
+endobj
+7 0 obj
+<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] /Resources << /Font << /F1 3 0 R >> >> /Contents 6 0 R >>
+endobj
+xref
+0 8
+0000000000 65535 f 
+0000000009 00000 n 
+0000000058 00000 n 
+0000000121 00000 n 
+0000000191 00000 n 
+0000002660 00000 n 
+0000002786 00000 n 
+0000005160 00000 n 
+trailer
+<< /Size 8 /Root 1 0 R >>
+startxref
+5286
+%%EOF

@@ -6,374 +6,490 @@
   <meta name="robots" content="noindex, nofollow">
   <meta name="theme-color" content="#04070e">
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
-  <link rel="manifest" href="./manifest.webmanifest">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
-  <title>Domain Mail Hub &amp; Custom Mailboxes | A.P. Enterprises</title>
+  <title>Domain Mail — Inbox, Sent, Drafts, Spam &amp; Compose</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
   <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
   <style>
-    .mh-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; }
-    .mh-tab { padding: 9px 15px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-panel); color: var(--pg-text); font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
-    .mh-tab.active { background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; border-color: #38bdf8; }
-    .mh-pane { display: none; }
-    .mh-pane.active { display: block; }
-    .mh-grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
-    .mh-mb-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 10px; margin-top: 12px; }
-    .mh-mb-card { padding: 13px; border-radius: 14px; border: 1px solid var(--pg-border); background: var(--pg-soft); display: grid; gap: 6px; }
-    .mh-dns-row { display: grid; grid-template-columns: 70px 130px 1fr auto; gap: 8px; align-items: center; padding: 9px 11px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 12px; }
-    .mh-mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
-    .mh-sent-row { padding: 10px 12px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 12.5px; }
-    @media (max-width: 820px) { .mh-grid2 { grid-template-columns: 1fr; } .mh-dns-row { grid-template-columns: 1fr; } }
+    body { padding-top: 66px !important; }
+    .gm-topbar {
+      position: fixed; top: 0; left: 0; right: 0; height: 60px; z-index: 1000;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 0 16px; background: rgba(7, 13, 25, 0.96);
+      border-bottom: 1px solid rgba(56, 189, 248, 0.24);
+      backdrop-filter: blur(12px);
+    }
+    body[data-theme="light"] .gm-topbar { background: rgba(255,255,255,0.96); }
+    .gm-brand { display: flex; align-items: center; gap: 10px; font-family: 'Rajdhani', sans-serif; font-size: 20px; font-weight: 700; color: var(--pg-text); text-decoration: none; }
+    .gm-search { flex: 1; max-width: 460px; }
+    .gm-shell { display: grid; grid-template-columns: 230px 1fr; gap: 14px; max-width: 1420px; margin: 0 auto; padding: 14px 16px 88px; }
+    .gm-sidebar { background: var(--pg-panel); border: 1px solid var(--pg-border); border-radius: 16px; padding: 12px; height: fit-content; position: sticky; top: 74px; }
+    .gm-compose-btn { width: 100%; padding: 11px 14px; border-radius: 14px; border: none; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; font-weight: 800; font-size: 13.5px; cursor: pointer; font-family: inherit; margin-bottom: 12px; box-shadow: 0 8px 20px rgba(2,132,199,.32); }
+    .gm-nav-item { width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; border: none; background: transparent; color: var(--pg-text); font-weight: 700; font-size: 13px; cursor: pointer; font-family: inherit; text-align: left; margin-bottom: 2px; }
+    .gm-nav-item:hover { background: rgba(56, 189, 248, 0.1); }
+    .gm-nav-item.active { background: rgba(2, 132, 199, 0.2); color: #38bdf8; }
+    .gm-cnt { font-size: 11px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: rgba(148,163,184,.18); }
+    .gm-main { background: var(--pg-panel); border: 1px solid var(--pg-border); border-radius: 16px; padding: 16px; min-height: 540px; }
+    .gm-toolbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px; border-radius: 10px; background: var(--pg-soft); border: 1px solid var(--pg-border); margin-bottom: 8px; }
+    .gm-tb-btn { padding: 5px 9px; border-radius: 7px; border: 1px solid var(--pg-border); background: var(--pg-panel); color: var(--pg-text); font-weight: 800; font-size: 12px; cursor: pointer; font-family: inherit; }
+    .gm-tb-btn:hover { border-color: #38bdf8; }
+    .gm-editor { min-height: 220px; padding: 14px; border-radius: 10px; border: 1px solid var(--pg-border); background: #fff; color: #111827; font-family: Arial, sans-serif; font-size: 14.5px; line-height: 1.6; outline: none; overflow-y: auto; }
+    .gm-row { display: grid; grid-template-columns: auto 190px 1fr auto; gap: 10px; align-items: center; padding: 11px 12px; border-bottom: 1px solid var(--pg-border); font-size: 13px; cursor: pointer; }
+    .gm-row:hover { background: rgba(56, 189, 248, 0.08); }
+    .gm-row.unread { font-weight: 800; background: rgba(2, 132, 199, 0.06); }
+    .gm-act { background: none; border: none; cursor: pointer; font-size: 14px; padding: 3px 5px; border-radius: 6px; }
+    .gm-act:hover { background: rgba(148,163,184,.2); }
+    .gm-mb-card { padding: 12px; border-radius: 12px; border: 1px solid var(--pg-border); background: var(--pg-soft); display: grid; gap: 5px; }
+    .gm-dns-row { display: grid; grid-template-columns: 74px 120px 1fr auto; gap: 8px; align-items: center; padding: 9px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-soft); font-size: 12px; }
+    .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    @media (max-width: 820px) {
+      .gm-shell { grid-template-columns: 1fr; padding: 10px 10px 92px; }
+      .gm-sidebar { position: static; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; padding: 8px; }
+      .gm-compose-btn { width: auto; margin-bottom: 0; white-space: nowrap; flex-shrink: 0; }
+      .gm-nav-item { width: auto; white-space: nowrap; flex-shrink: 0; margin: 0; }
+      .gm-row { grid-template-columns: auto 1fr; gap: 6px; }
+      .gm-search { display: none; }
+      .gm-dns-row { grid-template-columns: 1fr; }
+    }
   </style>
 </head>
 <body data-theme="dark">
-  <div id="pgNavRoot"></div>
-
-  <main class="pg-shell">
-    <div class="pg-hero">
-      <div>
-        <h1>📧 Domain Mail Hub &amp; Custom Mailboxes</h1>
-        <p>Use your own domain (e.g. <strong>epintapreneur.tech</strong> / <strong>apenterprises.store</strong>) — create 5–6+ business email IDs, verify MX/SPF/DMARC DNS &amp; send emails right from this dashboard.</p>
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-        <span class="pg-pill" id="mhSmtpBadge">Checking SMTP…</span>
-        <a href="./setup.html" class="pg-btn pg-btn-ghost">⚙️ SMTP Setup</a>
-      </div>
+  <!-- Dedicated Email-Only Top Navbar (separate from main site clutter!) -->
+  <header class="gm-topbar">
+    <a class="gm-brand" href="./mail-hub.html">📧 <span id="gmBrandTitle">Domain Mail</span></a>
+    <input type="search" id="gmSearch" class="pg-input gm-search" placeholder="Search mail by sender, recipient, or subject…" style="padding:8px 12px">
+    <div style="display:flex;gap:8px;align-items:center">
+      <span class="pg-pill" id="gmSmtpPill" style="font-size:11px">Domain SMTP</span>
+      <a href="./index.html#home" class="pg-btn pg-btn-ghost" style="padding:6px 11px;font-size:12px">← Website</a>
     </div>
+  </header>
 
-    <div id="mhGate"></div>
+  <div id="gmGate" style="max-width:540px;margin:40px auto;padding:0 16px"></div>
 
-    <div id="mhApp" style="display:none">
-      <div class="mh-tabs">
-        <button type="button" class="mh-tab active" data-mh-tab="compose">✉️ Send Mail (Webmail)</button>
-        <button type="button" class="mh-tab" data-mh-tab="mailboxes">📮 Custom Email IDs (<span id="mhMbCount">0</span>)</button>
-        <button type="button" class="mh-tab" data-mh-tab="domain">🌐 Domain &amp; DNS Setup</button>
-        <button type="button" class="mh-tab" data-mh-tab="sent">📜 Sent History</button>
-      </div>
+  <div class="gm-shell" id="gmApp" style="display:none">
+    <!-- Dedicated Email Sidebar / Folder Navbar -->
+    <aside class="gm-sidebar" aria-label="Email Folders">
+      <button type="button" class="gm-compose-btn" id="gmComposeOpenBtn">✏️ Compose</button>
+      <button type="button" class="gm-nav-item active" data-folder="inbox"><span>📥 Inbox</span><span class="gm-cnt" id="cnt-inbox">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="starred"><span>⭐ Starred</span><span class="gm-cnt" id="cnt-starred">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="sent"><span>✉️ Sent</span><span class="gm-cnt" id="cnt-sent">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="drafts"><span>📝 Drafts</span><span class="gm-cnt" id="cnt-drafts">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="all"><span>📋 All Mail</span><span class="gm-cnt" id="cnt-all">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="archive"><span>📦 Archived</span><span class="gm-cnt" id="cnt-archive">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="spam"><span>⚠️ Spam</span><span class="gm-cnt" id="cnt-spam">0</span></button>
+      <button type="button" class="gm-nav-item" data-folder="trash"><span>🗑️ Deleted</span><span class="gm-cnt" id="cnt-trash">0</span></button>
+      <hr style="border-color:var(--pg-border);margin:10px 0">
+      <button type="button" class="gm-nav-item" data-view="mailboxes"><span>📮 Email IDs (<span id="cnt-mb">0</span>)</span></button>
+      <button type="button" class="gm-nav-item" data-view="dns"><span>🌐 Domain &amp; DNS</span></button>
+    </aside>
 
-      <!-- TAB 1: COMPOSE -->
-      <section class="mh-pane active pg-card" id="mhPaneCompose">
-        <h3 style="margin:0 0 12px">✉️ Compose &amp; Send Email from Your Domain</h3>
-        <div class="mh-grid2">
-          <div class="pg-field">
-            <label for="mhFromSelect">From Mailbox Identity</label>
-            <select id="mhFromSelect" class="pg-input"></select>
-          </div>
-          <div class="pg-field">
-            <label for="mhFromName">Sender Display Name</label>
-            <input id="mhFromName" class="pg-input" type="text" placeholder="A.P. Enterprises">
-          </div>
-          <div class="pg-field">
-            <label for="mhTo">To (comma-separated allowed) *</label>
-            <input id="mhTo" class="pg-input" type="text" placeholder="client@example.com">
-          </div>
-          <div class="pg-field">
-            <label for="mhCc">CC / BCC (optional)</label>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-              <input id="mhCc" class="pg-input" type="text" placeholder="CC email">
-              <input id="mhBcc" class="pg-input" type="text" placeholder="BCC email">
-            </div>
-          </div>
+    <!-- Main Email Content -->
+    <main class="gm-main">
+      <!-- FOLDER LIST VIEW -->
+      <section id="gmViewList">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <h2 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:24px" id="gmFolderTitle">📥 Inbox</h2>
+          <button type="button" class="pg-btn pg-btn-ghost" id="gmRefreshBtn" style="padding:6px 12px;font-size:12px">↻ Refresh</button>
         </div>
-        <div class="pg-field" style="margin-top:10px">
-          <label for="mhSubject">Subject *</label>
-          <input id="mhSubject" class="pg-input" type="text" placeholder="Quotation / Welcome / Update from our team">
+        <div id="gmMsgList"></div>
+        <div id="gmMsgPreview" style="display:none;margin-top:14px;padding:16px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-soft)"></div>
+      </section>
+
+      <!-- SIMPLE GMAIL-STYLE COMPOSE VIEW WITH FONT TOOLBAR -->
+      <section id="gmViewCompose" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;flex-wrap:wrap;gap:8px">
+          <h2 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:24px">✉️ New Simple Email (No Heavy Template)</h2>
+          <button type="button" class="pg-btn pg-btn-ghost" id="gmBackListBtn" style="padding:6px 12px;font-size:12px">← Back</button>
         </div>
-        <div class="pg-field" style="margin-top:10px">
-          <label for="mhMessage">Message Body * <span style="font-weight:600;color:var(--pg-muted)">(Brand HTML header + signature auto-added)</span></label>
-          <textarea id="mhMessage" class="pg-input" rows="7" placeholder="Namaste Sir/Madam,&#10;&#10;Thank you for connecting with us..."></textarea>
+        <div id="gmRelayNote" style="display:none;margin-bottom:10px;padding:9px 12px;border-radius:10px;border:1px solid rgba(245,158,11,.45);background:rgba(245,158,11,.1);font-size:12px">
+          ⚠️ <strong>Domain-Only Sending Tip:</strong> Currently SMTP is using Gmail relay. To ensure receivers NEVER see any personal Gmail address, configure your domain SMTP (Zoho / Hostinger / Brevo) in <strong>Settings</strong> OR verify your domain address under Gmail → Settings → Accounts → <em>Send mail as</em>.
         </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px">
+          <div class="pg-field" style="margin:0"><label>From (Domain Mailbox Only)</label><select id="gmFrom" class="pg-input"></select></div>
+          <div class="pg-field" style="margin:0"><label>Sender Display Name</label><input id="gmFromName" class="pg-input" placeholder="A.P. Enterprises"></div>
+          <div class="pg-field" style="margin:0"><label>To *</label><input id="gmTo" class="pg-input" placeholder="client@company.com"></div>
+          <div class="pg-field" style="margin:0"><label>CC / BCC</label><div style="display:grid;grid-template-columns:1fr 1fr;gap:6px"><input id="gmCc" class="pg-input" placeholder="CC"><input id="gmBcc" class="pg-input" placeholder="BCC"></div></div>
+        </div>
+        <div class="pg-field" style="margin-bottom:10px"><label>Subject *</label><input id="gmSubject" class="pg-input" placeholder="Subject line"></div>
+
+        <!-- Font Formatting Toolbar -->
+        <div class="gm-toolbar" role="toolbar" aria-label="Font Formatting">
+          <select id="gmFontFamily" class="pg-input" style="width:auto;padding:4px 8px;font-size:12px">
+            <option value="Arial">Arial</option>
+            <option value="Georgia">Georgia</option>
+            <option value="Verdana">Verdana</option>
+            <option value="Tahoma">Tahoma</option>
+            <option value="Courier New">Monospace</option>
+          </select>
+          <select id="gmFontSize" class="pg-input" style="width:auto;padding:4px 8px;font-size:12px">
+            <option value="2">Small</option>
+            <option value="3" selected>Normal</option>
+            <option value="4">Large</option>
+            <option value="5">Huge</option>
+          </select>
+          <button type="button" class="gm-tb-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+          <button type="button" class="gm-tb-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+          <button type="button" class="gm-tb-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+          <button type="button" class="gm-tb-btn" data-cmd="insertUnorderedList" title="Bullets">• List</button>
+          <button type="button" class="gm-tb-btn" data-cmd="justifyLeft" title="Align Left">⫷</button>
+          <button type="button" class="gm-tb-btn" data-cmd="justifyCenter" title="Center">≡</button>
+          <label class="gm-tb-btn" title="Text Color" style="display:inline-flex;align-items:center;gap:4px">A <input type="color" id="gmForeColor" value="#111827" style="width:18px;height:18px;border:none;padding:0;background:none;cursor:pointer"></label>
+          <button type="button" class="gm-tb-btn" id="gmLinkBtn" title="Insert Link">🔗</button>
+          <button type="button" class="gm-tb-btn" data-cmd="removeFormat" title="Clear Format">Tx</button>
+        </div>
+        <div id="gmEditor" class="gm-editor" contenteditable="true" aria-label="Email Message Body"></div>
+
         <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-top:12px">
-          <button type="button" class="pg-btn pg-btn-primary" id="mhSendBtn">🚀 Send Email Now</button>
-          <a href="./offers.html" class="pg-btn pg-btn-ghost">🎨 Browse 320+ Offer Templates</a>
-          <span id="mhSendMsg" style="font-size:13px;font-weight:700"></span>
+          <button type="button" class="pg-btn pg-btn-primary" id="gmSendBtn">🚀 Send Simple Mail</button>
+          <button type="button" class="pg-btn pg-btn-ghost" id="gmSaveDraftBtn">📝 Save Draft</button>
+          <label style="font-size:12px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--pg-muted)">
+            <input type="checkbox" id="gmUseTemplateChk"> Wrap in branded banner (optional)
+          </label>
+          <span id="gmSendMsg" style="font-size:12.5px;font-weight:700"></span>
         </div>
       </section>
 
-      <!-- TAB 2: CUSTOM MAILBOXES -->
-      <section class="mh-pane pg-card" id="mhPaneMailboxes">
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px">
+      <!-- MAILBOXES VIEW -->
+      <section id="gmViewMailboxes" style="display:none">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px">
           <div>
-            <h3 style="margin:0">📮 Custom Email IDs on <span id="mhDomainLabel">@yourdomain</span></h3>
-            <p style="margin:2px 0 0;font-size:12.5px;color:var(--pg-muted)">Create 5–6+ customized email addresses (info@, sales@, support@, rma@, billing@, admin@) to send from this dashboard.</p>
+            <h2 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:24px">📮 Custom Domain Email IDs (@<span id="gmDomLbl"></span>)</h2>
+            <p style="margin:2px 0 0;font-size:12.5px;color:var(--pg-muted)">Only domain email IDs appear in your From dropdown — personal Gmail is hidden.</p>
           </div>
-          <button type="button" class="pg-btn pg-btn-primary" id="mhSeedDefaultsBtn">⚡ Create 6 Default Business IDs</button>
+          <button type="button" class="pg-btn pg-btn-primary" id="gmSeedBtn">⚡ Create 6 Default Business IDs</button>
         </div>
-
-        <form id="mhAddMbForm" style="padding:14px;border-radius:14px;border:1px solid var(--pg-border);background:var(--pg-soft);display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;align-items:end">
-          <div class="pg-field" style="margin:0"><label for="mbLocal">Email Prefix *</label><input id="mbLocal" class="pg-input" placeholder="e.g. hello or hr" required></div>
-          <div class="pg-field" style="margin:0"><label for="mbDomain">Domain</label><input id="mbDomain" class="pg-input" placeholder="epintapreneur.tech"></div>
-          <div class="pg-field" style="margin:0"><label for="mbDisplay">Display Name</label><input id="mbDisplay" class="pg-input" placeholder="Support Team"></div>
-          <div class="pg-field" style="margin:0"><label for="mbDept">Department</label><input id="mbDept" class="pg-input" placeholder="Sales / Support"></div>
-          <div class="pg-field" style="margin:0"><label for="mbForward">Forward Inbox To</label><input id="mbForward" class="pg-input" type="email" placeholder="owner@gmail.com"></div>
-          <button type="submit" class="pg-btn pg-btn-primary">➕ Add Email ID</button>
+        <form id="gmAddMbForm" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:8px;padding:12px;border-radius:12px;background:var(--pg-soft);border:1px solid var(--pg-border);align-items:end">
+          <div class="pg-field" style="margin:0"><label>Prefix *</label><input id="mbLocal" class="pg-input" placeholder="e.g. info / hr" required></div>
+          <div class="pg-field" style="margin:0"><label>Domain</label><input id="mbDomain" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>Display Name</label><input id="mbDisplay" class="pg-input" placeholder="Support Team"></div>
+          <div class="pg-field" style="margin:0"><label>Department</label><input id="mbDept" class="pg-input" placeholder="Sales / RMA"></div>
+          <button type="submit" class="pg-btn pg-btn-primary">+ Create Email ID</button>
         </form>
-        <div id="mhMbMsg" style="margin-top:8px;font-size:12.5px;font-weight:700"></div>
-        <div class="mh-mb-grid" id="mhMbList"></div>
-        <div style="margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid rgba(56,189,248,.35);background:rgba(2,132,199,.08);font-size:12.5px;line-height:1.6">
-          <strong>💡 Free Inbox Receiving Tip:</strong> Outgoing sending works immediately from this dashboard via SMTP. To <em>receive</em> mail inside real inboxes for free:
-          <ul style="margin:4px 0 0 18px">
-            <li><strong>Zoho Mail Free Forever:</strong> 5 full webmail mailboxes (<code>info@</code>, <code>sales@</code>, <code>support@</code>, <code>rma@</code>, <code>admin@</code>) with mobile app &amp; 5 GB each.</li>
-            <li><strong>Cloudflare Email Routing (Free):</strong> Unlimited custom receive aliases forwarded straight to your Gmail inbox!</li>
-          </ul>
-        </div>
+        <div id="gmMbMsg" style="margin:8px 0;font-size:12.5px;font-weight:700"></div>
+        <div id="gmMbGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px"></div>
       </section>
 
-      <!-- TAB 3: DOMAIN & DNS -->
-      <section class="mh-pane pg-card" id="mhPaneDomain">
-        <h3 style="margin:0 0 12px">🌐 Domain Configuration &amp; DNS Records (MX / SPF / DKIM / DMARC)</h3>
-        <form id="mhDomainForm" class="mh-grid2" style="margin-bottom:14px">
-          <div class="pg-field"><label for="mdDomain">Custom Domain *</label><input id="mdDomain" class="pg-input" placeholder="epintapreneur.tech"></div>
-          <div class="pg-field">
-            <label for="mdProvider">Inbox Provider Preset</label>
+      <!-- DNS & DOMAIN CONFIG VIEW -->
+      <section id="gmViewDns" style="display:none">
+        <h2 style="margin:0 0 10px;font-family:'Rajdhani',sans-serif;font-size:24px">🌐 Domain &amp; DNS Setup</h2>
+        <form id="gmDomForm" style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px">
+          <div class="pg-field" style="margin:0"><label>Custom Domain</label><input id="mdDomain" class="pg-input" placeholder="epintapreneur.tech"></div>
+          <div class="pg-field" style="margin:0"><label>Provider Preset</label>
             <select id="mdProvider" class="pg-input">
               <option value="zoho">Zoho Mail Free (5 Free Mailboxes)</option>
-              <option value="cloudflare">Cloudflare Email Routing (Free Forwarding)</option>
+              <option value="cloudflare">Cloudflare Email Routing (Free)</option>
               <option value="google">Google Workspace</option>
-              <option value="custom">Custom SMTP / Self-hosted</option>
+              <option value="custom">Custom Domain SMTP</option>
             </select>
           </div>
-          <div class="pg-field"><label for="mdBrand">Brand Sender Name</label><input id="mdBrand" class="pg-input" placeholder="A.P. Enterprises"></div>
-          <div class="pg-field"><label for="mdDkimSel">DKIM Selector</label><input id="mdDkimSel" class="pg-input" placeholder="zmail"></div>
-          <div class="pg-field" style="grid-column:1/-1"><label for="mdDkimVal">DKIM TXT Value (optional — paste from Zoho/Google)</label><input id="mdDkimVal" class="pg-input mh-mono" placeholder="v=DKIM1; k=rsa; p=..."></div>
-          <div class="pg-field" style="grid-column:1/-1"><label for="mdSig">Default Email Signature</label><textarea id="mdSig" class="pg-input" rows="3"></textarea></div>
-          <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-            <button type="submit" class="pg-btn pg-btn-primary">💾 Save Domain Config</button>
-            <button type="button" class="pg-btn pg-btn-ghost" id="mhCheckDnsBtn">🔍 Check Live MX / SPF / DMARC</button>
-            <span id="mhDomMsg" style="font-size:12.5px;font-weight:700"></span>
+          <div class="pg-field" style="margin:0"><label>Brand Name</label><input id="mdBrand" class="pg-input"></div>
+          <div class="pg-field" style="margin:0"><label>DKIM Selector</label><input id="mdDkimSel" class="pg-input" placeholder="zmail"></div>
+          <div class="pg-field" style="grid-column:1/-1;margin:0"><label>Signature (plain text)</label><textarea id="mdSig" class="pg-input" rows="2"></textarea></div>
+          <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Save Domain</button>
+            <button type="button" class="pg-btn pg-btn-ghost" id="gmCheckDnsBtn">🔍 Check Live MX / SPF / DMARC</button>
+            <span id="gmDomMsg" style="font-size:12.5px;font-weight:700"></span>
           </div>
         </form>
-        <div id="mhDnsCheckOut" style="margin-bottom:14px"></div>
-        <h4 style="margin:8px 0">Copy these DNS Records into your Domain Registrar (GoDaddy / Hostinger / Cloudflare / Namecheap):</h4>
-        <div id="mhDnsList" style="display:grid;gap:8px"></div>
+        <div id="gmDnsLive" style="margin-bottom:12px"></div>
+        <div id="gmDnsList" style="display:grid;gap:8px"></div>
       </section>
+    </main>
+  </div>
 
-      <!-- TAB 4: SENT LOG -->
-      <section class="mh-pane pg-card" id="mhPaneSent">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
-          <h3 style="margin:0">📜 Sent Mail History</h3>
-          <button type="button" class="pg-btn pg-btn-ghost" id="mhRefreshBtn">↻ Refresh</button>
-        </div>
-        <div id="mhSentList" style="display:grid;gap:8px"></div>
-      </section>
-    </div>
-  </main>
-
-  <script src="./auth.js?v=20261227v20" defer></script>
-  <script src="./quick-nav.js?v=20261227v20" defer></script>
-  <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v20" defer></script>
+  <script src="./auth.js?v=20261227v21" defer></script>
+  <script src="./page-common.js?v=20261227v21" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
-    P.renderNav('mail-hub.html');
-    let state = null;
+    const esc = P.esc;
+    let activeFolder = 'inbox';
+    let activeDraftId = null;
+    let lastData = null;
 
-    document.querySelectorAll('[data-mh-tab]').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const t = btn.getAttribute('data-mh-tab');
-        document.querySelectorAll('[data-mh-tab]').forEach((b) => b.classList.toggle('active', b === btn));
-        const map = { compose: 'mhPaneCompose', mailboxes: 'mhPaneMailboxes', domain: 'mhPaneDomain', sent: 'mhPaneSent' };
-        Object.entries(map).forEach(([k, id]) => document.getElementById(id).classList.toggle('active', k === t));
+    const FOLDER_TITLES = { inbox: '📥 Inbox', starred: '⭐ Starred', sent: '✉️ Sent', drafts: '📝 Drafts', all: '📋 All Mail', archive: '📦 Archived', spam: '⚠️ Spam', trash: '🗑️ Deleted / Trash' };
+
+    function showView(name) {
+      ['gmViewList', 'gmViewCompose', 'gmViewMailboxes', 'gmViewDns'].forEach((id) => {
+        document.getElementById(id).style.display = id === name ? 'block' : 'none';
       });
-    });
+    }
 
-    async function loadOverview() {
-      const res = await fetch(`${P.baseUrl()}/api/mail/overview`, { credentials: 'include', headers: P.headers() });
+    async function loadFolder(folder = activeFolder) {
+      activeFolder = folder;
+      const res = await fetch(`${P.baseUrl()}/api/mail/overview?folder=${encodeURIComponent(folder)}`, { credentials: 'include', headers: P.headers() });
       const d = await res.json().catch(() => ({}));
       if (!res.ok) {
-        document.getElementById('mhApp').style.display = 'none';
-        P.showGate('mhGate', 'Domain Mail Hub Access Required', d.error || 'Ask Super Admin to grant Domain Mail permission.');
+        document.getElementById('gmApp').style.display = 'none';
+        P.showGate('gmGate', 'Domain Mail Access Required', d.error || 'Ask Super Admin to grant Domain Mail permission.');
         return;
       }
-      state = d;
-      document.getElementById('mhGate').innerHTML = '';
-      document.getElementById('mhApp').style.display = 'block';
-      document.getElementById('mhSmtpBadge').textContent = d.smtpReady ? `✅ SMTP Live (${d.smtpHost})` : '⚠️ SMTP Not Set';
-      document.getElementById('mhMbCount').textContent = d.mailboxes.length;
-      document.getElementById('mhDomainLabel').textContent = `@${d.config.domain}`;
+      lastData = d;
+      document.getElementById('gmGate').innerHTML = '';
+      document.getElementById('gmApp').style.display = 'grid';
+      document.getElementById('gmBrandTitle').textContent = `${d.config.domain} Mail`;
+      document.getElementById('gmDomLbl').textContent = d.config.domain;
+      document.getElementById('gmSmtpPill').textContent = d.smtpReady ? `✅ ${d.isGmailRelay ? 'Relay Active' : d.config.domain}` : '⚠️ SMTP Needed';
+      document.getElementById('gmRelayNote').style.display = d.isGmailRelay ? 'block' : 'none';
+      document.getElementById('gmFolderTitle').textContent = FOLDER_TITLES[folder] || folder;
+
+      const fc = d.folderCounts || {};
+      ['inbox', 'starred', 'sent', 'drafts', 'all', 'archive', 'spam', 'trash'].forEach((k) => {
+        const el = document.getElementById(`cnt-${k}`);
+        if (el) el.textContent = fc[k] || 0;
+      });
+      document.getElementById('cnt-mb').textContent = (d.mailboxes || []).length;
+
+      // Populate ONLY domain mailbox addresses (never personal Gmail!)
+      const fromSel = document.getElementById('gmFrom');
+      const activeMbs = (d.mailboxes || []).filter((m) => m.active);
+      fromSel.innerHTML = activeMbs.length
+        ? activeMbs.map((m) => `<option value="${esc(m.address)}" data-name="${esc(m.display_name)}">${esc(m.address)} — ${esc(m.display_name)}</option>`).join('')
+        : `<option value="info@${esc(d.config.domain)}" data-name="${esc(d.config.brandName)}">info@${esc(d.config.domain)}</option>`;
+      document.getElementById('gmFromName').value = fromSel.options[0]?.dataset?.name || d.config.brandName || 'A.P. Enterprises';
+
+      // Domain fields
       document.getElementById('mbDomain').value = d.config.domain;
       document.getElementById('mdDomain').value = d.config.domain;
       document.getElementById('mdProvider').value = d.config.provider || 'zoho';
       document.getElementById('mdBrand').value = d.config.brandName || '';
       document.getElementById('mdDkimSel').value = d.config.dkimSelector || 'zmail';
-      document.getElementById('mdDkimVal').value = d.config.dkimValue || '';
       document.getElementById('mdSig').value = d.config.signature || '';
 
-      const fromSel = document.getElementById('mhFromSelect');
-      const opts = d.mailboxes.filter((m) => m.active).map((m) =>
-        `<option value="${P.esc(m.address)}" data-name="${P.esc(m.display_name)}">${P.esc(m.address)} — ${P.esc(m.display_name)}</option>`
-      );
-      if (d.smtpUser) opts.push(`<option value="${P.esc(d.smtpUser)}" data-name="${P.esc(d.config.brandName)}">${P.esc(d.smtpUser)} (Primary SMTP)</option>`);
-      fromSel.innerHTML = opts.join('') || `<option value="">Add a mailbox or set SMTP first</option>`;
-      fromSel.onchange = () => {
-        const opt = fromSel.options[fromSel.selectedIndex];
-        if (opt && opt.dataset.name) document.getElementById('mhFromName').value = opt.dataset.name;
-      };
-      if (fromSel.options[0]?.dataset?.name) document.getElementById('mhFromName').value = fromSel.options[0].dataset.name;
-
-      document.getElementById('mhMbList').innerHTML = d.mailboxes.length ? d.mailboxes.map((m) => `
-        <div class="mh-mb-card">
-          <div style="display:flex;justify-content:space-between;gap:8px;align-items:center">
-            <strong class="mh-mono" style="font-size:13px">${P.esc(m.address)}</strong>
-            <span style="font-size:10.5px;font-weight:800;padding:2px 8px;border-radius:999px;background:${m.active ? 'rgba(34,197,94,.18);color:#22c55e' : 'rgba(148,163,184,.2);color:#94a3b8'}">${m.active ? 'Active' : 'Paused'}</span>
-          </div>
-          <div style="font-size:12px;color:var(--pg-muted)">${P.esc(m.display_name)} • ${P.esc(m.department)}</div>
-          ${m.forward_to ? `<div style="font-size:11.5px;color:var(--pg-muted)">↪ Forward: ${P.esc(m.forward_to)}</div>` : ''}
-          <div style="display:flex;gap:6px;margin-top:4px;flex-wrap:wrap">
-            <button type="button" class="pg-btn pg-btn-ghost" data-use-mb="${P.esc(m.address)}" data-use-name="${P.esc(m.display_name)}" style="padding:5px 9px;font-size:11.5px">✉️ Send From</button>
-            <button type="button" class="pg-btn pg-btn-ghost" data-toggle-mb="${m.id}" data-next="${m.active ? 0 : 1}" style="padding:5px 9px;font-size:11.5px">${m.active ? 'Pause' : 'Enable'}</button>
-            <button type="button" class="pg-btn pg-btn-danger" data-del-mb="${m.id}" style="padding:5px 9px;font-size:11.5px">🗑️</button>
-          </div>
-        </div>`).join('') : '<p style="color:var(--pg-muted);font-size:13px">No custom mailboxes yet — click "Create 6 Default Business IDs" above!</p>';
-
-      document.querySelectorAll('[data-use-mb]').forEach((b) => b.onclick = () => {
-        fromSel.value = b.dataset.useMb;
-        document.getElementById('mhFromName').value = b.dataset.useName;
-        document.querySelector('[data-mh-tab="compose"]').click();
-      });
-      document.querySelectorAll('[data-toggle-mb]').forEach((b) => b.onclick = async () => {
-        await fetch(`${P.baseUrl()}/api/mail/mailboxes/${b.dataset.toggleMb}`, {
-          method: 'PATCH', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ active: b.dataset.next === '1' })
-        });
-        loadOverview();
-      });
-      document.querySelectorAll('[data-del-mb]').forEach((b) => b.onclick = async () => {
-        if (!confirm('Delete this mailbox identity?')) return;
-        const r = await fetch(`${P.baseUrl()}/api/mail/mailboxes/${b.dataset.delMb}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
-        if (!r.ok) { const j = await r.json().catch(() => ({})); alert(j.error || 'Delete requires Super Admin.'); }
-        loadOverview();
-      });
-
-      document.getElementById('mhDnsList').innerHTML = (d.dnsRecords || []).map((r, i) => `
-        <div class="mh-dns-row">
-          <span class="pg-pill" style="text-align:center">${P.esc(r.type)}${r.priority ? ` ${r.priority}` : ''}</span>
-          <strong class="mh-mono">${P.esc(r.name)}</strong>
-          <div><div class="mh-mono">${P.esc(r.value)}</div><div style="font-size:11px;color:var(--pg-muted)">${P.esc(r.purpose)}</div></div>
-          <button type="button" class="pg-btn pg-btn-ghost" data-copy-dns="${P.esc(r.value)}" style="padding:5px 10px;font-size:11.5px">📋 Copy</button>
-        </div>`).join('');
-      document.querySelectorAll('[data-copy-dns]').forEach((b) => b.onclick = () => {
-        navigator.clipboard?.writeText(b.dataset.copyDns);
-        b.textContent = '✓ Copied';
-        setTimeout(() => { b.textContent = '📋 Copy'; }, 1200);
-      });
-
-      document.getElementById('mhSentList').innerHTML = d.sent.length ? d.sent.map((s) => `
-        <div class="mh-sent-row">
-          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
-            <strong>${P.esc(s.subject)}</strong>
-            <span style="font-size:11px;font-weight:800;color:${s.status === 'sent' ? '#22c55e' : '#ef4444'}">${P.esc(s.status.toUpperCase())} • ${P.esc(s.created_at)}</span>
-          </div>
-          <div style="font-size:12px;color:var(--pg-muted);margin-top:2px">From: <strong>${P.esc(s.from_address)}</strong> → To: <strong>${P.esc(s.to_address)}</strong>${s.cc_address ? ` • CC: ${P.esc(s.cc_address)}` : ''}</div>
-          ${s.error_text ? `<div style="font-size:11.5px;color:#ef4444;margin-top:2px">${P.esc(s.error_text)}</div>` : ''}
-        </div>`).join('') : '<p style="color:var(--pg-muted);font-size:13px">No emails sent from Mail Hub yet.</p>';
+      renderList(d.sent || []);
+      renderMailboxes(d.mailboxes || []);
+      renderDns(d.dnsRecords || []);
     }
 
-    document.getElementById('mhAddMbForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById('mhMbMsg');
-      const res = await fetch(`${P.baseUrl()}/api/mail/mailboxes`, {
-        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          localPart: document.getElementById('mbLocal').value,
-          domain: document.getElementById('mbDomain').value,
-          displayName: document.getElementById('mbDisplay').value,
-          department: document.getElementById('mbDept').value,
-          forwardTo: document.getElementById('mbForward').value
-        })
-      });
-      const d = await res.json().catch(() => ({}));
-      msg.style.color = res.ok ? '#22c55e' : '#ef4444';
-      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
-      if (res.ok) { e.target.reset(); loadOverview(); }
-    });
+    function renderList(rows) {
+      const q = (document.getElementById('gmSearch').value || '').trim().toLowerCase();
+      const filtered = q ? rows.filter((r) => [r.from_address, r.from_name, r.to_address, r.subject, r.body_preview].some((v) => String(v || '').toLowerCase().includes(q))) : rows;
+      const box = document.getElementById('gmMsgList');
+      document.getElementById('gmMsgPreview').style.display = 'none';
+      if (!filtered.length) {
+        box.innerHTML = `<div style="padding:36px 16px;text-align:center;color:var(--pg-muted);font-size:13.5px">No emails in ${esc(FOLDER_TITLES[activeFolder] || activeFolder)}.</div>`;
+        return;
+      }
+      box.innerHTML = filtered.map((m) => `
+        <div class="gm-row${m.is_read ? '' : ' unread'}" data-mid="${m.id}">
+          <div style="display:flex;gap:3px">
+            <button type="button" class="gm-act" data-star="${m.id}" data-val="${m.starred ? 0 : 1}" title="Star">${m.starred ? '⭐' : '☆'}</button>
+          </div>
+          <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(activeFolder === 'inbox' ? (m.from_name || m.from_address) : m.to_address)}</div>
+          <div style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><strong>${esc(m.subject)}</strong> <span style="color:var(--pg-muted);font-weight:600">— ${esc(m.body_preview || '')}</span></div>
+          <div style="display:flex;gap:3px;align-items:center">
+            <span style="font-size:11px;color:var(--pg-muted);margin-right:4px">${esc(String(m.created_at || '').slice(5, 16))}</span>
+            <button type="button" class="gm-act" data-mv="${m.id}" data-to="archive" title="Archive">📦</button>
+            <button type="button" class="gm-act" data-mv="${m.id}" data-to="spam" title="Mark Spam">⚠️</button>
+            <button type="button" class="gm-act" data-del="${m.id}" title="Delete">🗑️</button>
+          </div>
+        </div>`).join('');
 
-    document.getElementById('mhSeedDefaultsBtn').addEventListener('click', async () => {
-      const msg = document.getElementById('mhMbMsg');
-      const res = await fetch(`${P.baseUrl()}/api/mail/mailboxes/seed-defaults`, {
-        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ domain: document.getElementById('mbDomain').value })
+      box.querySelectorAll('[data-star]').forEach((b) => b.onclick = async (e) => {
+        e.stopPropagation();
+        await fetch(`${P.baseUrl()}/api/mail/messages/${b.dataset.star}`, { method: 'PATCH', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ starred: b.dataset.val === '1' }) });
+        loadFolder(activeFolder);
       });
-      const d = await res.json().catch(() => ({}));
-      msg.style.color = res.ok ? '#22c55e' : '#ef4444';
-      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
-      loadOverview();
-    });
-
-    document.getElementById('mhDomainForm').addEventListener('submit', async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById('mhDomMsg');
-      const res = await fetch(`${P.baseUrl()}/api/mail/domain`, {
-        method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({
-          domain: document.getElementById('mdDomain').value,
-          provider: document.getElementById('mdProvider').value,
-          brandName: document.getElementById('mdBrand').value,
-          dkimSelector: document.getElementById('mdDkimSel').value,
-          dkimValue: document.getElementById('mdDkimVal').value,
-          signature: document.getElementById('mdSig').value
-        })
+      box.querySelectorAll('[data-mv]').forEach((b) => b.onclick = async (e) => {
+        e.stopPropagation();
+        await fetch(`${P.baseUrl()}/api/mail/messages/${b.dataset.mv}`, { method: 'PATCH', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ folder: b.dataset.to }) });
+        loadFolder(activeFolder);
       });
-      const d = await res.json().catch(() => ({}));
-      msg.style.color = res.ok ? '#22c55e' : '#ef4444';
-      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
-      if (res.ok) loadOverview();
-    });
-
-    document.getElementById('mhCheckDnsBtn').addEventListener('click', async () => {
-      const out = document.getElementById('mhDnsCheckOut');
-      out.innerHTML = '<div style="font-size:12.5px;color:var(--pg-muted)">Checking live DNS records…</div>';
-      const res = await fetch(`${P.baseUrl()}/api/mail/dns-check`, {
-        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ domain: document.getElementById('mdDomain').value })
+      box.querySelectorAll('[data-del]').forEach((b) => b.onclick = async (e) => {
+        e.stopPropagation();
+        await fetch(`${P.baseUrl()}/api/mail/messages/${b.dataset.del}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        loadFolder(activeFolder);
       });
-      const d = await res.json().catch(() => ({}));
-      if (!res.ok) { out.innerHTML = `<div style="color:#ef4444;font-size:12.5px">${P.esc(d.error || 'DNS check failed')}</div>`; return; }
-      out.innerHTML = `<div style="padding:12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-soft);font-size:12.5px;line-height:1.7">
-        <div><strong>MX:</strong> ${d.mx.length ? P.esc(d.mx.map((x) => `${x.exchange} (${x.priority})`).join(', ')) : '<span style="color:#f59e0b">Not found yet</span>'}</div>
-        <div><strong>SPF:</strong> ${d.spf.length ? P.esc(d.spf.join(' | ')) : '<span style="color:#f59e0b">Not found yet</span>'}</div>
-        <div><strong>DMARC:</strong> ${d.dmarc.length ? P.esc(d.dmarc.join(' | ')) : '<span style="color:#f59e0b">Not found yet</span>'}</div>
-      </div>`;
-    });
+      box.querySelectorAll('.gm-row').forEach((row) => row.onclick = () => {
+        const m = filtered.find((x) => x.id === Number(row.dataset.mid));
+        if (!m) return;
+        const pv = document.getElementById('gmMsgPreview');
+        pv.style.display = 'block';
+        pv.innerHTML = `
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <h3 style="margin:0">${esc(m.subject)}</h3>
+            <div style="display:flex;gap:6px">
+              <button type="button" class="pg-btn pg-btn-ghost" id="gmReplyBtn" style="padding:5px 10px;font-size:12px">↩ Reply</button>
+              ${activeFolder === 'drafts' ? `<button type="button" class="pg-btn pg-btn-primary" id="gmEditDraftBtn" style="padding:5px 10px;font-size:12px">✏️ Edit Draft</button>` : ''}
+              ${activeFolder === 'trash' || activeFolder === 'spam' || activeFolder === 'archive' ? `<button type="button" class="pg-btn pg-btn-ghost" id="gmRestoreBtn" style="padding:5px 10px;font-size:12px">↩ Move to Inbox</button>` : ''}
+            </div>
+          </div>
+          <div style="font-size:12px;color:var(--pg-muted);margin-bottom:10px">From: <strong>${esc(m.from_name || '')} &lt;${esc(m.from_address)}&gt;</strong> • To: <strong>${esc(m.to_address)}</strong> • ${esc(m.created_at)}</div>
+          <div style="padding:12px;border-radius:10px;background:#fff;color:#111827;font-size:14px;line-height:1.6;white-space:pre-wrap">${esc(m.body_text || m.body_preview || '')}</div>`;
+        document.getElementById('gmReplyBtn').onclick = () => {
+          document.getElementById('gmTo').value = activeFolder === 'inbox' ? m.from_address : m.to_address;
+          document.getElementById('gmSubject').value = m.subject.startsWith('Re:') ? m.subject : `Re: ${m.subject}`;
+          document.getElementById('gmEditor').innerHTML = '';
+          activeDraftId = null;
+          showView('gmViewCompose');
+        };
+        const ed = document.getElementById('gmEditDraftBtn');
+        if (ed) ed.onclick = () => {
+          activeDraftId = m.id;
+          document.getElementById('gmTo').value = m.to_address || '';
+          document.getElementById('gmSubject').value = m.subject || '';
+          document.getElementById('gmEditor').innerHTML = m.body_html || esc(m.body_text || '');
+          showView('gmViewCompose');
+        };
+        const rs = document.getElementById('gmRestoreBtn');
+        if (rs) rs.onclick = async () => {
+          await fetch(`${P.baseUrl()}/api/mail/messages/${m.id}`, { method: 'PATCH', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ folder: 'inbox' }) });
+          loadFolder(activeFolder);
+        };
+      });
+    }
 
-    document.getElementById('mhSendBtn').addEventListener('click', async () => {
-      const msg = document.getElementById('mhSendMsg');
-      msg.style.color = 'var(--pg-muted)';
-      msg.textContent = 'Sending email via SMTP…';
+    function renderMailboxes(list) {
+      document.getElementById('gmMbGrid').innerHTML = list.length ? list.map((m) => `
+        <div class="gm-mb-card">
+          <strong class="mono" style="font-size:13px">${esc(m.address)}</strong>
+          <div style="font-size:12px;color:var(--pg-muted)">${esc(m.display_name)} • ${esc(m.department)}</div>
+          <div style="display:flex;gap:6px;margin-top:4px">
+            <button type="button" class="pg-btn pg-btn-ghost" data-use="${esc(m.address)}" style="padding:4px 9px;font-size:11.5px">✉️ Send From</button>
+            <button type="button" class="pg-btn pg-btn-danger" data-delmb="${m.id}" style="padding:4px 9px;font-size:11.5px">🗑️</button>
+          </div>
+        </div>`).join('') : '<div style="color:var(--pg-muted);font-size:13px">Click "Create 6 Default Business IDs" above!</div>';
+      document.querySelectorAll('[data-use]').forEach((b) => b.onclick = () => {
+        document.getElementById('gmFrom').value = b.dataset.use;
+        showView('gmViewCompose');
+      });
+      document.querySelectorAll('[data-delmb]').forEach((b) => b.onclick = async () => {
+        await fetch(`${P.baseUrl()}/api/mail/mailboxes/${b.dataset.delmb}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        loadFolder(activeFolder);
+      });
+    }
+
+    function renderDns(recs) {
+      document.getElementById('gmDnsList').innerHTML = recs.map((r) => `
+        <div class="gm-dns-row">
+          <span class="pg-pill">${esc(r.type)}${r.priority ? ` ${r.priority}` : ''}</span>
+          <strong class="mono">${esc(r.name)}</strong>
+          <div><div class="mono">${esc(r.value)}</div><div style="font-size:11px;color:var(--pg-muted)">${esc(r.purpose)}</div></div>
+          <button type="button" class="pg-btn pg-btn-ghost" data-cp="${esc(r.value)}" style="padding:4px 9px;font-size:11.5px">Copy</button>
+        </div>`).join('');
+      document.querySelectorAll('[data-cp]').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.cp); b.textContent = '✓'; setTimeout(() => { b.textContent = 'Copy'; }, 900); });
+    }
+
+    // Sidebar folder & view nav
+    document.querySelectorAll('.gm-nav-item[data-folder]').forEach((b) => b.onclick = () => {
+      document.querySelectorAll('.gm-nav-item').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      showView('gmViewList');
+      loadFolder(b.dataset.folder);
+    });
+    document.querySelectorAll('.gm-nav-item[data-view]').forEach((b) => b.onclick = () => {
+      document.querySelectorAll('.gm-nav-item').forEach((x) => x.classList.remove('active'));
+      b.classList.add('active');
+      showView(b.dataset.view === 'mailboxes' ? 'gmViewMailboxes' : 'gmViewDns');
+    });
+    document.getElementById('gmComposeOpenBtn').onclick = () => { activeDraftId = null; showView('gmViewCompose'); };
+    document.getElementById('gmBackListBtn').onclick = () => showView('gmViewList');
+    document.getElementById('gmRefreshBtn').onclick = () => loadFolder(activeFolder);
+    document.getElementById('gmSearch').addEventListener('input', () => lastData && renderList(lastData.sent || []));
+
+    // Font toolbar commands
+    document.querySelectorAll('[data-cmd]').forEach((b) => b.onclick = () => {
+      document.getElementById('gmEditor').focus();
+      document.execCommand(b.dataset.cmd, false, null);
+    });
+    document.getElementById('gmFontFamily').onchange = (e) => { document.getElementById('gmEditor').focus(); document.execCommand('fontName', false, e.target.value); };
+    document.getElementById('gmFontSize').onchange = (e) => { document.getElementById('gmEditor').focus(); document.execCommand('fontSize', false, e.target.value); };
+    document.getElementById('gmForeColor').oninput = (e) => { document.getElementById('gmEditor').focus(); document.execCommand('foreColor', false, e.target.value); };
+    document.getElementById('gmLinkBtn').onclick = () => {
+      const url = prompt('Enter URL (https://...)');
+      if (url && /^https?:\/\//i.test(url)) { document.getElementById('gmEditor').focus(); document.execCommand('createLink', false, url); }
+    };
+
+    document.getElementById('gmSendBtn').onclick = async () => {
+      const msg = document.getElementById('gmSendMsg');
+      msg.style.color = 'var(--pg-muted)'; msg.textContent = 'Sending…';
+      const ed = document.getElementById('gmEditor');
       const res = await fetch(`${P.baseUrl()}/api/mail/send`, {
         method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
-          fromAddress: document.getElementById('mhFromSelect').value,
-          fromName: document.getElementById('mhFromName').value,
-          to: document.getElementById('mhTo').value,
-          cc: document.getElementById('mhCc').value,
-          bcc: document.getElementById('mhBcc').value,
-          subject: document.getElementById('mhSubject').value,
-          message: document.getElementById('mhMessage').value
+          fromAddress: document.getElementById('gmFrom').value,
+          fromName: document.getElementById('gmFromName').value,
+          to: document.getElementById('gmTo').value,
+          cc: document.getElementById('gmCc').value,
+          bcc: document.getElementById('gmBcc').value,
+          subject: document.getElementById('gmSubject').value,
+          message: ed.innerText || '',
+          bodyHtml: ed.innerHTML || '',
+          useBrandedTemplate: document.getElementById('gmUseTemplateChk').checked,
+          draftId: activeDraftId
         })
       });
       const d = await res.json().catch(() => ({}));
       msg.style.color = res.ok ? '#22c55e' : '#ef4444';
-      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Send failed');
+      msg.textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
       if (res.ok) {
-        document.getElementById('mhSubject').value = '';
-        document.getElementById('mhMessage').value = '';
-        loadOverview();
+        activeDraftId = null;
+        document.getElementById('gmSubject').value = '';
+        ed.innerHTML = '';
+        loadFolder('sent');
+        showView('gmViewList');
       }
-    });
+    };
 
-    document.getElementById('mhRefreshBtn').addEventListener('click', loadOverview);
+    document.getElementById('gmSaveDraftBtn').onclick = async () => {
+      const ed = document.getElementById('gmEditor');
+      const res = await fetch(`${P.baseUrl()}/api/mail/drafts`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({
+          fromAddress: document.getElementById('gmFrom').value,
+          fromName: document.getElementById('gmFromName').value,
+          to: document.getElementById('gmTo').value,
+          subject: document.getElementById('gmSubject').value,
+          message: ed.innerText || '',
+          bodyHtml: ed.innerHTML || ''
+        })
+      });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('gmSendMsg').textContent = res.ok ? '📝 ' + d.message : '❌ ' + (d.error || 'Failed');
+      loadFolder(activeFolder);
+    };
+
+    document.getElementById('gmAddMbForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch(`${P.baseUrl()}/api/mail/mailboxes`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ localPart: mbLocal.value, domain: mbDomain.value, displayName: mbDisplay.value, department: mbDept.value })
+      });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('gmMbMsg').textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      if (res.ok) { e.target.reset(); loadFolder(activeFolder); }
+    };
+    document.getElementById('gmSeedBtn').onclick = async () => {
+      const res = await fetch(`${P.baseUrl()}/api/mail/mailboxes/seed-defaults`, { method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ domain: mbDomain.value }) });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('gmMbMsg').textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      loadFolder(activeFolder);
+    };
+    document.getElementById('gmDomForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await fetch(`${P.baseUrl()}/api/mail/domain`, {
+        method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ domain: mdDomain.value, provider: mdProvider.value, brandName: mdBrand.value, dkimSelector: mdDkimSel.value, signature: mdSig.value })
+      });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('gmDomMsg').textContent = res.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      if (res.ok) loadFolder(activeFolder);
+    };
+    document.getElementById('gmCheckDnsBtn').onclick = async () => {
+      const res = await fetch(`${P.baseUrl()}/api/mail/dns-check`, { method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ domain: mdDomain.value }) });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('gmDnsLive').innerHTML = res.ok
+        ? `<div style="padding:10px;border-radius:10px;background:var(--pg-soft);border:1px solid var(--pg-border);font-size:12.5px"><strong>MX:</strong> ${esc((d.mx || []).map((x) => x.exchange).join(', ') || 'None yet')} &bull; <strong>SPF:</strong> ${esc((d.spf || []).join(' | ') || 'None yet')} &bull; <strong>DMARC:</strong> ${esc((d.dmarc || []).join(' | ') || 'None yet')}</div>`
+        : `<div style="color:#ef4444">${esc(d.error || 'Failed')}</div>`;
+    };
 
     P.waitForAuth((sess) => {
       if (!sess || !sess.isAdmin) {
-        document.getElementById('mhApp').style.display = 'none';
-        P.showGate('mhGate', 'Admin Login Required', 'Sign in with an Admin account with Domain Mail permission.');
+        document.getElementById('gmApp').style.display = 'none';
+        P.showGate('gmGate', 'Admin Login Required', 'Sign in with Domain Mail permission.');
         return;
       }
-      loadOverview();
+      loadFolder('inbox');
     });
   });
   </script>

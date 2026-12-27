@@ -185,30 +185,70 @@
               <tr>
                 <th>Time (UTC)</th>
                 <th>Event</th>
-                <th>IP</th>
+                <th>Device / OS / Model</th>
+                <th>Location &amp; IP</th>
                 <th>Details</th>
               </tr>
             </thead>
             <tbody id="secLogBody">
-              <tr><td colspan="4" style="color:var(--pg-muted)">Loading security logs…</td></tr>
+              <tr><td colspan="5" style="color:var(--pg-muted)">Loading security logs…</td></tr>
             </tbody>
           </table>
         </div>
         <div class="pg-msg" id="secMsg"></div>
       </section>
+
+      <!-- 4. SUPER ADMIN SECURITY RESET REVIEW QUEUE -->
+      <section class="pg-card" id="secAdminReviewCard" style="display:none;margin-top:16px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+          <h3 style="margin:0">🛡️ Security Reset Review Queue (Manual Super Admin Approval)</h3>
+          <button type="button" class="pg-btn pg-btn-ghost" id="secRefreshRevBtn" style="padding:6px 12px;font-size:12px">↻ Refresh</button>
+        </div>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 10px">No password/2FA reset can bypass your review. Approve to email a 30-min one-time recovery code, or Reject with a note.</p>
+        <div id="secRevList" style="display:grid;gap:10px"></div>
+      </section>
     </div>
+
+    <!-- PUBLIC / LOGGED-OUT SECURITY RECOVERY REQUEST (Accessible even if locked out!) -->
+    <section class="pg-card" style="margin-top:16px">
+      <h3 style="margin:0 0 6px">🆘 Forgot Password / Lost 2FA? Request Admin Security Review</h3>
+      <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">For your security, resets cannot be bypassed instantly. Submit a request below — Super Admin reviews your details and emails a 30-minute one-time recovery code.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px">
+        <form id="secReqForm" style="display:grid;gap:8px">
+          <strong style="font-size:13px">Step 1: Submit Recovery Request</strong>
+          <input class="pg-input" id="srIdent" placeholder="User ID / Admin ID (e.g. APSTAFF or USER-001)" required>
+          <input class="pg-input" id="srEmail" type="email" placeholder="Registered Email Address" required>
+          <select class="pg-input" id="srType">
+            <option value="password">Forgot Password</option>
+            <option value="2fa">Lost 2FA Authenticator App</option>
+            <option value="passkey">Lost Passkey Device</option>
+            <option value="locked">Account Locked</option>
+          </select>
+          <textarea class="pg-input" id="srReason" rows="2" placeholder="Briefly explain why you need recovery…" required></textarea>
+          <button type="submit" class="pg-btn pg-btn-primary">📨 Send for Admin Review</button>
+          <div id="srMsg" style="font-size:12.5px;font-weight:700"></div>
+        </form>
+        <form id="secCompForm" style="display:grid;gap:8px;align-content:start">
+          <strong style="font-size:13px">Step 2: Enter Approved One-Time Recovery Code</strong>
+          <input class="pg-input" id="scCode" placeholder="REC-XXXXXXXXXXXX" required>
+          <input class="pg-input" id="scPw" type="password" placeholder="New Strong Password (8+ chars, A-Z &amp; 0-9)" required>
+          <button type="submit" class="pg-btn pg-btn-primary">🔑 Complete Security Reset</button>
+          <div id="scMsg" style="font-size:12.5px;font-weight:700"></div>
+        </form>
+      </div>
+    </section>
   </main>
 
   <footer id="siteFooter"></footer>
 
   <script src="./qr-local.js?v=20261225v10" defer></script>
-  <script src="./auth.js?v=20261227v20" defer></script>
+  <script src="./auth.js?v=20261227v21" defer></script>
   <script src="./site-data.js?v=20261226v17" defer></script>
   <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v20" defer></script>
-  <script src="./quick-nav.js?v=20261227v20" defer></script>
-  <script src="./festive-fx.js?v=20261226v18" defer></script>
-  <script src="./pwa-install.js?v=20261226v17" defer></script>
+  <script src="./page-common.js?v=20261227v21" defer></script>
+  <script src="./quick-nav.js?v=20261227v21" defer></script>
+  <script src="./festive-fx.js?v=20261227v21" defer></script>
+  <script src="./pwa-install.js?v=20261227v21" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -332,18 +372,100 @@
 
       const logBody = document.getElementById('secLogBody');
       if (!data.logs || !data.logs.length) {
-        logBody.innerHTML = '<tr><td colspan="4" style="color:var(--pg-muted)">No security events recorded yet.</td></tr>';
+        logBody.innerHTML = '<tr><td colspan="5" style="color:var(--pg-muted)">No security events recorded yet.</td></tr>';
       } else {
-        logBody.innerHTML = data.logs.map((l) => `
+        logBody.innerHTML = data.logs.map((l) => {
+          const osIcon = /iOS|iPhone|iPad/i.test(l.device_os || '') ? '🍎' : /Android/i.test(l.device_os || '') ? '🤖' : /Linux/i.test(l.device_os || '') ? '🐧' : /Windows/i.test(l.device_os || '') ? '🪟' : '💻';
+          const devStr = l.device_model || l.device_os ? `${osIcon} ${l.device_model || l.device_os}` : '—';
+          const subDev = [l.device_os, l.browser].filter(Boolean).join(' • ');
+          return `
           <tr>
             <td style="white-space:nowrap">${P.esc(l.created_at)}</td>
             <td style="font-weight:700;white-space:nowrap">${P.esc(eventLabel(l.event))}</td>
-            <td style="font-family:monospace;font-size:11.5px">${P.esc(l.ip || '-')}</td>
+            <td style="font-size:12px"><div><strong>${P.esc(devStr)}</strong></div><div style="font-size:11px;color:var(--pg-muted)">${P.esc(subDev)}</div></td>
+            <td style="font-size:12px"><div>📍 ${P.esc(l.location || 'Detecting…')}</div><div style="font-family:monospace;font-size:11px;color:var(--pg-muted)">${P.esc(l.ip || '-')}</div></td>
             <td>${P.esc(l.detail || '')}</td>
-          </tr>
-        `).join('');
+          </tr>`;
+        }).join('');
       }
+      loadAdminReviewQueue();
     }
+
+    async function loadAdminReviewQueue() {
+      const card = document.getElementById('secAdminReviewCard');
+      const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
+      if (!card || !sess || !sess.isAdmin || sess.role !== 'superadmin') return;
+      card.style.display = 'block';
+      const r = await fetch(`${P.baseUrl()}/api/security/reset-requests`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({}));
+      const list = document.getElementById('secRevList');
+      if (!r.ok || !d.requests || !d.requests.length) {
+        list.innerHTML = '<div style="font-size:12.5px;color:var(--pg-muted)">No security reset requests pending.</div>';
+        return;
+      }
+      list.innerHTML = d.requests.map((q) => `
+        <div style="padding:12px;border-radius:12px;border:1px solid var(--pg-border);background:var(--pg-soft);font-size:12.5px">
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong>#${q.id} — ${P.esc(q.identifier)} (${P.esc(q.request_type.toUpperCase())})</strong>
+            <span style="font-weight:800;color:${q.status === 'pending' ? '#f59e0b' : q.status === 'approved' ? '#22c55e' : '#94a3b8'}">${P.esc(q.status.toUpperCase())}</span>
+          </div>
+          <div style="color:var(--pg-muted);margin:4px 0">📧 ${P.esc(q.email)} • 📍 ${P.esc(q.location || q.ip)} • 📱 ${P.esc(q.device_info || '')}</div>
+          <div style="margin:4px 0"><strong>Reason:</strong> ${P.esc(q.reason)}</div>
+          ${q.status === 'pending' ? `
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px">
+              <input class="pg-input" id="revNote-${q.id}" placeholder="Optional admin reply note…" style="flex:1;min-width:180px;padding:6px 10px;font-size:12px">
+              <button type="button" class="pg-btn pg-btn-primary" data-rev="${q.id}" data-dec="approve" style="padding:6px 12px;font-size:12px">✅ Approve &amp; Email Code</button>
+              <button type="button" class="pg-btn pg-btn-danger" data-rev="${q.id}" data-dec="reject" style="padding:6px 12px;font-size:12px">✕ Reject</button>
+            </div>` : ''}
+        </div>`).join('');
+      list.querySelectorAll('[data-rev]').forEach((btn) => btn.onclick = async () => {
+        const id = btn.dataset.rev;
+        const note = document.getElementById(`revNote-${id}`)?.value || '';
+        const rr = await fetch(`${P.baseUrl()}/api/security/reset-requests/${id}/review`, {
+          method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({ decision: btn.dataset.dec, reply: note })
+        });
+        const dd = await rr.json().catch(() => ({}));
+        alert(dd.message || dd.error || 'Done');
+        loadAdminReviewQueue();
+      });
+    }
+    document.getElementById('secRefreshRevBtn')?.addEventListener('click', loadAdminReviewQueue);
+
+    document.getElementById('secReqForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('srMsg');
+      msg.textContent = 'Submitting for admin security review…';
+      const r = await fetch(`${P.baseUrl()}/api/security/reset-request`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          identifier: document.getElementById('srIdent').value,
+          email: document.getElementById('srEmail').value,
+          requestType: document.getElementById('srType').value,
+          reason: document.getElementById('srReason').value
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      msg.style.color = r.ok ? '#22c55e' : '#ef4444';
+      msg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      if (r.ok) e.target.reset();
+    });
+
+    document.getElementById('secCompForm')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const msg = document.getElementById('scMsg');
+      const r = await fetch(`${P.baseUrl()}/api/security/reset-complete`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          recoveryCode: document.getElementById('scCode').value,
+          newPassword: document.getElementById('scPw').value
+        })
+      });
+      const d = await r.json().catch(() => ({}));
+      msg.style.color = r.ok ? '#22c55e' : '#ef4444';
+      msg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      if (r.ok) e.target.reset();
+    });
 
     document.getElementById('totpStartBtn').addEventListener('click', async () => {
       setMsg('totpMsg', '', 'Generating local secret…');

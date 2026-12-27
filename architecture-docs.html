@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>System Architecture &amp; Troubleshooting Handbook (PDF) | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <style>
+    .doc-box { max-width: 980px; margin: 0 auto; padding: 20px 18px 80px; }
+    .doc-card { background: var(--pg-panel); border: 1px solid var(--pg-border); border-radius: 16px; padding: 20px; margin-bottom: 14px; }
+    .doc-card h2 { font-family: 'Rajdhani', sans-serif; font-size: 24px; margin: 0 0 8px; color: #38bdf8; }
+    .doc-pre { background: #020617; color: #e2e8f0; padding: 12px; border-radius: 10px; overflow-x: auto; font-size: 12px; font-family: ui-monospace, Menlo, monospace; line-height: 1.5; }
+    .doc-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .doc-tbl th, .doc-tbl td { text-align: left; padding: 8px; border-bottom: 1px solid var(--pg-border); vertical-align: top; }
+    @media print {
+      #pgNavRoot, #apRoleQuickBar, #apIgBottomNav, .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; padding: 0 !important; }
+      .doc-card { border: 1px solid #cbd5e1 !important; background: #fff !important; break-inside: avoid; }
+      .doc-card h2 { color: #0369a1 !important; }
+      .doc-pre { background: #f8fafc !important; color: #0f172a !important; border: 1px solid #cbd5e1; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+  <main class="doc-box">
+    <div class="doc-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px">
+      <div>
+        <h1 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:30px">📘 A.P. Enterprises — Architecture &amp; Operations PDF Guide</h1>
+        <p style="margin:4px 0 0;color:var(--pg-muted);font-size:13px">Complete system map, data flows, database schema, email DNS, security recovery &amp; troubleshooting playbook.</p>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="./docs/AP-Enterprises-Architecture-Guide.pdf" download class="pg-btn pg-btn-primary">⬇️ Download PDF</a>
+        <button type="button" onclick="window.print()" class="pg-btn pg-btn-ghost">🖨️ Print / Save Full PDF</button>
+      </div>
+    </div>
+
+    <section class="doc-card">
+      <h2>1. High-Level System Architecture</h2>
+      <pre class="doc-pre">Users (Web / Android / iOS / Reels App)
+            │  HTTPS (Let's Encrypt / Nginx Reverse Proxy :443)
+            ▼
+    ┌───────────────────┐
+    │  Nginx (Gzip/TLS) │  → Serves static HTML/CSS/JS + caches assets
+    └─────────┬─────────┘
+              ▼
+    ┌───────────────────┐      ┌──────────────────────┐
+    │ Node.js 22 Server │─────►│ Redis 7 (128MB LRU)  │ (API caching + stampede guard)
+    │ (server/index.js) │      └──────────────────────┘
+    └────┬────┬────┬────┘
+         │    │    │
+         ▼    ▼    ▼
+    SQLite  SMTP  AI Agent
+    (WAL)  Relay  (EN/HI)</pre>
+    </section>
+
+    <section class="doc-card">
+      <h2>2. Dedicated Pages &amp; Module Separation</h2>
+      <table class="doc-tbl">
+        <tr><th>Page</th><th>Purpose</th><th>Required Permission</th></tr>
+        <tr><td><code>index.html</code></td><td>Public company website, SEO, services, AI bot, contact form</td><td>Public</td></tr>
+        <tr><td><code>reels.html</code></td><td>Instagram-style vertical App Showcase Reels &amp; Posts feed</td><td>Public view / <code>site_content</code> upload</td></tr>
+        <tr><td><code>rma.html</code></td><td><strong>Pure RMA-only</strong> portal (Queue, Client Search + Multi-Device, Serial History)</td><td>Customer own / <code>rma</code> admin</td></tr>
+        <tr><td><code>mail-hub.html</code></td><td><strong>Dedicated Gmail-style</strong> Mail Hub (Inbox, Sent, Drafts, Archive, Spam, Trash, Rich Font Editor, Domain Mailboxes, DNS)</td><td><code>mail</code></td></tr>
+        <tr><td><code>page-builder.html</code></td><td>Visual Drag-and-Drop CMS Builder + JSON starter formats + Undo/Redo</td><td><code>site_content</code></td></tr>
+        <tr><td><code>page.html?slug=…</code></td><td>Renders published CMS pages publicly</td><td>Public</td></tr>
+        <tr><td><code>clients-group.html</code></td><td>CRM clients directory, Excel import/export &amp; bulk email</td><td><code>clients</code></td></tr>
+        <tr><td><code>offers.html</code></td><td>320+ promotional &amp; festival email templates</td><td><code>offers</code></td></tr>
+        <tr><td><code>enquiries.html</code></td><td>Website contact form leads inbox (mirrored to Mail Hub Inbox)</td><td><code>enquiries</code></td></tr>
+        <tr><td><code>live-dashboard.html</code></td><td>5s auto-refresh live users, active RMAs &amp; registrations monitor</td><td>Admin</td></tr>
+        <tr><td><code>security.html</code></td><td>2FA TOTP, Passkeys, Device/OS/Model/Location Audit Logs &amp; Admin-Reviewed Reset Queue</td><td>Authenticated / Public request</td></tr>
+        <tr><td><code>db-console.html</code></td><td>Read-only redacted SQLite table inspector &amp; JSON backup export</td><td>Super Admin / <code>db_access</code></td></tr>
+        <tr><td><code>setup.html</code> &amp; <code>admin-settings.html</code></td><td>Domain, SMTP, Integrations, System Health &amp; Change Log Undo</td><td>Super Admin</td></tr>
+      </table>
+    </section>
+
+    <section class="doc-card">
+      <h2>3. Database Tables (SQLite WAL — /mnt/data/ap-enterprises/data/)</h2>
+      <p style="font-size:13px;line-height:1.6"><code>admins</code>, <code>users</code>, <code>refresh_tokens</code>, <code>otp_challenges</code>, <code>password_reset_otps</code>, <code>mfa_totp</code>, <code>webauthn_credentials</code>, <code>security_challenges</code>, <code>security_audit_logs</code> (w/ <code>device_os</code>, <code>device_model</code>, <code>browser</code>, <code>location</code>), <code>security_reset_requests</code>, <code>login_lockouts</code>, <code>admin_change_logs</code>, <code>rmas</code>, <code>clients</code>, <code>contacts</code>, <code>site_store</code>, <code>domain_mailboxes</code>, <code>sent_emails</code> (w/ <code>folder</code>, <code>starred</code>, <code>body_html</code>), <code>cms_pages</code>, <code>social_posts</code>.</p>
+    </section>
+
+    <section class="doc-card">
+      <h2>4. Domain Email Sending (Why Personal Gmail Shows &amp; How to Fix Permanently)</h2>
+      <ul style="font-size:13px;line-height:1.7">
+        <li>If SMTP host is <code>smtp.gmail.com</code>, Google often rewrites the visible sender to the authenticated Gmail account.</li>
+        <li><strong>Fix Option A (Recommended Free):</strong> Sign up for <strong>Zoho Mail Free</strong> (5 custom mailboxes on your domain), add MX + SPF + DKIM from <code>mail-hub.html</code> → Domain &amp; DNS, and set <code>SMTP_HOST=smtp.zoho.in</code> (port <code>465</code>).</li>
+        <li><strong>Fix Option B:</strong> In Gmail → Settings → Accounts → <em>Send mail as</em>, verify your domain address (<code>info@yourdomain</code>).</li>
+        <li><strong>Simple Emails:</strong> Mail Hub defaults to clean plain/rich-formatted emails (no heavy banner template) with Font/Size/Bold/Italic/List/Color toolbar.</li>
+      </ul>
+    </section>
+
+    <section class="doc-card">
+      <h2>5. Security &amp; Recovery Flow (Zero Bypass)</h2>
+      <ul style="font-size:13px;line-height:1.7">
+        <li>Password hashing uses Node <code>scrypt</code> (per-user salt) + timing-safe comparison.</li>
+        <li>Every admin API strictly validates <code>hasAdminPerm(auth, perm)</code> server-side.</li>
+        <li>Login audit logs capture IP, Geo Location (cached <code>ipwho.is</code>), OS, Browser &amp; Device/Model.</li>
+        <li><strong>Forgot Password / Lost 2FA:</strong> User submits request on <code>security.html</code> → Super Admin receives alert email &amp; manually approves/rejects → 30-minute one-time <code>REC-...</code> token emailed → user completes reset &amp; all old sessions are revoked.</li>
+      </ul>
+    </section>
+
+    <section class="doc-card">
+      <h2>6. Operations &amp; Troubleshooting Playbook (Rocky Linux 9.9 VM)</h2>
+      <pre class="doc-pre"># Update & restart production app
+cd /opt/ap-enterprises && git pull origin main && sudo systemctl restart ap-enterprises
+
+# Check service status & logs
+sudo systemctl status ap-enterprises nginx redis --no-pager
+sudo journalctl -u ap-enterprises -n 80 --no-pager
+
+# Check health endpoint & memory/disk
+curl -s http://127.0.0.1:8080/api/health/ready
+free -h && df -h / /mnt/data
+
+# Common Issues:
+# 1) Logout button / old JS cached → Hard refresh Ctrl+Shift+R (cache buster bumped every deploy)
+# 2) 502 Bad Gateway → Check journalctl -u ap-enterprises (port 8080) & restart service
+# 3) Mail 535 error → Use App Password (16 chars) or domain SMTP password, no spaces
+# 4) SSL cert renewal → sudo certbot renew --dry-run
+# 5) DB backup → Download JSON from db-console.html OR copy /mnt/data/ap-enterprises/data/</pre>
+    </section>
+  </main>
+  <script src="./auth.js?v=20261227v21" defer></script>
+  <script src="./quick-nav.js?v=20261227v21" defer></script>
+  <script src="./page-common.js?v=20261227v21" defer></script>
+  <script>document.addEventListener('DOMContentLoaded', () => window.APPage?.renderNav('architecture-docs.html'));</script>
+</body>
+</html>

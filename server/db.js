@@ -251,6 +251,41 @@ db.exec(`
     updated_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
   CREATE INDEX IF NOT EXISTS idx_cms_pages_status ON cms_pages(status);
+
+  CREATE TABLE IF NOT EXISTS social_posts (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    title TEXT NOT NULL,
+    caption TEXT NOT NULL DEFAULT '',
+    media_type TEXT NOT NULL DEFAULT 'card' CHECK(media_type IN ('video','image','card')),
+    media_url TEXT NOT NULL DEFAULT '',
+    gradient_css TEXT NOT NULL DEFAULT 'linear-gradient(160deg,#0f172a 0%,#0369a1 55%,#7c3aed 100%)',
+    cta_label TEXT NOT NULL DEFAULT 'Open Feature',
+    cta_url TEXT NOT NULL DEFAULT './rma.html',
+    tags TEXT NOT NULL DEFAULT '',
+    likes INTEGER NOT NULL DEFAULT 0,
+    author TEXT NOT NULL DEFAULT 'A.P. Enterprises',
+    active INTEGER NOT NULL DEFAULT 1,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+
+  CREATE TABLE IF NOT EXISTS security_reset_requests (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    identifier TEXT NOT NULL,
+    email TEXT NOT NULL DEFAULT '',
+    request_type TEXT NOT NULL DEFAULT 'password' CHECK(request_type IN ('password','2fa','passkey','locked')),
+    reason TEXT NOT NULL DEFAULT '',
+    status TEXT NOT NULL DEFAULT 'pending' CHECK(status IN ('pending','approved','rejected','completed')),
+    admin_reply TEXT NOT NULL DEFAULT '',
+    review_token_hash TEXT NOT NULL DEFAULT '',
+    token_expires_at INTEGER NOT NULL DEFAULT 0,
+    ip TEXT NOT NULL DEFAULT '',
+    device_info TEXT NOT NULL DEFAULT '',
+    location TEXT NOT NULL DEFAULT '',
+    reviewed_by TEXT NOT NULL DEFAULT '',
+    reviewed_at TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  );
+  CREATE INDEX IF NOT EXISTS idx_sec_reset_status ON security_reset_requests(status, id DESC);
 `);
 
 // Safe additive migrations for existing databases
@@ -264,6 +299,16 @@ ensureColumn('admins', 'email', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('admins', 'permissions_json', `TEXT NOT NULL DEFAULT '["rma","site_content","clients","offers","enquiries"]'`);
 ensureColumn('admins', 'must_change_password', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('admins', 'first_login_done', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('sent_emails', 'folder', "TEXT NOT NULL DEFAULT 'sent'");
+ensureColumn('sent_emails', 'starred', 'INTEGER NOT NULL DEFAULT 0');
+ensureColumn('sent_emails', 'body_html', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('sent_emails', 'body_text', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('sent_emails', 'is_read', 'INTEGER NOT NULL DEFAULT 1');
+ensureColumn('sent_emails', 'bcc_address', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('security_audit_logs', 'device_os', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('security_audit_logs', 'device_model', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('security_audit_logs', 'browser', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('security_audit_logs', 'location', "TEXT NOT NULL DEFAULT ''");
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);

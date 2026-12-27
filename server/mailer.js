@@ -200,7 +200,9 @@ async function sendSmtpMail(smtpConfig, { to, cc, bcc, fromName, fromEmail, subj
   const overrideAddr = fromEmail && isValidEmail(fromEmail) ? extractEmail(fromEmail) : '';
   const configFromAddr = isValidEmail(smtpConfig.fromEmail) ? extractEmail(smtpConfig.fromEmail) : authAddr;
   const senderAddr = overrideAddr || configFromAddr || authAddr;
-  const envelopeFrom = (smtpConfig.host || '').includes('gmail.com') && authAddr ? authAddr : senderAddr;
+  const isGmailRelay = /gmail\.com$/i.test(smtpConfig.host || '');
+  // On non-Gmail relays (Zoho/Brevo/Resend/Hostinger/custom domain SMTP), use the domain address as envelope MAIL FROM
+  const envelopeFrom = isGmailRelay && authAddr ? authAddr : senderAddr;
   const displayLabel = sanitizeHeader(fromName || 'A.P. Enterprises').replace(/["<>]/g, '');
   const fromHeader = !overrideAddr && smtpConfig.fromEmail && smtpConfig.fromEmail.includes('<')
     ? sanitizeHeader(smtpConfig.fromEmail)

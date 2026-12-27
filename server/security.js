@@ -401,27 +401,128 @@ function verifyAuthenticationResponse({ response, expectedChallenge, expectedRpI
   return { ok: true, newCounter: authData.signCount };
 }
 
-// ── Audit Logging & Persistent Failed-Login Lockout ──
-function logSecurityEvent(db, { event, actorId = '', actorType = '', ip = '', userAgent = '', detail = '' }) {
+// ── Audit Logging, Device/OS/Model Parser, GeoIP & Persistent Lockout ──
+function parseDeviceInfo(uaRaw, modelHint = '') {
+  const ua = String(uaRaw || '');
+  const cleanHint = String(modelHint || '').replace(/["']/g, '').trim();
+  let os = 'Unknown OS';
+  let deviceModel = cleanHint || '';
+  let browser = 'Browser';
+
+  if (/iPhone/i.test(ua)) {
+    os = 'iOS';
+    if (!deviceModel) deviceModel = 'iPhone';
+  } else if (/iPad/i.test(ua)) {
+    os = 'iPadOS';
+    if (!deviceModel) deviceModel = 'iPad';
+  } else if (/Android/i.test(ua)) {
+    const v = ua.match(/Android\s([\d.]+)/i);
+    os = v ? `Android ${v[1]}` : 'Android';
+    if (!deviceModel) {
+      const m = ua.match(/;\s*([^;()]+?)\s*Build\//i);
+      if (m) deviceModel = m[1].trim();
+      else deviceModel = 'Android Phone';
+    }
+  } else if (/Windows NT 10\.0/i.test(ua)) {
+    os = 'Windows 10/11';
+    if (!deviceModel) deviceModel = 'Windows PC';
+  } else if (/Windows/i.test(ua)) {
+    os = 'Windows';
+    if (!deviceModel) deviceModel = 'Windows PC';
+  } else if (/CrOS/i.test(ua)) {
+    os = 'ChromeOS';
+    if (!deviceModel) deviceModel = 'Chromebook';
+  } else if (/Mac OS X/i.test(ua)) {
+    os = 'macOS';
+    if (!deviceModel) deviceModel = 'Mac';
+  } else if (/Ubuntu|Fedora|Rocky|Debian|Linux/i.test(ua)) {
+    const distro = ua.match(/(Ubuntu|Fedora|Rocky|Debian)/i);
+    os = distro ? `Linux (${distro[1]})` : 'Linux';
+    if (!deviceModel) deviceModel = 'Linux Desktop';
+  }
+
+  if (/Edg\//i.test(ua)) browser = 'Edge';
+  else if (/OPR\/|Opera/i.test(ua)) browser = 'Opera';
+  else if (/SamsungBrowser/i.test(ua)) browser = 'Samsung Internet';
+  else if (/Chrome\//i.test(ua) && !/Chromium/i.test(ua)) browser = 'Chrome';
+  else if (/Firefox\//i.test(ua)) browser = 'Firefox';
+  else if (/Safari\//i.test(ua)) browser = 'Safari';
+  else if (/curl|node|fetch|Postman/i.test(ua)) browser = 'API Client';
+
+  const ver = ua.match(/Chrome\/(\d+)|Firefox\/(\d+)|Version\/(\d+)/i);
+  const vNum = ver ? (ver[1] || ver[2] || ver[3]) : '';
+  return {
+    os,
+    deviceModel: deviceModel.slice(0, 60) || os,
+    browser: vNum ? `${browser} ${vNum}` : browser
+  };
+}
+
+const geoCache = new Map();
+function isPrivateIp(ip) {
+  const s = String(ip || '').replace(/^::ffff:/, '').trim();
+  if (!s || s === 'unknown' || s === '::1' || s === '127.0.0.1' || s === 'localhost') return true;
+  if (/^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(s)) return true;
+  return false;
+}
+
+async function lookupIpLocation(ip) {
+  const clean = String(ip || '').replace(/^::ffff:/, '').split(',')[0].trim();
+  if (isPrivateIp(clean)) return 'Local / Private Network';
+  const hit = geoCache.get(clean);
+  if (hit && Date.now() - hit.ts < 6 * 60 * 60 * 1000) return hit.label;
   try {
-    db.prepare(`
-      INSERT INTO security_audit_logs (event, actor_id, actor_type, ip, user_agent, detail)
-      VALUES (?, ?, ?, ?, ?, ?)
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => ctrl.abort(), 1600);
+    const res = await fetch(`https://ipwho.is/${encodeURIComponent(clean)}?fields=success,city,region,country,connection`, { signal: ctrl.signal });
+    clearTimeout(timer);
+    if (res.ok) {
+      const d = await res.json();
+      if (d && d.success) {
+        const label = [d.city, d.region, d.country].filter(Boolean).join(', ') || 'Unknown Location';
+        geoCache.set(clean, { label, ts: Date.now() });
+        if (geoCache.size > 500) geoCache.delete(geoCache.keys().next().value);
+        return label;
+      }
+    }
+  } catch {}
+  return 'Unknown Location';
+}
+
+function logSecurityEvent(db, { event, actorId = '', actorType = '', ip = '', userAgent = '', modelHint = '', location = '', detail = '' }) {
+  try {
+    const dev = parseDeviceInfo(userAgent, modelHint);
+    const safeLoc = String(location || (isPrivateIp(ip) ? 'Local / Private Network' : '')).slice(0, 120);
+    const info = db.prepare(`
+      INSERT INTO security_audit_logs (event, actor_id, actor_type, ip, user_agent, detail, device_os, device_model, browser, location)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
     `).run(
-      String(event).slice(0, 64),
-      String(actorId).slice(0, 64),
-      String(actorType).slice(0, 16),
-      String(ip).slice(0, 64),
-      String(userAgent).slice(0, 180),
-      String(detail).slice(0, 260)
+      String(event),
+      String(actorId),
+      String(actorType),
+      String(ip).slice(0, 80),
+      String(userAgent).slice(0, 220),
+      String(detail).slice(0, 300),
+      dev.os,
+      dev.deviceModel,
+      dev.browser,
+      safeLoc
     );
+    const rowId = Number(info.lastInsertRowid || 0);
+    if (rowId && !safeLoc && ip && !isPrivateIp(ip)) {
+      lookupIpLocation(ip).then((loc) => {
+        try {
+          if (loc) db.prepare('UPDATE security_audit_logs SET location = ? WHERE id = ?').run(loc.slice(0, 120), rowId);
+        } catch {}
+      }).catch(() => {});
+    }
   } catch {}
 }
 
 function getRecentAuditLogs(db, actorId, actorType, limit = 25) {
   try {
     return db.prepare(`
-      SELECT id, event, ip, detail, created_at
+      SELECT id, event, ip, detail, device_os, device_model, browser, location, created_at
       FROM security_audit_logs
       WHERE actor_id = ? AND actor_type = ?
       ORDER BY id DESC
@@ -477,6 +578,8 @@ module.exports = {
   coseToSpkiPem,
   verifyRegistrationResponse,
   verifyAuthenticationResponse,
+  parseDeviceInfo,
+  lookupIpLocation,
   logSecurityEvent,
   getRecentAuditLogs,
   checkAccountLockout,

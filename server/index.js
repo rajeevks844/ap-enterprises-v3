@@ -33,6 +33,8 @@ const {
   bufToBase64Url,
   verifyRegistrationResponse,
   verifyAuthenticationResponse,
+  parseDeviceInfo,
+  lookupIpLocation,
   logSecurityEvent,
   getRecentAuditLogs,
   checkAccountLockout,
@@ -952,16 +954,33 @@ async function handleApi(req, res, urlObj) {
     const mailCfg = getMailHubConfig();
     const ints = getStore('integrations', {});
     const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    const isGmailRelay = Boolean(smtpCfg && /gmail\.com$/i.test(smtpCfg.host || ''));
     const mailboxes = db.prepare('SELECT * FROM domain_mailboxes ORDER BY active DESC, id ASC').all();
-    const sent = db.prepare('SELECT * FROM sent_emails ORDER BY id DESC LIMIT 60').all();
+    const folderFilter = String(urlObj.searchParams.get('folder') || 'sent').toLowerCase();
+    const sent = folderFilter === 'all'
+      ? db.prepare("SELECT * FROM sent_emails WHERE folder NOT IN ('trash','spam') ORDER BY id DESC LIMIT 100").all()
+      : folderFilter === 'starred'
+        ? db.prepare("SELECT * FROM sent_emails WHERE starred = 1 AND folder != 'trash' ORDER BY id DESC LIMIT 100").all()
+        : db.prepare('SELECT * FROM sent_emails WHERE folder = ? ORDER BY id DESC LIMIT 100').all(folderFilter);
+    const countRows = db.prepare('SELECT folder, COUNT(*) AS c FROM sent_emails GROUP BY folder').all();
+    const folderCounts = { inbox: 0, sent: 0, drafts: 0, archive: 0, spam: 0, trash: 0, all: 0, starred: 0 };
+    for (const r of countRows) {
+      const f = String(r.folder || 'sent');
+      folderCounts[f] = Number(r.c || 0);
+      if (f !== 'trash' && f !== 'spam') folderCounts.all += Number(r.c || 0);
+    }
+    folderCounts.starred = Number(db.prepare("SELECT COUNT(*) AS c FROM sent_emails WHERE starred = 1 AND folder != 'trash'").get()?.c || 0);
+    const defaultFrom = mailboxes.find((x) => x.active)?.address || `info@${mailCfg.domain}`;
     return sendJson(res, 200, {
       ok: true,
       config: mailCfg,
       smtpReady: Boolean(smtpCfg),
       smtpHost: smtpCfg ? `${smtpCfg.host}:${smtpCfg.port}` : '',
-      smtpUser: smtpCfg ? smtpCfg.user : '',
+      isGmailRelay,
+      defaultFrom,
       dnsRecords: buildMailDnsRecords(mailCfg),
       mailboxes,
+      folderCounts,
       sent
     });
   }
@@ -1101,33 +1120,49 @@ async function handleApi(req, res, urlObj) {
     }
     const ints = getStore('integrations', {});
     const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
-    if (!smtpCfg) return sendJson(res, 503, { error: 'SMTP is not configured yet. Configure SMTP in Setup & Health first.' });
+    if (!smtpCfg) return sendJson(res, 503, { error: 'SMTP is not configured yet. Configure Domain SMTP in Settings first.' });
     const body = await readJsonBody(req);
     const to = String(body.to || '').trim();
     const cc = String(body.cc || '').trim();
     const bcc = String(body.bcc || '').trim();
     const subject = String(body.subject || '').trim();
     const message = String(body.message || '').trim();
-    const fromAddress = String(body.fromAddress || smtpCfg.fromEmail || smtpCfg.user).trim().toLowerCase();
+    const rawHtml = String(body.bodyHtml || '').trim();
+    const useBrandedTemplate = Boolean(body.useBrandedTemplate);
     const mailCfg = getMailHubConfig();
+    const defaultDomainMb = db.prepare('SELECT address, display_name FROM domain_mailboxes WHERE active = 1 ORDER BY id ASC LIMIT 1').get();
+    const fallbackDomainAddr = defaultDomainMb ? defaultDomainMb.address : `info@${mailCfg.domain}`;
+    const fromAddress = String(body.fromAddress || fallbackDomainAddr).trim().toLowerCase();
     const mbRow = db.prepare('SELECT * FROM domain_mailboxes WHERE LOWER(address) = ? AND active = 1').get(fromAddress);
     const fromName = String(body.fromName || (mbRow ? mbRow.display_name : mailCfg.brandName) || 'A.P. Enterprises').trim();
-    if (!to || !subject || !message) {
+    if (!to || !subject || (!message && !rawHtml)) {
       return sendJson(res, 400, { error: 'Recipient (To), Subject, and Message are required.' });
     }
-    const fullText = mailCfg.signature ? `${message}\n\n--\n${mailCfg.signature}` : message;
-    const html = renderBrandedEmailHtml({
-      badge: fromName.toUpperCase(),
-      headline: subject,
-      highlight: `FROM: ${fromAddress}`,
-      accent: '#0284c7',
-      accent2: '#0f172a',
-      gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
-      greeting: '',
-      paragraphs: fullText.split(/\n{2,}/).map((p) => escapeHtml(p).replace(/\n/g, '<br>')),
-      ctaLabel: `Visit ${mailCfg.domain}`,
-      ctaUrl: SITE_URL
-    });
+    // Strip dangerous script/event handlers from rich-editor HTML safely
+    const sanitizeMailHtml = (h) => String(h || '')
+      .replace(/<script[\s\S]*?<\/script>/gi, '')
+      .replace(/<iframe[\s\S]*?<\/iframe>/gi, '')
+      .replace(/\son\w+\s*=\s*("[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+      .replace(/javascript:/gi, '');
+    const sigText = mailCfg.signature ? `\n\n--\n${mailCfg.signature}` : '';
+    const sigHtml = mailCfg.signature ? `<br><br><div style="color:#475569;font-size:13px;border-top:1px solid #e2e8f0;padding-top:8px;">${escapeHtml(mailCfg.signature).replace(/\n/g, '<br>')}</div>` : '';
+    const plainBase = message || rawHtml.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+    const fullText = `${plainBase}${sigText}`;
+    // Default = CLEAN, SIMPLE Gmail-style email (NO heavy UI card wrapper!)
+    const html = useBrandedTemplate
+      ? renderBrandedEmailHtml({
+          badge: fromName.toUpperCase(),
+          headline: subject,
+          highlight: `FROM: ${fromAddress}`,
+          accent: '#0284c7',
+          accent2: '#0f172a',
+          gradCss: 'linear-gradient(135deg,#0f172a 0%,#0369a1 100%)',
+          greeting: '',
+          paragraphs: fullText.split(/\n{2,}/).map((para) => escapeHtml(para).replace(/\n/g, '<br>')),
+          ctaLabel: `Visit ${mailCfg.domain}`,
+          ctaUrl: SITE_URL
+        })
+      : `<div style="font-family:Arial,Helvetica,sans-serif;font-size:14.5px;line-height:1.6;color:#111827;">${rawHtml ? sanitizeMailHtml(rawHtml) : escapeHtml(plainBase).replace(/\n/g, '<br>')}${sigHtml}</div>`;
     try {
       await sendSmtpMail(smtpCfg, {
         to,
@@ -1140,18 +1175,68 @@ async function handleApi(req, res, urlObj) {
         text: fullText,
         html
       });
+      if (body.draftId) {
+        db.prepare('DELETE FROM sent_emails WHERE id = ? AND folder = \'drafts\'').run(Number(body.draftId));
+      }
       db.prepare(`
-        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, subject, body_preview, status, error_text, sent_by)
-        VALUES (?, ?, ?, ?, ?, ?, 'sent', '', ?)
-      `).run(fromAddress, fromName, to, cc, subject, message.slice(0, 200), auth.adminId || auth.sub);
-      return sendJson(res, 200, { ok: true, message: `Email sent from ${fromAddress} to ${to}!` });
+        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, bcc_address, subject, body_preview, body_html, body_text, folder, is_read, status, error_text, sent_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', 1, 'sent', '', ?)
+      `).run(fromAddress, fromName, to, cc, bcc, subject, plainBase.slice(0, 200), html.slice(0, 20000), plainBase.slice(0, 20000), auth.adminId || auth.sub);
+      const isGmailRelay = /gmail\.com$/i.test(smtpCfg.host || '');
+      const tip = isGmailRelay ? ' (Note: Gmail SMTP may display relay email unless domain SMTP / Gmail "Send mail as" is enabled.)' : '';
+      return sendJson(res, 200, { ok: true, message: `Simple mail sent from ${fromAddress} to ${to}!${tip}` });
     } catch (err) {
       db.prepare(`
-        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, subject, body_preview, status, error_text, sent_by)
-        VALUES (?, ?, ?, ?, ?, ?, 'failed', ?, ?)
-      `).run(fromAddress, fromName, to, cc, subject, message.slice(0, 200), err.message.slice(0, 240), auth.adminId || auth.sub);
+        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, bcc_address, subject, body_preview, body_html, body_text, folder, is_read, status, error_text, sent_by)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'sent', 1, 'failed', ?, ?)
+      `).run(fromAddress, fromName, to, cc, bcc, subject, plainBase.slice(0, 200), html.slice(0, 20000), plainBase.slice(0, 20000), err.message.slice(0, 240), auth.adminId || auth.sub);
       return sendJson(res, 502, { error: `Failed to send email: ${err.message}` });
     }
+  }
+
+  if (m === 'POST' && p === '/api/mail/drafts') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    const body = await readJsonBody(req);
+    const mailCfg = getMailHubConfig();
+    const fromAddress = String(body.fromAddress || `info@${mailCfg.domain}`).trim().toLowerCase();
+    const subject = String(body.subject || '(No Subject)').trim().slice(0, 180);
+    const bodyText = String(body.message || '').slice(0, 20000);
+    const bodyHtml = String(body.bodyHtml || '').slice(0, 20000);
+    const info = db.prepare(`
+      INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, bcc_address, subject, body_preview, body_html, body_text, folder, is_read, status, error_text, sent_by)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'drafts', 1, 'draft', '', ?)
+    `).run(fromAddress, String(body.fromName || mailCfg.brandName), String(body.to || ''), String(body.cc || ''), String(body.bcc || ''), subject, bodyText.slice(0, 200), bodyHtml, bodyText, auth.adminId || auth.sub);
+    return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Draft saved!' });
+  }
+
+  const mailMsgMatch = p.match(/^\/api\/mail\/messages\/(\d+)$/);
+  if (m === 'PATCH' && mailMsgMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    const id = Number(mailMsgMatch[1]);
+    const existing = db.prepare('SELECT * FROM sent_emails WHERE id = ?').get(id);
+    if (!existing) return sendJson(res, 404, { error: 'Message not found.' });
+    const body = await readJsonBody(req);
+    const allowedFolders = ['inbox', 'sent', 'drafts', 'archive', 'spam', 'trash'];
+    const folder = body.folder && allowedFolders.includes(String(body.folder).toLowerCase()) ? String(body.folder).toLowerCase() : existing.folder;
+    const starred = body.starred !== undefined ? (body.starred ? 1 : 0) : existing.starred;
+    const isRead = body.isRead !== undefined ? (body.isRead ? 1 : 0) : existing.is_read;
+    db.prepare('UPDATE sent_emails SET folder = ?, starred = ?, is_read = ? WHERE id = ?').run(folder, starred, isRead, id);
+    return sendJson(res, 200, { ok: true, message: `Updated (${folder})` });
+  }
+  if (m === 'DELETE' && mailMsgMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'mail')) return sendJson(res, 403, { error: 'Domain Mail permission required.' });
+    const id = Number(mailMsgMatch[1]);
+    const existing = db.prepare('SELECT folder FROM sent_emails WHERE id = ?').get(id);
+    if (!existing) return sendJson(res, 404, { error: 'Message not found.' });
+    if (existing.folder === 'trash') {
+      db.prepare('DELETE FROM sent_emails WHERE id = ?').run(id);
+      return sendJson(res, 200, { ok: true, message: 'Permanently deleted.' });
+    }
+    db.prepare("UPDATE sent_emails SET folder = 'trash' WHERE id = ?").run(id);
+    return sendJson(res, 200, { ok: true, message: 'Moved to Trash.' });
   }
 
   if (m === 'POST' && p === '/api/mail/dns-check') {
@@ -1175,6 +1260,200 @@ async function handleApi(req, res, urlObj) {
       out.dmarc = dTxts.map((parts) => parts.join('')).filter((t) => /^v=DMARC1/i.test(t));
     } catch {}
     return sendJson(res, 200, { ok: true, ...out });
+  }
+
+  // ── INSTAGRAM-STYLE APP SHOWCASE REELS & POSTS FEED ──
+  function ensureSeedSocialPosts() {
+    const cnt = Number(db.prepare('SELECT COUNT(*) AS c FROM social_posts').get()?.c || 0);
+    if (cnt > 0) return;
+    const ins = db.prepare(`
+      INSERT INTO social_posts (title, caption, media_type, media_url, gradient_css, cta_label, cta_url, tags, likes, author)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `);
+    const seeds = [
+      ['📦 Live RMA Tracking', 'Scan QR/barcode or enter your RMA ID to track repairs step-by-step from Received → Diagnosed → Repairing → Ready → Delivered.', 'card', '', 'linear-gradient(160deg,#0f172a 0%,#0369a1 55%,#0284c7 100%)', 'Track RMA', './rma.html#track', '#RMA #LiveTracking #APEnterprises', 42, 'A.P. Enterprises'],
+      ['🏢 Multi-Device Bulk Receiving', 'Corporate clients like Vani Infra can drop 5–20 Cisco switches, routers or laptops at once — instant auto PDF slip & email sent!', 'card', '', 'linear-gradient(160deg,#064e3b 0%,#047857 50%,#0284c7 100%)', 'Open RMA Portal', './rma.html#account', '#Cisco #BulkRMA #EnterpriseIT', 36, 'A.P. Enterprises'],
+      ['🤖 24/7 AI IT Assistant', 'Ask questions in Hindi or English about switch repair, CCTV AMC, warranty, pricing & pickup across Delhi NCR — instant smart replies.', 'card', '', 'linear-gradient(160deg,#1e1b4b 0%,#4f46e5 55%,#0ea5e9 100%)', 'Try AI Assistant', './index.html#home', '#AI #HindiSupport #SmartIT', 58, 'A.P. Enterprises'],
+      ['📧 Custom Domain Mail Hub', 'Send clean Gmail-style emails from info@, sales@, support@ & rma@ on your own domain with Inbox, Archive, Spam & Drafts.', 'card', '', 'linear-gradient(160deg,#3b0764 0%,#9333ea 55%,#ec4899 100%)', 'Domain Mail', './mail-hub.html', '#DomainMail #BusinessEmail #Tech', 29, 'A.P. Enterprises'],
+      ['🛡️ Enterprise Security Center', 'TOTP 2FA Authenticator, Passkeys (Face ID / Fingerprint), Device & Location login audit logs + Admin-reviewed recovery.', 'card', '', 'linear-gradient(160deg,#0f172a 0%,#b91c1c 55%,#f59e0b 100%)', 'Security Center', './security.html', '#Security #2FA #Passkeys', 31, 'A.P. Enterprises']
+    ];
+    for (const s of seeds) ins.run(...s);
+  }
+
+  if (m === 'GET' && p === '/api/social/posts') {
+    ensureSeedSocialPosts();
+    const rows = db.prepare('SELECT * FROM social_posts WHERE active = 1 ORDER BY id DESC LIMIT 60').all();
+    return sendJson(res, 200, { ok: true, posts: rows });
+  }
+  if (m === 'POST' && p === '/api/social/posts') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !['superadmin', 'subadmin'].includes(auth.role) || !hasAdminPerm(auth, 'site_content')) {
+      return sendJson(res, 403, { error: 'Site Content permission required to publish reels/posts.' });
+    }
+    const body = await readJsonBody(req);
+    const title = String(body.title || '').trim().slice(0, 100);
+    const caption = String(body.caption || '').trim().slice(0, 500);
+    const mediaType = ['video', 'image', 'card'].includes(body.mediaType) ? body.mediaType : 'card';
+    const mediaUrl = String(body.mediaUrl || '').trim().slice(0, 600);
+    if (mediaUrl && !/^https?:\/\//i.test(mediaUrl) && !mediaUrl.startsWith('/')) {
+      return sendJson(res, 400, { error: 'Media URL must start with https://, http://, or /' });
+    }
+    if (!title) return sendJson(res, 400, { error: 'Post title is required.' });
+    const info = db.prepare(`
+      INSERT INTO social_posts (title, caption, media_type, media_url, gradient_css, cta_label, cta_url, tags, author)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+    `).run(
+      title, caption, mediaType, mediaUrl,
+      String(body.gradientCss || 'linear-gradient(160deg,#0f172a 0%,#0369a1 55%,#7c3aed 100%)').slice(0, 200),
+      String(body.ctaLabel || 'Explore').slice(0, 40),
+      String(body.ctaUrl || './index.html#home').slice(0, 200),
+      String(body.tags || '').slice(0, 160),
+      String(auth.label || 'A.P. Enterprises').slice(0, 60)
+    );
+    return sendJson(res, 201, { ok: true, post: db.prepare('SELECT * FROM social_posts WHERE id = ?').get(Number(info.lastInsertRowid)) });
+  }
+  const socialLikeMatch = p.match(/^\/api\/social\/posts\/(\d+)\/like$/);
+  if (m === 'POST' && socialLikeMatch) {
+    const id = Number(socialLikeMatch[1]);
+    db.prepare('UPDATE social_posts SET likes = likes + 1 WHERE id = ?').run(id);
+    const row = db.prepare('SELECT likes FROM social_posts WHERE id = ?').get(id);
+    return sendJson(res, 200, { ok: true, likes: Number(row?.likes || 0) });
+  }
+  const socialDelMatch = p.match(/^\/api\/social\/posts\/(\d+)$/);
+  if (m === 'DELETE' && socialDelMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'site_content')) return sendJson(res, 403, { error: 'Site Content permission required.' });
+    db.prepare('DELETE FROM social_posts WHERE id = ?').run(Number(socialDelMatch[1]));
+    return sendJson(res, 200, { ok: true });
+  }
+
+  // ── ADMIN-REVIEWED SECURITY & PASSWORD RESET REQUESTS (NO INSTANT BYPASS!) ──
+  if (m === 'POST' && p === '/api/security/reset-request') {
+    if (isRateLimited(`secrst:${ip}`, 4, 10 * 60_000)) {
+      return sendJson(res, 429, { error: 'Too many recovery requests. Please wait 10 minutes.' });
+    }
+    const body = await readJsonBody(req);
+    const identifier = String(body.identifier || '').trim().slice(0, 120);
+    const email = String(body.email || '').trim().toLowerCase().slice(0, 120);
+    const requestType = ['password', '2fa', 'passkey', 'locked'].includes(body.requestType) ? body.requestType : 'password';
+    const reason = String(body.reason || '').trim().slice(0, 400);
+    if (!identifier || !isValidEmail(email) || reason.length < 6) {
+      return sendJson(res, 400, { error: 'Enter your User/Admin ID, valid email, and brief reason (6+ chars).' });
+    }
+    const dev = parseDeviceInfo(uaOf(req), req.headers['sec-ch-ua-model'] || '');
+    const devLabel = `${dev.deviceModel} (${dev.os}, ${dev.browser})`;
+    const info = db.prepare(`
+      INSERT INTO security_reset_requests (identifier, email, request_type, reason, status, ip, device_info, location)
+      VALUES (?, ?, ?, ?, 'pending', ?, ?, '')
+    `).run(identifier, email, requestType, reason, ip, devLabel);
+    const reqId = Number(info.lastInsertRowid);
+    lookupIpLocation(ip).then((loc) => {
+      try { db.prepare('UPDATE security_reset_requests SET location = ? WHERE id = ?').run(loc, reqId); } catch {}
+    }).catch(() => {});
+    logSecurityEvent(db, { event: 'security_reset_requested', actorId: identifier, actorType: 'request', ip, userAgent: uaOf(req), modelHint: req.headers['sec-ch-ua-model'] || '', detail: `Recovery request #${reqId} (${requestType})` });
+    // Email notification to admin for manual security review
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (smtpCfg && smtpCfg.adminEmail && isValidEmail(smtpCfg.adminEmail)) {
+      const mailCfg = getMailHubConfig();
+      sendSmtpMail(smtpCfg, {
+        to: smtpCfg.adminEmail,
+        fromEmail: `security@${mailCfg.domain}`,
+        fromName: `${mailCfg.brandName} Security`,
+        subject: `Security Review Needed: Reset Request #${reqId} (${requestType.toUpperCase()})`,
+        text: `New Security Reset Request #${reqId}\n\nAccount: ${identifier}\nEmail: ${email}\nType: ${requestType}\nReason: ${reason}\nIP: ${ip}\nDevice: ${devLabel}\n\nReview in Security Center: ${SITE_URL}/security.html\n(No reset happens until Super Admin manually approves!)`
+      }).catch(() => {});
+    }
+    return sendJson(res, 201, {
+      ok: true,
+      requestId: reqId,
+      message: `Request #${reqId} submitted for manual Admin security review. For your protection, nothing resets until approved.`
+    });
+  }
+
+  if (m === 'GET' && p === '/api/security/reset-requests') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required to review security reset requests.' });
+    }
+    const rows = db.prepare(`
+      SELECT id, identifier, email, request_type, reason, status, admin_reply, ip, device_info, location, reviewed_by, reviewed_at, created_at
+      FROM security_reset_requests ORDER BY CASE status WHEN 'pending' THEN 0 ELSE 1 END, id DESC LIMIT 60
+    `).all();
+    return sendJson(res, 200, { ok: true, requests: rows });
+  }
+
+  const secRevMatch = p.match(/^\/api\/security\/reset-requests\/(\d+)\/review$/);
+  if (m === 'POST' && secRevMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin access required.' });
+    }
+    const reqId = Number(secRevMatch[1]);
+    const row = db.prepare('SELECT * FROM security_reset_requests WHERE id = ?').get(reqId);
+    if (!row) return sendJson(res, 404, { error: 'Request not found.' });
+    const body = await readJsonBody(req);
+    const decision = body.decision === 'approve' ? 'approved' : 'rejected';
+    const reply = String(body.reply || '').trim().slice(0, 400);
+    let oneTimeToken = '';
+    if (decision === 'approved') {
+      oneTimeToken = `REC-${randomToken(12).toUpperCase()}`;
+      const exp = Date.now() + 30 * 60_000; // strict 30-min expiry
+      db.prepare("UPDATE security_reset_requests SET status = 'approved', admin_reply = ?, review_token_hash = ?, token_expires_at = ?, reviewed_by = ?, reviewed_at = datetime('now') WHERE id = ?")
+        .run(reply, sha256(oneTimeToken), exp, auth.adminId || auth.sub, reqId);
+    } else {
+      db.prepare("UPDATE security_reset_requests SET status = 'rejected', admin_reply = ?, review_token_hash = '', token_expires_at = 0, reviewed_by = ?, reviewed_at = datetime('now') WHERE id = ?")
+        .run(reply, auth.adminId || auth.sub, reqId);
+    }
+    logSecurityEvent(db, { event: `security_reset_${decision}`, actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Request #${reqId} for ${row.identifier}` });
+    const ints = getStore('integrations', {});
+    const smtpCfg = resolveSmtpConfig(ints.smtp, config.smtp);
+    if (smtpCfg && isValidEmail(row.email)) {
+      const mailCfg = getMailHubConfig();
+      const txt = decision === 'approved'
+        ? `Hello,\n\nYour security recovery request #${reqId} (${row.request_type}) has been reviewed and approved.\n\nOne-Time Recovery Code (valid 30 min): ${oneTimeToken}\nComplete reset at: ${SITE_URL}/security.html\n\nAdmin Note: ${reply || 'Please set a strong new password and re-enable 2FA.'}`
+        : `Hello,\n\nYour security recovery request #${reqId} could not be approved.\n\nAdmin Note: ${reply || 'Contact our office directly with identity proof.'}`;
+      sendSmtpMail(smtpCfg, {
+        to: row.email,
+        fromEmail: `security@${mailCfg.domain}`,
+        fromName: `${mailCfg.brandName} Security`,
+        subject: `Security Request #${reqId} — ${decision.toUpperCase()}`,
+        text: txt
+      }).catch(() => {});
+    }
+    return sendJson(res, 200, { ok: true, decision, oneTimeToken: oneTimeToken || undefined, message: `Request #${reqId} marked ${decision} & emailed to user.` });
+  }
+
+  if (m === 'POST' && p === '/api/security/reset-complete') {
+    if (isRateLimited(`seccomp:${ip}`, 5, 10 * 60_000)) {
+      return sendJson(res, 429, { error: 'Too many attempts. Wait 10 minutes.' });
+    }
+    const body = await readJsonBody(req);
+    const token = String(body.recoveryCode || '').trim().toUpperCase();
+    const newPassword = String(body.newPassword || '');
+    if (!token || newPassword.length < 8 || !/[A-Za-z]/.test(newPassword) || !/\d/.test(newPassword)) {
+      return sendJson(res, 400, { error: 'Valid recovery code and strong password (8+ chars, letters & numbers) required.' });
+    }
+    const row = db.prepare("SELECT * FROM security_reset_requests WHERE review_token_hash = ? AND status = 'approved'").get(sha256(token));
+    if (!row || !row.token_expires_at || Date.now() > row.token_expires_at) {
+      return sendJson(res, 400, { error: 'Invalid or expired recovery code.' });
+    }
+    const adm = db.prepare('SELECT admin_id FROM admins WHERE UPPER(admin_id) = ? OR LOWER(email) = ?').get(row.identifier.toUpperCase(), row.email.toLowerCase());
+    const usr = !adm ? db.prepare('SELECT user_id FROM users WHERE LOWER(email) = ? OR UPPER(user_id) = ?').get(row.email.toLowerCase(), row.identifier.toUpperCase()) : null;
+    if (adm) {
+      db.prepare("UPDATE admins SET password_hash = ?, must_change_password = 0, updated_at = datetime('now') WHERE admin_id = ?").run(hashPassword(newPassword), adm.admin_id);
+      if (row.request_type === '2fa') db.prepare("DELETE FROM mfa_totp WHERE subject_id = ? AND subject_type = 'admin'").run(adm.admin_id);
+      db.prepare("UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = 'admin'").run(adm.admin_id);
+    } else if (usr) {
+      db.prepare("UPDATE users SET password_hash = ?, updated_at = datetime('now') WHERE user_id = ?").run(hashPassword(newPassword), usr.user_id);
+      if (row.request_type === '2fa') db.prepare("DELETE FROM mfa_totp WHERE subject_id = ? AND subject_type = 'user'").run(usr.user_id);
+      db.prepare("UPDATE refresh_tokens SET revoked = 1 WHERE subject_id = ? AND subject_type = 'user'").run(usr.user_id);
+    } else {
+      return sendJson(res, 404, { error: 'Matching account not found.' });
+    }
+    db.prepare("UPDATE security_reset_requests SET status = 'completed', review_token_hash = '', token_expires_at = 0 WHERE id = ?").run(row.id);
+    logSecurityEvent(db, { event: 'security_reset_completed', actorId: row.identifier, actorType: adm ? 'admin' : 'user', ip, userAgent: uaOf(req), detail: `Completed approved recovery #${row.id}` });
+    return sendJson(res, 200, { ok: true, message: 'Password & security recovered! Please log in with your new password.' });
   }
 
   // ── VISUAL CMS / DRAG-AND-DROP PAGE BUILDER APIs ──
@@ -1570,6 +1849,21 @@ async function handleApi(req, res, urlObj) {
     const info = db.prepare(
       'INSERT INTO contacts (name, email, phone, service, message) VALUES (?, ?, ?, ?, ?)'
     ).run(name, email, phone, service, message);
+    try {
+      const mCfg = getMailHubConfig();
+      db.prepare(`
+        INSERT INTO sent_emails (from_address, from_name, to_address, cc_address, bcc_address, subject, body_preview, body_html, body_text, folder, is_read, status, error_text, sent_by)
+        VALUES (?, ?, ?, '', '', ?, ?, ?, ?, 'inbox', 0, 'received', '', 'website')
+      `).run(
+        email || `visitor@${mCfg.domain}`,
+        name,
+        `info@${mCfg.domain}`,
+        `New Enquiry: ${service} — ${name}`,
+        (message || `Phone: ${phone}`).slice(0, 200),
+        `<div style="font-family:Arial,sans-serif;line-height:1.6;"><strong>Name:</strong> ${escapeHtml(name)}<br><strong>Phone:</strong> ${escapeHtml(phone)}<br><strong>Email:</strong> ${escapeHtml(email || 'N/A')}<br><strong>Service:</strong> ${escapeHtml(service)}<br><br>${escapeHtml(message || '')}</div>`,
+        `Name: ${name}\nPhone: ${phone}\nEmail: ${email || 'N/A'}\nService: ${service}\n\n${message || ''}`
+      );
+    } catch {}
     const contactText = [
       `New Website Enquiry (#${info.lastInsertRowid})`,
       `Name: ${name}`,

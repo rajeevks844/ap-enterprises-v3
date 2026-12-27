@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="theme-color" content="#000000">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>App Showcase Reels &amp; Updates | A.P. Enterprises</title>
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; background: #000; color: #fff; font-family: 'Nunito', sans-serif; overflow: hidden; }
+    .rl-topbar {
+      position: fixed; top: 0; left: 0; right: 0; z-index: 40;
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 12px 16px; background: linear-gradient(180deg, rgba(0,0,0,.78) 0%, transparent 100%);
+    }
+    .rl-brand { font-family: 'Rajdhani', sans-serif; font-size: 21px; font-weight: 700; color: #fff; text-decoration: none; display: flex; align-items: center; gap: 8px; }
+    .rl-top-btn { background: rgba(255,255,255,.16); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.26); color: #fff; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none; font-family: inherit; }
+    .rl-feed {
+      height: 100vh; height: 100dvh; overflow-y: scroll; scroll-snap-type: y mandatory;
+      scrollbar-width: none; -webkit-overflow-scrolling: touch;
+    }
+    .rl-feed::-webkit-scrollbar { display: none; }
+    .rl-item {
+      height: 100vh; height: 100dvh; width: 100%; scroll-snap-align: start; scroll-snap-stop: always;
+      position: relative; display: flex; align-items: flex-end; justify-content: center;
+      overflow: hidden;
+    }
+    .rl-media { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+    .rl-card-art {
+      position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+      padding: 40px 28px 140px; text-align: center;
+    }
+    .rl-card-art .rl-big-icon {
+      width: 96px; height: 96px; border-radius: 28px; display: flex; align-items: center; justify-content: center;
+      font-size: 46px; background: rgba(255,255,255,.14); border: 1px solid rgba(255,255,255,.28);
+      backdrop-filter: blur(10px); margin-bottom: 18px; animation: rlFloat 3.4s ease-in-out infinite;
+      box-shadow: 0 20px 50px rgba(0,0,0,.35);
+    }
+    @keyframes rlFloat { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-10px); } }
+    .rl-card-art h2 { font-family: 'Rajdhani', sans-serif; font-size: clamp(28px, 6vw, 42px); line-height: 1.1; margin-bottom: 10px; max-width: 520px; }
+    .rl-card-art p { font-size: clamp(14px, 3vw, 16px); opacity: .92; max-width: 460px; line-height: 1.55; }
+    .rl-scrim { position: absolute; left: 0; right: 0; bottom: 0; height: 42%; background: linear-gradient(0deg, rgba(0,0,0,.85) 0%, transparent 100%); pointer-events: none; }
+    .rl-info { position: relative; z-index: 10; width: 100%; max-width: 520px; padding: 18px 74px 86px 18px; }
+    .rl-author { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13.5px; font-weight: 800; }
+    .rl-author img { width: 32px; height: 32px; border-radius: 50%; background: #fff; padding: 2px; border: 2px solid #38bdf8; }
+    .rl-caption { font-size: 13.5px; line-height: 1.45; opacity: .94; margin-bottom: 8px; }
+    .rl-tags { font-size: 12px; color: #38bdf8; font-weight: 700; margin-bottom: 10px; }
+    .rl-cta { display: inline-flex; align-items: center; gap: 6px; padding: 9px 16px; border-radius: 999px; background: linear-gradient(135deg, #0284c7, #2563eb); color: #fff; text-decoration: none; font-size: 12.5px; font-weight: 800; box-shadow: 0 8px 22px rgba(2,132,199,.4); }
+    .rl-actions { position: absolute; right: 12px; bottom: 96px; z-index: 15; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+    .rl-act-btn { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: #fff; font-size: 11px; font-weight: 800; cursor: pointer; font-family: inherit; }
+    .rl-act-btn span { width: 44px; height: 44px; border-radius: 50%; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.45); backdrop-filter: blur(8px); border: 1px solid rgba(255,255,255,.22); font-size: 20px; transition: transform .15s; }
+    .rl-act-btn:active span { transform: scale(1.22); }
+    .rl-modal { position: fixed; inset: 0; z-index: 90; background: rgba(0,0,0,.78); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .rl-modal.open { display: flex; }
+    .rl-modal-card { width: 100%; max-width: 440px; background: #0f172a; border: 1px solid rgba(56,189,248,.35); border-radius: 18px; padding: 18px; color: #fff; }
+    .rl-in { width: 100%; padding: 9px 11px; border-radius: 10px; border: 1px solid rgba(148,163,184,.3); background: rgba(15,23,42,.8); color: #fff; font-family: inherit; font-size: 13px; margin-bottom: 9px; }
+    .rl-bnav {
+      position: fixed; left: 0; right: 0; bottom: 0; height: 64px; z-index: 50;
+      background: rgba(5, 9, 18, 0.94); border-top: 1px solid rgba(148,163,184,.2);
+      backdrop-filter: blur(12px); display: flex; justify-content: space-around; align-items: center;
+    }
+    .rl-bnav a { color: #cbd5e1; text-decoration: none; font-size: 10.5px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+    .rl-bnav a.active { color: #38bdf8; }
+    .rl-bnav a span { font-size: 19px; }
+  </style>
+</head>
+<body>
+  <header class="rl-topbar">
+    <a class="rl-brand" href="./index.html#home">🎬 A.P. Reels</a>
+    <div style="display:flex;gap:8px">
+      <button type="button" class="rl-top-btn" id="rlNewPostBtn" style="display:none">＋ New Post</button>
+      <a class="rl-top-btn" href="./index.html#home">← Home</a>
+    </div>
+  </header>
+
+  <main class="rl-feed" id="rlFeed">
+    <div class="rl-item" style="background:linear-gradient(160deg,#0f172a,#0369a1)"><div class="rl-card-art"><p>Loading app showcase reels…</p></div></div>
+  </main>
+
+  <nav class="rl-bnav" aria-label="App Navigation">
+    <a href="./index.html#home"><span>🏠</span>Home</a>
+    <a href="./reels.html" class="active"><span>🎬</span>Reels</a>
+    <a href="./rma.html#register"><span>➕</span>New RMA</a>
+    <a href="./rma.html#track"><span>🔍</span>Track</a>
+    <a href="./profile.html"><span>👤</span>Profile</a>
+  </nav>
+
+  <!-- Admin Create Reel / Post Modal -->
+  <div class="rl-modal" id="rlModal">
+    <div class="rl-modal-card">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+        <h3 style="font-family:'Rajdhani',sans-serif;font-size:22px">🎬 Publish New Reel / Post</h3>
+        <button type="button" id="rlCloseModal" style="background:none;border:none;color:#fff;font-size:20px;cursor:pointer">✕</button>
+      </div>
+      <form id="rlForm">
+        <input class="rl-in" id="rlTitle" placeholder="Title (e.g. Live QR Scan Demo)" required>
+        <textarea class="rl-in" id="rlCaption" rows="3" placeholder="Caption / description…"></textarea>
+        <select class="rl-in" id="rlMediaType">
+          <option value="card">Animated Showcase Card</option>
+          <option value="video">Video URL (MP4 / WebM)</option>
+          <option value="image">Image URL (JPG / PNG / WebP)</option>
+        </select>
+        <input class="rl-in" id="rlMediaUrl" placeholder="https://... (optional for Animated Card)">
+        <input class="rl-in" id="rlTags" placeholder="#RMA #Cisco #APEnterprises">
+        <input class="rl-in" id="rlCtaLbl" placeholder="Button label (e.g. Try Now)" value="Explore">
+        <input class="rl-in" id="rlCtaUrl" placeholder="Button URL (e.g. ./rma.html#track)" value="./rma.html#track">
+        <button type="submit" style="width:100%;padding:11px;border-radius:12px;border:none;background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;font-weight:800;cursor:pointer;font-family:inherit">🚀 Publish Post</button>
+      </form>
+      <div id="rlMsg" style="margin-top:8px;font-size:12.5px"></div>
+    </div>
+  </div>
+
+  <script src="./auth.js?v=20261227v21" defer></script>
+  <script>
+  document.addEventListener('DOMContentLoaded', () => {
+    const esc = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    const base = () => (window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '');
+    const feed = document.getElementById('rlFeed');
+    const isAdminContent = () => window.APAuth && window.APAuth.getSession && window.APAuth.getSession()?.isAdmin && (!window.APAuth.hasPerm || window.APAuth.hasPerm('site_content'));
+
+    async function loadPosts() {
+      const res = await fetch(`${base()}/api/social/posts`);
+      const d = await res.json().catch(() => ({}));
+      const posts = d.posts || [];
+      const canDel = isAdminContent();
+      feed.innerHTML = posts.map((p) => {
+        const icon = (p.title || '✨').split(' ')[0];
+        const bg = p.gradient_css || 'linear-gradient(160deg,#0f172a,#0369a1)';
+        let mediaHtml = `<div class="rl-card-art"><div class="rl-big-icon">${esc(icon.length <= 3 ? icon : '🚀')}</div><h2>${esc(p.title)}</h2><p>${esc(p.caption)}</p></div>`;
+        if (p.media_type === 'video' && p.media_url) {
+          mediaHtml = `<video class="rl-media" src="${esc(p.media_url)}" autoplay loop muted playsinline controls></video>`;
+        } else if (p.media_type === 'image' && p.media_url) {
+          mediaHtml = `<img class="rl-media" src="${esc(p.media_url)}" alt="${esc(p.title)}" loading="lazy">`;
+        }
+        return `
+        <article class="rl-item" style="background:${esc(bg)}">
+          ${mediaHtml}
+          <div class="rl-scrim"></div>
+          <div class="rl-info">
+            <div class="rl-author"><img src="./assets/ap-logo.png" alt="AP">${esc(p.author || 'A.P. Enterprises')} <span style="color:#38bdf8;font-size:11px">✔ Verified</span></div>
+            <div class="rl-caption"><strong>${esc(p.title)}</strong> — ${esc(p.caption)}</div>
+            ${p.tags ? `<div class="rl-tags">${esc(p.tags)}</div>` : ''}
+            ${p.cta_label ? `<a class="rl-cta" href="${esc(p.cta_url || './index.html')}">${esc(p.cta_label)} →</a>` : ''}
+          </div>
+          <div class="rl-actions">
+            <button type="button" class="rl-act-btn" data-like="${p.id}"><span>❤️</span><b id="lk-${p.id}">${Number(p.likes || 0)}</b></button>
+            <button type="button" class="rl-act-btn" data-share="${esc(p.title)}"><span>↗️</span><b>Share</b></button>
+            ${canDel ? `<button type="button" class="rl-act-btn" data-del="${p.id}"><span>🗑️</span><b>Del</b></button>` : ''}
+          </div>
+        </article>`;
+      }).join('') || `<div class="rl-item"><div class="rl-card-art"><h2>No Reels Yet</h2></div></div>`;
+
+      feed.querySelectorAll('[data-like]').forEach((b) => b.onclick = async () => {
+        const r = await fetch(`${base()}/api/social/posts/${b.dataset.like}/like`, { method: 'POST' });
+        const j = await r.json().catch(() => ({}));
+        const el = document.getElementById(`lk-${b.dataset.like}`);
+        if (el && j.likes !== undefined) el.textContent = j.likes;
+      });
+      feed.querySelectorAll('[data-share]').forEach((b) => b.onclick = () => {
+        const url = location.href;
+        if (navigator.share) navigator.share({ title: b.dataset.share, url }).catch(() => {});
+        else { navigator.clipboard?.writeText(url); alert('Reel link copied!'); }
+      });
+      feed.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
+        if (!confirm('Delete this post?')) return;
+        const sess = window.APAuth.getSession();
+        await fetch(`${base()}/api/social/posts/${b.dataset.del}`, { method: 'DELETE', credentials: 'include', headers: sess?.token ? { Authorization: `Bearer ${sess.token}` } : {} });
+        loadPosts();
+      });
+    }
+
+    const modal = document.getElementById('rlModal');
+    document.getElementById('rlNewPostBtn').onclick = () => modal.classList.add('open');
+    document.getElementById('rlCloseModal').onclick = () => modal.classList.remove('open');
+    document.getElementById('rlForm').onsubmit = async (e) => {
+      e.preventDefault();
+      const sess = window.APAuth.getSession();
+      const res = await fetch(`${base()}/api/social/posts`, {
+        method: 'POST', credentials: 'include',
+        headers: { 'Content-Type': 'application/json', ...(sess?.token ? { Authorization: `Bearer ${sess.token}` } : {}) },
+        body: JSON.stringify({
+          title: rlTitle.value, caption: rlCaption.value, mediaType: rlMediaType.value,
+          mediaUrl: rlMediaUrl.value, tags: rlTags.value, ctaLabel: rlCtaLbl.value, ctaUrl: rlCtaUrl.value
+        })
+      });
+      const d = await res.json().catch(() => ({}));
+      document.getElementById('rlMsg').textContent = res.ok ? '✅ Published!' : '❌ ' + (d.error || 'Failed');
+      if (res.ok) { e.target.reset(); modal.classList.remove('open'); loadPosts(); }
+    };
+
+    const syncAdminBtn = () => { document.getElementById('rlNewPostBtn').style.display = isAdminContent() ? 'inline-flex' : 'none'; };
+    loadPosts();
+    setTimeout(() => { syncAdminBtn(); if (window.APAuth?.onAuthChange) window.APAuth.onAuthChange(() => { syncAdminBtn(); loadPosts(); }); }, 500);
+  });
+  </script>
+</body>
+</html>

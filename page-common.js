@@ -77,9 +77,11 @@ window.APPage = (() => {
         <a href="./page-builder.html">🎨 Visual Page Builder</a>
         <a href="./db-console.html">🗄️ Direct DB &amp; Backups</a>
         <a href="./admin-settings.html">⚙️ Admin Settings</a>
+        <a href="./reels.html">🎬 App Showcase Reels</a>
+        <a href="./architecture-docs.html">📘 Architecture Guide (PDF)</a>
         <a href="./profile.html">👤 My Profile</a>
         <a href="./security.html">🛡️ Security (2FA / Passkeys)</a>
-        <a href="./app.html">📲 Download App (Android / iOS)</a>
+        <button type="button" data-fx-toggle="1" style="text-align:left;background:none;border:none;color:inherit;font:inherit;padding:10px 14px;cursor:pointer">❄️ Toggle Festival FX</button>
         <a href="./index.html#contact">📞 Contact Us</a>
       </div>
     `;

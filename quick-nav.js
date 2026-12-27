@@ -63,12 +63,59 @@
         body.ap-has-qbar { padding-top: 106px !important; }
         .ap-qb-btn { padding: 6px 10px; font-size: 11.5px; }
       }
+      /* Instagram-style mobile bottom tab navigation */
+      #apIgBottomNav {
+        display: none;
+        position: fixed; left: 0; right: 0; bottom: 0; height: 62px; z-index: 985;
+        background: rgba(6, 11, 22, 0.95);
+        border-top: 1px solid rgba(56, 189, 248, 0.2);
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
+        justify-content: space-around; align-items: center;
+        font-family: 'Nunito', sans-serif;
+      }
+      body[data-theme="light"] #apIgBottomNav {
+        background: rgba(255, 255, 255, 0.96);
+        border-top-color: rgba(15, 23, 42, 0.12);
+      }
+      #apIgBottomNav a {
+        flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
+        gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10px; font-weight: 800; padding: 6px 0;
+      }
+      body[data-theme="light"] #apIgBottomNav a { color: #475569; }
+      #apIgBottomNav a.active { color: #38bdf8; }
+      body[data-theme="light"] #apIgBottomNav a.active { color: #0284c7; }
+      #apIgBottomNav a span { font-size: 19px; line-height: 1; }
+      @media (max-width: 768px) {
+        #apIgBottomNav { display: flex; }
+        body { padding-bottom: 72px !important; }
+      }
     `;
     document.head.appendChild(st);
   }
 
+  function ensureMobileBottomNav() {
+    if (currentFile() === 'reels.html' || currentFile() === 'mail-hub.html') return;
+    let nav = document.getElementById('apIgBottomNav');
+    if (!nav) {
+      nav = document.createElement('nav');
+      nav.id = 'apIgBottomNav';
+      nav.setAttribute('aria-label', 'Mobile App Navigation');
+      document.body.appendChild(nav);
+    }
+    const cur = currentFile();
+    const h = location.hash;
+    nav.innerHTML = `
+      <a href="./index.html#home" class="${cur === 'index.html' ? 'active' : ''}"><span>🏠</span>Home</a>
+      <a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>
+      <a href="./rma.html#register" class="${cur === 'rma.html' && h === '#register' ? 'active' : ''}"><span>➕</span>New RMA</a>
+      <a href="./rma.html#track" class="${cur === 'rma.html' && h === '#track' ? 'active' : ''}"><span>🔍</span>Track</a>
+      <a href="./profile.html" class="${cur === 'profile.html' ? 'active' : ''}"><span>👤</span>Profile</a>
+    `;
+  }
+
   function renderQuickBar() {
     injectStyles();
+    ensureMobileBottomNav();
     const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
     let bar = document.getElementById('apRoleQuickBar');
 
@@ -99,37 +146,42 @@
       bar.innerHTML = `
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
-        <a class="ap-qb-btn${isAct('live-dashboard.html')}" href="./live-dashboard.html">📡 Live</a>
-        ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA Dashboard</a>` : ''}
-        ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients Group</a>` : ''}
-        ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>` : ''}
-        ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offer Templates</a>` : ''}
+        <a class="ap-qb-btn${isAct('reels.html')}" href="./reels.html">🎬 Reels</a>
+        ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA</a>` : ''}
+        ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail</a>` : ''}
+        ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients</a>` : ''}
+        ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offers</a>` : ''}
         ${can('enquiries') ? `<a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>` : ''}
-        ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail Hub</a>` : ''}
-        ${can('site_content') ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🎨 Page Builder</a>` : ''}
-        ${can('site_content') ? `<button type="button" class="ap-qb-btn" data-qb="cms">🛠️ Site Content</button>` : ''}
-        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('db_access'))) ? `<a class="ap-qb-btn${isAct('db-console.html')}" href="./db-console.html">🗄️ DB Access</a>` : ''}
-        ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup &amp; Health</a>` : ''}
+        ${can('site_content') ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🧩 Builder</a>` : ''}
+        <a class="ap-qb-btn${isAct('live-dashboard.html')}" href="./live-dashboard.html">📡 Live</a>
+        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('db_access'))) ? `<a class="ap-qb-btn${isAct('db-console.html')}" href="./db-console.html">🗄️ DB</a>` : ''}
+        ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
-        <a class="ap-qb-btn${isAct('app.html')}" href="./app.html">📲 App</a>
+        <a class="ap-qb-btn${isAct('architecture-docs.html')}" href="./architecture-docs.html">📘 Docs</a>
+        <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>
       `;
     } else {
       const first = esc((sess.name || 'User').split(' ')[0]);
       bar.innerHTML = `
         <span class="ap-qb-pill customer">👤 ${first}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
+        <a class="ap-qb-btn${isAct('reels.html')}" href="./reels.html">🎬 Reels</a>
         <a class="ap-qb-btn${isAct('rma.html') && location.hash !== '#register' && location.hash !== '#track' ? ' active' : ''}" href="./rma.html#account">📦 My RMAs</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#register' ? ' active' : ''}" href="./rma.html#register">➕ New RMA</a>
-        <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track RMA</a>
-        <a class="ap-qb-btn${isAct('clients-details.html')}" href="./clients-details.html">🏢 All Clients</a>
-        <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ My Profile</a>
+        <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track</a>
+        <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ Profile</a>
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
-        <a class="ap-qb-btn${isAct('app.html')}" href="./app.html">📲 App</a>
+        <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>
       `;
     }
 
     bar.onclick = (e) => {
+      const fx = e.target.closest('[data-fx-toggle]');
+      if (fx && window.APFestiveFx && window.APFestiveFx.toggle) {
+        window.APFestiveFx.toggle();
+        return;
+      }
       const btn = e.target.closest('[data-qb]');
       if (!btn) return;
       const act = btn.getAttribute('data-qb');
