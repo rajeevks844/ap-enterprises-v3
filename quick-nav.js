@@ -93,11 +93,14 @@
       #apIgBottomNav a span { font-size: 18px; line-height: 1; }
       @media (max-width: 768px) {
         #apIgBottomNav { display: flex !important; }
-        body { padding-bottom: 78px !important; }
-        /* Lift floating live-updates pill cleanly above bottom bar */
-        #apRmaNotifyWrap, #apNotifyWrap, .ap-notify-wrap { bottom: 76px !important; }
-        #apBotToggleBtn { bottom: 74px !important; }
+        body { padding-bottom: 84px !important; }
+        /* Lift the FIXED bot wrapper & RMA Live Updates cleanly above the Profile tab! */
+        #apTechBotWrap { bottom: 76px !important; right: 12px !important; z-index: 3300 !important; }
+        .ap-notify-root { bottom: 138px !important; right: 12px !important; z-index: 3200 !important; }
+        .ap-bot-panel { bottom: 72px !important; max-height: 62vh !important; }
       }
+      /* Prevent white flash on iOS Safari rubber-band scroll */
+      html:has(body[data-theme="dark"]), body[data-theme="dark"] { background-color: #030508 !important; }
     `;
     document.head.appendChild(st);
   }

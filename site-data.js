@@ -213,8 +213,10 @@
   async function pullFromBackend(bypassCache = false) {
     if (!window.APAuth || !window.APAuth.hasLiveBackend()) return;
     try {
-      const res = await fetch(`${window.APAuth.getBackendUrl()}/api/site`, {
+      const url = `${window.APAuth.getBackendUrl()}/api/site${bypassCache ? `?t=${Date.now()}` : ''}`;
+      const res = await fetch(url, {
         credentials: 'include',
+        cache: bypassCache ? 'no-store' : 'default',
         headers: bypassCache ? { 'X-Purge-Cache': '1', Pragma: 'no-cache' } : {}
       });
       if (!res.ok) return;
@@ -306,7 +308,8 @@
     const safeImgSrc = (url) => {
       const s = String(url || '').trim();
       if (!s) return '';
-      if (/^(https?:\/\/|\/|\.\/|data:image\/(png|jpe?g|webp|gif|svg\+xml);base64,)/i.test(s)) return esc(s);
+      if (/^(https?:\/\/|\/|\.\/)/i.test(s)) return esc(s);
+      if (/^data:image\/(png|jpe?g|webp|gif|avif|bmp|x-icon|vnd\.microsoft\.icon|svg\+xml)(;[a-z0-9=+-]+)*,/i.test(s)) return esc(s);
       return '';
     };
     const logoSrc = safeImgSrc(cfg.logoDataUrl) || './assets/ap-logo.png';
@@ -418,7 +421,7 @@
         <div class="brand-card">
           <div class="brand-svg-wrap">
             ${bSrc
-              ? `<div class="brand-logo-pill"><img src="${bSrc}" alt="${esc(b.n)} Logo" style="max-height:38px;max-width:118px;object-fit:contain;display:block"></div>`
+              ? `<div class="brand-logo-pill"><img src="${bSrc}" alt="${esc(b.n)} Logo" style="height:36px;width:auto;min-width:44px;max-width:118px;object-fit:contain;display:block"></div>`
               : `<div class="brand-emblem-row"><span class="brand-emblem-dot" style="background:${col}">${ini}</span><span class="brand-emblem-word" style="color:${col}">${esc(b.n)}</span></div>`}
           </div>
           <span class="brand-name">${esc(b.n)}</span>
@@ -1228,6 +1231,15 @@
     });
 
     document.getElementById('cmsSaveAllBtn').addEventListener('click', async () => {
+      // Auto-include pending brand if admin picked logo/name without pressing "+ Add Brand"
+      const pendNameEl = document.getElementById('newBrandName');
+      if (pendNameEl && pendNameEl.value.trim()) {
+        draftConfig.brands = Array.isArray(draftConfig.brands) ? draftConfig.brands : [];
+        draftConfig.brands.push({ n: pendNameEl.value.trim(), c: document.getElementById('newBrandColor')?.value || '#0284c7', img: pendingBrandImgUrl || '' });
+        pendNameEl.value = '';
+        pendingBrandImgUrl = '';
+        renderCmsBrands();
+      }
       const next = {
         ...draftConfig,
         logoDataUrl: pendingLogoUrl !== null ? pendingLogoUrl : draftConfig.logoDataUrl,
@@ -1282,12 +1294,14 @@
       pendingLogoUrl = null;
       pendingFounderUrl = null;
       draftConfig = next;
+      applyBrandingToDOM();
+      await pullFromBackend(true);
       if (window.APAuth && window.APAuth.isSuperAdmin() && integrationsDirty) {
         await saveIntegrationsSettings(false);
         integrationsDirty = false;
       }
       msg.className = 'ap-auth-msg success';
-      msg.textContent = '✅ All changes saved & synced to database!';
+      msg.textContent = '✅ All changes & brand logos saved & live!';
     });
 
     function readIntegrationsForm() {

@@ -340,6 +340,7 @@ ensureColumn('rmas', 'accessories', "TEXT NOT NULL DEFAULT ''");
 ensureColumn('rmas', 'parts_cost', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('rmas', 'labor_cost', 'INTEGER NOT NULL DEFAULT 0');
 ensureColumn('rmas', 'sla_due_date', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('cms_pages', 'notify_target', "TEXT NOT NULL DEFAULT 'inbox'");
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);

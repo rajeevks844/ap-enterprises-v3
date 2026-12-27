@@ -62,16 +62,27 @@
       <!-- TAB 2: SUBNET IP & ONVIF SCANNER -->
       <section class="ip-pane pg-card" id="ipPaneScan">
         <h3 style="margin:0 0 6px">🔍 Subnet / IP Series Scanner &amp; ONVIF Auto-Discovery</h3>
-        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">Scans CCTV/ONVIF/NVR/DVR/Router ports (<code>80, 443, 554, 8000, 8080, 8899, 37777, 34567, 22</code>) across an IP, range (<code>192.168.1.1-40</code>), or CIDR (<code>192.168.1.0/24</code>). Cloud metadata IPs are blocked.</p>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 10px;line-height:1.5">Auto-fills your connected Wi-Fi/LAN series (<code>.1</code> to <code>.254</code>) and scans CCTV/ONVIF/NVR/DVR/Router ports (<code>80, 443, 554, 8000, 8080, 8899, 37777, 34567, 22</code>).</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+          <button type="button" class="pg-btn pg-btn-ghost" id="ipAutoDetectBtn" style="padding:6px 11px;font-size:11.5px">📡 Auto-Detect My Series</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.0.1-254" style="padding:6px 11px;font-size:11.5px">192.168.0.1-254</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.1.1-254" style="padding:6px 11px;font-size:11.5px">192.168.1.1-254</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="10.0.0.1-254" style="padding:6px 11px;font-size:11.5px">10.0.0.1-254</button>
+        </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-          <input id="ipScanTarget" class="pg-input" placeholder="e.g. 192.168.1.1-30 or 192.168.1.0/24 or public DDNS IP" style="flex:1;min-width:220px">
-          <button type="button" class="pg-btn pg-btn-primary" id="ipRunScanBtn">🔍 Scan IP Range</button>
+          <input id="ipScanTarget" class="pg-input" placeholder="e.g. 192.168.0.1-254 or 192.168.1.0/24 or DDNS IP" style="flex:1;min-width:220px">
+          <button type="button" class="pg-btn pg-btn-primary" id="ipRunScanBtn">🔍 Scan Full Series</button>
           <button type="button" class="pg-btn pg-btn-ghost" id="ipRunOnvifBtn">📡 ONVIF Discover (LAN)</button>
         </div>
         <div id="ipScanMsg" style="font-size:12.5px;font-weight:700;margin-bottom:10px"></div>
         <div class="ip-grid" id="ipScanResults"></div>
         <div style="margin-top:14px;padding:12px;border-radius:12px;border:1px solid rgba(56,189,248,.3);background:rgba(2,132,199,.08);font-size:12px;line-height:1.55">
-          <strong>💡 Cloud VM vs Office Wi-Fi Tip:</strong> This server scans networks reachable from Azure Cloud (public IPs, DDNS, forwarded ports, or WireGuard/ZeroTier VPN). To scan a customer's offline Wi-Fi/LAN right from your phone, connect the office router via WireGuard VPN to this server or forward ports (<code>554</code> RTSP / <code>80</code> HTTP / <code>8899</code> ONVIF) securely with strong passwords.
+          <strong>📺 How ONVIF Live Preview &amp; Resolution Works:</strong>
+          <ul style="margin:4px 0 0 18px">
+            <li><strong>Browser Preview:</strong> Tap <code>🖼️ Preview</code> on any camera with an HTTP Snapshot URL (auto-refreshes every 3s!). Raw <code>rtsp://</code> cannot play directly inside Chrome/Safari without a gateway.</li>
+            <li><strong>Resolution, Codec &amp; FPS:</strong> Tap <code>🧪 Check Working</code> (runs TCP + RTSP handshake + <code>ffprobe</code> on server to show <code>1920x1080 / h264 / 25fps</code>).</li>
+            <li><strong>Full Live Video Tools (Free):</strong> For same-Wi-Fi/LAN ONVIF live video &amp; PTZ, use <strong>ONVIF Device Manager (Windows)</strong>, <strong>TinyCam Pro / Hik-Connect / gDMSS (Phone)</strong>, <strong>VLC Media Player</strong> (paste RTSP URL), or install <strong>go2rtc / MediaMTX</strong> on your server for WebRTC live video in browser!</li>
+          </ul>
         </div>
       </section>
 
@@ -124,22 +135,83 @@
   <!-- Live Snapshot Preview Modal -->
   <div class="ip-modal" id="ipPrevModal">
     <div class="ip-modal-box">
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px">
         <strong id="ipPrevTitle">Live Camera Preview</strong>
-        <button type="button" id="ipClosePrevBtn" class="pg-btn pg-btn-ghost" style="padding:4px 10px">✕ Close</button>
+        <div style="display:flex;gap:8px;align-items:center">
+          <label style="font-size:11.5px;display:inline-flex;align-items:center;gap:5px;cursor:pointer;color:var(--pg-muted)">
+            <input type="checkbox" id="ipPrevAutoChk" checked> Auto-refresh (3s)
+          </label>
+          <button type="button" id="ipClosePrevBtn" class="pg-btn pg-btn-ghost" style="padding:4px 10px">✕ Close</button>
+        </div>
       </div>
+      <div id="ipPrevMeta" style="font-size:11.5px;color:#38bdf8;margin-bottom:8px"></div>
       <div id="ipPrevBody" style="text-align:center;min-height:220px;display:flex;align-items:center;justify-content:center;background:#020617;border-radius:12px;overflow:hidden;padding:8px"></div>
     </div>
   </div>
 
-  <script src="./auth.js?v=20261227v22" defer></script>
-  <script src="./quick-nav.js?v=20261227v22" defer></script>
-  <script src="./page-common.js?v=20261227v22" defer></script>
+  <script src="./auth.js?v=20261227v23" defer></script>
+  <script src="./quick-nav.js?v=20261227v23" defer></script>
+  <script src="./page-common.js?v=20261227v23" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
     P.renderNav('ip-scanner.html');
     const esc = P.esc;
+    let snapTimer = null;
+    let activeSnapUrl = '';
+
+    function stopSnapRefresh() {
+      if (snapTimer) { clearInterval(snapTimer); snapTimer = null; }
+      if (activeSnapUrl) { try { URL.revokeObjectURL(activeSnapUrl); } catch {} activeSnapUrl = ''; }
+    }
+
+    function fmtFps(raw) {
+      const s = String(raw || '').trim();
+      if (!s || s === '0/0') return '';
+      if (s.includes('/')) {
+        const [a, b] = s.split('/').map(Number);
+        if (a > 0 && b > 0) return `${Math.round((a / b) * 10) / 10} fps`;
+      }
+      return Number(s) > 0 ? `${s} fps` : '';
+    }
+
+    function fmtFfprobeSummary(fp) {
+      if (!fp) return 'N/A';
+      if (!fp.ok) return fp.error || 'Unavailable';
+      if (Array.isArray(fp.streams) && fp.streams.length) {
+        return fp.streams.map((st) => {
+          if (st.codec_type === 'audio') return `Audio: ${st.codec_name || 'unknown'}`;
+          const parts = [st.resolution || (st.width && st.height ? `${st.width}x${st.height}` : ''), st.codec_name || '', fmtFps(st.r_frame_rate)].filter(Boolean);
+          return parts.join(' • ') || st.codec_type || 'stream';
+        }).join(' | ');
+      }
+      return 'OK (stream detected)';
+    }
+
+    async function detectBrowserLanPrefix() {
+      if (typeof RTCPeerConnection === 'undefined') return '';
+      return new Promise((resolve) => {
+        let done = false;
+        let pc = null;
+        const finish = (prefix) => {
+          if (done) return;
+          done = true;
+          try { pc?.close(); } catch {}
+          resolve(prefix || '');
+        };
+        try {
+          pc = new RTCPeerConnection({ iceServers: [] });
+          pc.createDataChannel('ip');
+          pc.onicecandidate = (e) => {
+            const cand = e?.candidate?.candidate || '';
+            const m = cand.match(/\b((?:10|172\.(?:1[6-9]|2\d|3[01])|192\.168)\.\d{1,3})\.\d{1,3}\b/);
+            if (m) finish(m[1]);
+          };
+          pc.createOffer().then((o) => pc.setLocalDescription(o)).catch(() => finish(''));
+          setTimeout(() => finish(''), 1200);
+        } catch { finish(''); }
+      });
+    }
 
     document.querySelectorAll('[data-ip-tab]').forEach((b) => b.onclick = () => {
       document.querySelectorAll('[data-ip-tab]').forEach((x) => x.classList.toggle('active', x === b));
@@ -192,21 +264,45 @@
           body: JSON.stringify({ deviceId: Number(b.dataset.test), ip: b.dataset.ip, port: Number(b.dataset.port) })
         });
         const j = await r.json().catch(() => ({}));
-        alert(`Status: ${(j.status || 'error').toUpperCase()}\nTCP Port: ${j.tcpPortCheck?.open ? 'OPEN' : 'CLOSED'} (${j.tcpPortCheck?.latencyMs || 0}ms)\nRTSP: ${j.rtspCheck ? (j.rtspCheck.statusLine || j.rtspCheck.detail) : 'N/A'}\nFFprobe: ${j.ffprobe?.ok ? 'OK' : (j.ffprobe?.error || 'N/A')}`);
+        alert(`Status: ${(j.status || 'error').toUpperCase()}\nTCP Port: ${j.tcpPortCheck?.open ? 'OPEN' : 'CLOSED'} (${j.tcpPortCheck?.latencyMs || 0}ms)\nRTSP: ${j.rtspCheck ? (j.rtspCheck.statusLine || j.rtspCheck.detail) : 'N/A'}\nResolution / Codec / FPS: ${fmtFfprobeSummary(j.ffprobe)}`);
         loadDevices();
       });
-      grid.querySelectorAll('[data-snap]').forEach((b) => b.onclick = async () => {
+      grid.querySelectorAll('[data-snap]').forEach((b) => b.onclick = () => {
         const modal = document.getElementById('ipPrevModal');
         const body = document.getElementById('ipPrevBody');
+        const meta = document.getElementById('ipPrevMeta');
+        const autoChk = document.getElementById('ipPrevAutoChk');
+        stopSnapRefresh();
         document.getElementById('ipPrevTitle').textContent = `Preview — ${b.dataset.name}`;
+        meta.textContent = 'Connecting to camera HTTP snapshot…';
         body.innerHTML = '<div style="color:#94a3b8">Fetching live snapshot…</div>';
         modal.classList.add('open');
-        try {
-          const r = await fetch(`${P.baseUrl()}/api/admin/network/devices/${b.dataset.snap}/snapshot`, { credentials: 'include', headers: P.headers() });
-          if (!r.ok) { const j = await r.json().catch(() => ({})); body.innerHTML = `<div style="color:#ef4444;padding:16px">❌ ${esc(j.error || 'Snapshot unreachable')}</div>`; return; }
-          const blob = await r.blob();
-          body.innerHTML = `<img src="${URL.createObjectURL(blob)}" alt="Camera Preview" style="max-width:100%;max-height:70vh;border-radius:8px">`;
-        } catch (err) { body.innerHTML = `<div style="color:#ef4444">❌ ${esc(err.message)}</div>`; }
+        const devId = b.dataset.snap;
+        const pullFrame = async () => {
+          if (!modal.classList.contains('open')) return;
+          try {
+            const t0 = Date.now();
+            const r = await fetch(`${P.baseUrl()}/api/admin/network/devices/${devId}/snapshot?t=${t0}`, { credentials: 'include', headers: P.headers(), cache: 'no-store' });
+            if (!r.ok) {
+              const j = await r.json().catch(() => ({}));
+              body.innerHTML = `<div style="color:#ef4444;padding:16px">❌ ${esc(j.error || 'Snapshot unreachable')}</div>`;
+              meta.textContent = 'Snapshot error';
+              return;
+            }
+            const blob = await r.blob();
+            if (activeSnapUrl) { try { URL.revokeObjectURL(activeSnapUrl); } catch {} }
+            activeSnapUrl = URL.createObjectURL(blob);
+            const ms = Date.now() - t0;
+            body.innerHTML = `<img id="ipPrevImg" src="${activeSnapUrl}" alt="Camera Preview" style="max-width:100%;max-height:70vh;border-radius:8px">`;
+            const imgEl = document.getElementById('ipPrevImg');
+            if (imgEl) imgEl.onload = () => { meta.textContent = `🟢 Live • ${imgEl.naturalWidth}×${imgEl.naturalHeight} px • ${ms}ms • Updated ${new Date().toLocaleTimeString()}`; };
+          } catch (err) {
+            body.innerHTML = `<div style="color:#ef4444">❌ ${esc(err.message)}</div>`;
+            meta.textContent = 'Connection error';
+          }
+        };
+        pullFrame();
+        snapTimer = setInterval(() => { if (autoChk.checked) pullFrame(); }, 3000);
       });
       grid.querySelectorAll('[data-copy]').forEach((b) => b.onclick = () => { navigator.clipboard?.writeText(b.dataset.copy); b.textContent = '✓'; setTimeout(() => { b.textContent = '📋 RTSP'; }, 900); });
       grid.querySelectorAll('[data-del]').forEach((b) => b.onclick = async () => {
@@ -216,14 +312,64 @@
       });
     }
 
-    document.getElementById('ipClosePrevBtn').onclick = () => document.getElementById('ipPrevModal').classList.remove('open');
+    document.getElementById('ipClosePrevBtn').onclick = () => {
+      stopSnapRefresh();
+      document.getElementById('ipPrevModal').classList.remove('open');
+    };
+    document.getElementById('ipPrevModal').addEventListener('click', (e) => {
+      if (e.target === e.currentTarget) { stopSnapRefresh(); e.currentTarget.classList.remove('open'); }
+    });
     document.getElementById('ipRefreshDevsBtn').onclick = loadDevices;
+
+    document.querySelectorAll('[data-series]').forEach((btn) => {
+      btn.onclick = () => {
+        const input = document.getElementById('ipScanTarget');
+        input.value = btn.dataset.series;
+        const msg = document.getElementById('ipScanMsg');
+        msg.style.color = '#38bdf8';
+        msg.textContent = `Series set to ${btn.dataset.series} — click "Scan Full Series" to sweep all 254 hosts.`;
+      };
+    });
+
+    document.getElementById('ipAutoDetectBtn').onclick = async () => {
+      const msg = document.getElementById('ipScanMsg');
+      const input = document.getElementById('ipScanTarget');
+      msg.style.color = '#38bdf8';
+      msg.textContent = 'Detecting your Wi-Fi / LAN IP series…';
+      let picked = '';
+      try {
+        const lanPrefix = await detectBrowserLanPrefix();
+        if (lanPrefix) {
+          picked = `${lanPrefix}.1-254`;
+          input.value = picked;
+          msg.style.color = '#22c55e';
+          msg.textContent = `✅ Detected your browser Wi-Fi/LAN series: ${picked} (click "Scan Full Series")`;
+          return;
+        }
+      } catch {}
+      try {
+        const r = await fetch(`${P.baseUrl()}/api/admin/network/local-subnets`, { credentials: 'include', headers: P.headers() });
+        const d = await r.json().catch(() => ({}));
+        const subnets = Array.isArray(d.subnets) ? d.subnets : [];
+        const preferred = subnets.find((s) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))\./.test(s.ip)) || subnets[0];
+        if (preferred?.rangeFull) {
+          input.value = preferred.rangeFull;
+          msg.style.color = '#22c55e';
+          msg.textContent = `✅ Detected server subnet (${preferred.iface}: ${preferred.ip}) → ${preferred.rangeFull}. Note: if your cameras are on home Wi-Fi rather than this cloud VM, pick a quick series chip (e.g. 192.168.0.1-254) or use VPN/port-forwarding.`;
+          return;
+        }
+      } catch {}
+      msg.style.color = '#f59e0b';
+      msg.textContent = '⚠️ Browser hid local Wi-Fi IP for privacy — click a quick chip (192.168.0.1-254 / 192.168.1.1-254 / 10.0.0.1-254) above.';
+    };
 
     document.getElementById('ipRunScanBtn').onclick = async () => {
       const msg = document.getElementById('ipScanMsg');
       const box = document.getElementById('ipScanResults');
       const target = document.getElementById('ipScanTarget').value.trim();
-      msg.textContent = `Scanning ${target}…`;
+      if (!target) { msg.style.color = '#f59e0b'; msg.textContent = 'Enter an IP series or click Auto-Detect / a quick chip first.'; return; }
+      msg.style.color = '#38bdf8';
+      msg.textContent = `Scanning ${target} (up to 254 hosts — please wait a few seconds)…`;
       box.innerHTML = '';
       const r = await fetch(`${P.baseUrl()}/api/admin/network/scan`, {
         method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
@@ -275,7 +421,16 @@
         method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ip: prIp.value, port: Number(prPort.value) || 554, rtspUrl: prRtsp.value })
       });
-      out.textContent = JSON.stringify(await r.json().catch(() => ({})), null, 2);
+      const j = await r.json().catch(() => ({}));
+      const summary = [
+        `STATUS: ${(j.status || 'unknown').toUpperCase()}`,
+        `TCP PORT: ${j.tcpPortCheck?.open ? 'OPEN' : 'CLOSED'} (${j.tcpPortCheck?.latencyMs || 0}ms)`,
+        `RTSP: ${j.rtspCheck ? (j.rtspCheck.statusLine || j.rtspCheck.detail || 'Checked') : 'N/A'}`,
+        `STREAM / RESOLUTION / FPS: ${fmtFfprobeSummary(j.ffprobe)}`,
+        '',
+        JSON.stringify(j, null, 2)
+      ].join('\n');
+      out.textContent = summary;
     };
 
     document.getElementById('ipAddForm').onsubmit = async (e) => {

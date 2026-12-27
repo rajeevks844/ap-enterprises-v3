@@ -1560,6 +1560,14 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true });
   }
 
+  if (m === 'GET' && p === '/api/admin/network/local-subnets') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
+      return sendJson(res, 403, { error: 'Admin-only IP Scanner permission required.' });
+    }
+    return sendJson(res, 200, { ok: true, subnets: netTools.detectLocalSubnets() });
+  }
+
   if (m === 'POST' && p === '/api/admin/network/scan') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
@@ -1571,7 +1579,7 @@ async function handleApi(req, res, urlObj) {
     const body = await readJsonBody(req);
     const target = String(body.target || '').trim();
     try {
-      const result = await netTools.scanNetwork(target, { ports: body.ports, timeoutMs: 420, maxHosts: 64 });
+      const result = await netTools.scanNetwork(target, { ports: body.ports, timeoutMs: 320, maxHosts: 254 });
       logSecurityEvent(db, { event: 'network_scan_run', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Scanned ${target} (${result.found.length} online)` });
       return sendJson(res, 200, { ok: true, target, ...result });
     } catch (err) {
@@ -1700,16 +1708,18 @@ async function handleApi(req, res, urlObj) {
     const status = ['draft', 'published', 'scheduled'].includes(body.status) ? body.status : 'draft';
     const sections = Array.isArray(body.sections) ? body.sections.slice(0, 40) : [];
     const customCss = String(body.customCss || '').slice(0, 8000);
+    const notifyTarget = ['inbox', 'email', 'whatsapp', 'both'].includes(body.notifyTarget) ? body.notifyTarget : 'inbox';
     try {
       const info = db.prepare(`
-        INSERT INTO cms_pages (slug, title, seo_title, seo_description, status, page_type, sections_json, custom_css, updated_by, published_at)
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        INSERT INTO cms_pages (slug, title, seo_title, seo_description, status, page_type, notify_target, sections_json, custom_css, updated_by, published_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
       `).run(
         slug, title,
         String(body.seoTitle || title).slice(0, 160),
         String(body.seoDescription || '').slice(0, 300),
         status,
         String(body.pageType || 'page').slice(0, 30),
+        notifyTarget,
         JSON.stringify(sections),
         customCss,
         auth.adminId || auth.sub,
@@ -1738,9 +1748,10 @@ async function handleApi(req, res, urlObj) {
     const status = ['draft', 'published', 'scheduled'].includes(body.status) ? body.status : existing.status;
     const sections = Array.isArray(body.sections) ? body.sections.slice(0, 40) : JSON.parse(existing.sections_json || '[]');
     const customCss = body.customCss !== undefined ? String(body.customCss).slice(0, 8000) : existing.custom_css;
+    const notifyTarget = ['inbox', 'email', 'whatsapp', 'both'].includes(body.notifyTarget) ? body.notifyTarget : (existing.notify_target || 'inbox');
     db.prepare(`
       UPDATE cms_pages
-      SET slug = ?, title = ?, seo_title = ?, seo_description = ?, status = ?, page_type = ?, sections_json = ?, custom_css = ?, updated_by = ?,
+      SET slug = ?, title = ?, seo_title = ?, seo_description = ?, status = ?, page_type = ?, notify_target = ?, sections_json = ?, custom_css = ?, updated_by = ?,
           published_at = CASE WHEN ? = 'published' AND published_at IS NULL THEN datetime('now') ELSE published_at END,
           updated_at = datetime('now')
       WHERE id = ?
@@ -1750,6 +1761,7 @@ async function handleApi(req, res, urlObj) {
       String(body.seoDescription !== undefined ? body.seoDescription : existing.seo_description).slice(0, 300),
       status,
       String(body.pageType || existing.page_type || 'page').slice(0, 30),
+      notifyTarget,
       JSON.stringify(sections),
       customCss,
       auth.adminId || auth.sub,

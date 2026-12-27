@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Complete Website Features &amp; Operations Guide | A.P. Enterprises</title>
+  <meta name="description" content="Complete A-to-Z documentation of all A.P. Enterprises website modules, roles, workflows, RMA, ONVIF IP Scanner, Mail Hub, Page Builder, Security, and AI Agent.">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261225v7">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261225v12">
+  <style>
+    .fg-shell { max-width: 1060px; margin: 0 auto; padding: 20px 18px 92px; }
+    .fg-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 12px; margin-bottom: 14px; }
+    .fg-card { background: var(--pg-panel); border: 1px solid var(--pg-border); border-radius: 16px; padding: 18px; overflow-wrap: anywhere; }
+    .fg-card h2 { font-family: 'Rajdhani', sans-serif; font-size: 22px; margin: 0 0 8px; color: #38bdf8; }
+    .fg-card h3 { font-family: 'Rajdhani', sans-serif; font-size: 18px; margin: 0 0 6px; color: var(--pg-text); }
+    .fg-card p, .fg-card li { font-size: 13px; line-height: 1.6; color: var(--pg-text); }
+    .fg-card ul { margin: 6px 0 0 18px; }
+    .fg-tag { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 10.5px; font-weight: 800; background: rgba(56,189,248,.16); color: #38bdf8; margin-bottom: 6px; }
+    .fg-tag.admin { background: rgba(245,158,11,.18); color: #fbbf24; }
+    .fg-tag.sec { background: rgba(239,68,68,.18); color: #f87171; }
+    .fg-tag.pub { background: rgba(34,197,94,.18); color: #4ade80; }
+    .fg-tbl { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+    .fg-tbl th, .fg-tbl td { text-align: left; padding: 8px; border-bottom: 1px solid var(--pg-border); vertical-align: top; }
+    .fg-btn-row { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+    @media print {
+      #pgNavRoot, #apRoleQuickBar, #apIgBottomNav, .no-print { display: none !important; }
+      body { background: #fff !important; color: #111 !important; }
+      .fg-card { border: 1px solid #cbd5e1 !important; background: #fff !important; break-inside: avoid; }
+    }
+  </style>
+</head>
+<body data-theme="dark">
+  <div id="pgNavRoot"></div>
+
+  <main class="fg-shell">
+    <div class="fg-card" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:14px">
+      <div>
+        <h1 style="margin:0;font-family:'Rajdhani',sans-serif;font-size:30px">📚 A.P. Enterprises — Complete Website Features Guide</h1>
+        <p style="margin:4px 0 0;color:var(--pg-muted)">Every page, feature, role permission, ONVIF preview guide, RMA workflow, Mail Hub, Page Builder &amp; live animation explained simply.</p>
+      </div>
+      <div class="no-print" style="display:flex;gap:8px;flex-wrap:wrap">
+        <a href="./architecture-docs.html" class="pg-btn pg-btn-ghost">📘 Architecture PDF</a>
+        <button type="button" onclick="window.print()" class="pg-btn pg-btn-primary">🖨️ Print / Save PDF</button>
+      </div>
+    </div>
+
+    <div class="fg-grid">
+      <section class="fg-card">
+        <span class="fg-tag pub">PUBLIC WEBSITE</span>
+        <h3>🏠 Homepage (<code>index.html</code>)</h3>
+        <ul>
+          <li>Fast, SEO-optimized company site (Nehru Place IT, CCTV, Switch, Server &amp; AMC repairs).</li>
+          <li><strong>Uploaded Brand Logos:</strong> Managed via CMS → <em>Brands We Sell</em>; supports PNG, JPG, WebP, GIF, AVIF, BMP, ICO &amp; SVG with white pill container and instant cache-bypass sync.</li>
+          <li><strong>GPU-Safe Scroll Animations:</strong> Subtle card/heading reveals with zero blur or white-screen flashes on mobile.</li>
+          <li><strong>Live Technician Companion (Desktop):</strong> Floating animated repair engineer tracking scroll progress and showing which section you're viewing.</li>
+          <li><strong>Interactive Hover Tooltips:</strong> Hover over any service or brand card to see instant highlights and click-through info.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag pub">PUBLIC • BILINGUAL</span>
+        <h3>🤖 Real-Time AI Assistant (EN / HI)</h3>
+        <ul>
+          <li>Available as a floating bot button (positioned cleanly above the mobile bottom navigation bar so it never overlaps <code>Profile</code>).</li>
+          <li>Answers customer questions in <strong>Hindi &amp; English</strong> (pricing guidance, repairs, AMC, GST, address, greetings).</li>
+          <li>Always guides visitors in favor of A.P. Enterprises services and quick contact/RMA actions.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag pub">MOBILE APP EXPERIENCE</span>
+        <h3>🎬 Reels &amp; App View (<code>reels.html</code>, <code>app.html</code>)</h3>
+        <ul>
+          <li>Instagram-style bottom navigation bar pinned cleanly at the bottom on mobile screens.</li>
+          <li><strong>Hide / Unhide Reels Toggle:</strong> Super Admin can hide or show the Reels page anytime from <code>setup.html</code> → UI Preferences.</li>
+          <li>Reels tab is shown on mobile viewports only; admins with <code>site_content</code> permission can publish video/image/card showcase posts.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag admin">RMA MODULE</span>
+        <h3>🛠️ Enterprise RMA Portal (<code>rma.html</code>)</h3>
+        <ul>
+          <li><strong>Customer View:</strong> Live RMA status tracking, new repair requests, and bill downloads.</li>
+          <li><strong>Admin 4-Tab Workspace:</strong> Queue (List ↔ Kanban board, SLA aging badges, Priority/Warranty tags, Bulk Status updates, CSV Export), New Repair (with searchable client dropdown &amp; multi-device rows + QR/barcode scan), Serial History lookup, and Quick Tools.</li>
+          <li><strong>1-Click Repeat Client Add:</strong> Every existing RMA card (List &amp; Kanban) has a <strong><code>➕ Add RMA</code></strong> button that opens <em>New Repair</em> pre-filled with that customer's details!</li>
+          <li>Auto-emails receiving slip + customer signup link on save, and auto-syncs new clients into <em>Clients Group</em>.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag admin">DOMAIN EMAIL</span>
+        <h3>✉️ Gmail-Style Mail Hub (<code>mail-hub.html</code>)</h3>
+        <ul>
+          <li>Dedicated mailbox workspace with <strong>Inbox, Sent, Drafts, Starred, Archive, Spam &amp; Trash</strong>.</li>
+          <li>Rich font editor (font family, size, color, bold/italic/lists) sending clean plain/styled emails — no heavy forced banner templates.</li>
+          <li><strong>Domain Mailboxes &amp; DNS Helper:</strong> Manage custom domain addresses (e.g. <code>info@apenterprises.store</code>) with SPF/DKIM/MX setup guidance so personal Gmail stays hidden.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag admin">CMS BUILDER</span>
+        <h3>🧱 Visual Page Builder (<code>page-builder.html</code>)</h3>
+        <ul>
+          <li>Drag/reorder sections, edit headings/text/buttons/backgrounds/padding, Undo/Redo, Import/Export JSON, and starter presets.</li>
+          <li><strong>Where to Place:</strong> Choose <code>Standalone Page</code>, <code>Top of Website</code>, <code>After Homepage Hero</code>, or <code>Before Footer</code>.</li>
+          <li><strong>Full Live Preview:</strong> Displays an exact miniature homepage placement wireframe (<code>Navbar → Hero → [YOUR SECTION] → Footer</code>) before publishing.</li>
+          <li><strong>🔔 Form Notification Target:</strong> Choose where submitted form alerts go (<code>Domain Mail Hub Inbox</code>, <code>Admin Email Alert</code>, <code>WhatsApp</code>, or <code>Both</code>) — persisted in SQLite.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag admin">ADMIN ONLY • NETWORK</span>
+        <h3>📹 IP Scanner, ONVIF &amp; NVR/DVR (<code>ip-scanner.html</code>)</h3>
+        <ul>
+          <li><strong>Auto-Detect IP Series:</strong> One-click <code>Auto-Detect My Series</code> (WebRTC LAN probe + server interface fallback) plus quick chips (<code>192.168.0.1-254</code>, <code>192.168.1.1-254</code>, <code>10.0.0.1-254</code>) sweeping up to 254 hosts.</li>
+          <li><strong>ONVIF Discovery &amp; Probes:</strong> WS-Discovery LAN multicast, TCP port scan (80/443/554/8000/8080/8899/37777/34567/22), RTSP OPTIONS handshake, and <code>ffprobe</code> returning <strong>resolution, codec &amp; FPS</strong>.</li>
+          <li><strong>Browser Live Preview:</strong> HTTP Snapshot modal with <strong>3-second auto-refresh toggle</strong>, live pixel dimensions, and response latency. (For full raw RTSP live video/PTZ, use ONVIF Device Manager, TinyCam Pro, VLC, or go2rtc/MediaMTX.)</li>
+          <li>Camera/NVR login credentials are encrypted at rest with <strong>AES-256-GCM</strong> and SSRF-protected against cloud metadata IPs.</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag sec">SECURITY &amp; RBAC</span>
+        <h3>🔐 Security Center (<code>security.html</code>)</h3>
+        <ul>
+          <li>Email OTP signup &amp; password reset (no unverified reset bypass), TOTP Authenticator 2FA, and Passkeys/WebAuthn support.</li>
+          <li><strong>Login Audit Logs:</strong> Records IP address, Geo Location, OS, Browser, and Device/Model.</li>
+          <li><strong>Admin-Reviewed Reset Queue:</strong> Lost-access requests require manual Super Admin approval, generating a 30-min one-time <code>REC-…</code> token and revoking old sessions.</li>
+          <li><strong>Granular RBAC:</strong> Sub-admins only access granted permissions (<code>rma</code>, <code>site_content</code>, <code>clients</code>, <code>offers</code>, <code>enquiries</code>, <code>mail</code>, <code>db_access</code>, <code>ip_scanner</code>).</li>
+        </ul>
+      </section>
+
+      <section class="fg-card">
+        <span class="fg-tag admin">CRM &amp; MARKETING</span>
+        <h3>👥 Clients, Offers &amp; Live Monitor</h3>
+        <ul>
+          <li><strong>Clients Group (<code>clients-group.html</code>):</strong> Searchable CRM directory, Excel/CSV import &amp; template download, one-click bulk mail, and auto-sync from RMAs.</li>
+          <li><strong>Offers Library (<code>offers.html</code>):</strong> 320+ festival &amp; promotional email templates (single or selected-client send) plus festival theme FX controls.</li>
+          <li><strong>Live Dashboard (<code>live-dashboard.html</code>):</strong> Auto-refreshes every 5 seconds with live visitors, active RMAs, and registrations.</li>
+          <li><strong>DB Console (<code>db-console.html</code>):</strong> Read-only redacted SQLite inspector &amp; JSON backup download (Super Admin / <code>db_access</code> only).</li>
+        </ul>
+      </section>
+    </div>
+
+    <section class="fg-card" style="margin-bottom:14px">
+      <h2>Quick Navigation &amp; Role Access Matrix</h2>
+      <table class="fg-tbl">
+        <thead><tr><th>Module / Page</th><th>Who Can Access</th><th>Quick Action</th></tr></thead>
+        <tbody>
+          <tr><td><code>index.html</code>, <code>page.html</code></td><td>Everyone (Public)</td><td><a href="./index.html">Open Home</a></td></tr>
+          <tr><td><code>reels.html</code></td><td>Public (can be hidden by Super Admin in Setup)</td><td><a href="./reels.html">Open Reels</a></td></tr>
+          <tr><td><code>rma.html</code></td><td>Customers (own RMAs) &amp; <code>rma</code> Staff</td><td><a href="./rma.html">Open RMA</a></td></tr>
+          <tr><td><code>clients-group.html</code></td><td>Admin w/ <code>clients</code> permission</td><td><a href="./clients-group.html">Open Clients</a></td></tr>
+          <tr><td><code>offers.html</code></td><td>Admin w/ <code>offers</code> permission</td><td><a href="./offers.html">Open Offers</a></td></tr>
+          <tr><td><code>mail-hub.html</code></td><td>Admin w/ <code>mail</code> permission</td><td><a href="./mail-hub.html">Open Mail Hub</a></td></tr>
+          <tr><td><code>page-builder.html</code></td><td>Admin w/ <code>site_content</code> permission</td><td><a href="./page-builder.html">Open Builder</a></td></tr>
+          <tr><td><code>ip-scanner.html</code></td><td>Super Admin / <code>ip_scanner</code> only</td><td><a href="./ip-scanner.html">Open Scanner</a></td></tr>
+          <tr><td><code>db-console.html</code></td><td>Super Admin / <code>db_access</code> only</td><td><a href="./db-console.html">Open DB Console</a></td></tr>
+          <tr><td><code>setup.html</code> &amp; <code>admin-settings.html</code></td><td>Super Admin only</td><td><a href="./setup.html">Open Setup</a></td></tr>
+          <tr><td><code>security.html</code></td><td>All logged-in users (+ public reset request)</td><td><a href="./security.html">Open Security</a></td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="fg-card">
+      <h2>How Updates &amp; Troubleshooting Work</h2>
+      <ul>
+        <li><strong>Server Update Command (Azure Rocky VM <code>maq</code>):</strong> <code>cd /opt/ap-enterprises &amp;&amp; git pull origin main &amp;&amp; sudo systemctl restart ap-enterprises</code></li>
+        <li><strong>If phone shows old UI or logos:</strong> Pull-to-refresh or clear site cache once after deploy (every release bumps asset versions &amp; Service Worker cache automatically).</li>
+        <li><strong>If ONVIF Snapshot shows unreachable:</strong> Verify the camera's HTTP Snapshot URL works from the server network, or use same-Wi-Fi tools (ONVIF Device Manager / TinyCam Pro / VLC) for direct LAN cameras.</li>
+        <li><strong>If SMTP email fails:</strong> Verify DNS MX/SPF/DKIM in <code>mail-hub.html</code> and check <code>sudo journalctl -u ap-enterprises -n 80 --no-pager</code>.</li>
+      </ul>
+    </section>
+  </main>
+
+  <script src="./auth.js?v=20261227v23" defer></script>
+  <script src="./quick-nav.js?v=20261227v23" defer></script>
+  <script src="./page-common.js?v=20261227v23" defer></script>
+  <script>document.addEventListener('DOMContentLoaded', () => window.APPage?.renderNav('features-guide.html'));</script>
+</body>
+</html>

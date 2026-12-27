@@ -1,4 +1,5 @@
 const net = require('node:net');
+const os = require('node:os');
 const dgram = require('node:dgram');
 const { execFile } = require('node:child_process');
 const crypto = require('node:crypto');
@@ -203,21 +204,47 @@ function rtspHandshake(rtspUrl, timeoutMs = 2500) {
   });
 }
 
+function detectLocalSubnets() {
+  const ifaces = os.networkInterfaces();
+  const out = [];
+  for (const [name, addrs] of Object.entries(ifaces)) {
+    for (const addr of addrs || []) {
+      if (addr.family !== 'IPv4' || addr.internal) continue;
+      if (addr.address.startsWith('169.254.')) continue;
+      const parts = addr.address.split('.');
+      if (parts.length !== 4) continue;
+      const prefix = `${parts[0]}.${parts[1]}.${parts[2]}`;
+      out.push({
+        iface: name,
+        ip: addr.address,
+        netmask: addr.netmask,
+        cidr24: `${prefix}.0/24`,
+        rangeFull: `${prefix}.1-254`
+      });
+    }
+  }
+  return out;
+}
+
 function runFfprobe(url, timeoutMs = 5000) {
   return new Promise((resolve) => {
     if (!/^(rtsp|rtsps|http|https):\/\//i.test(url)) {
       return resolve({ available: false, ok: false, error: 'Unsupported URL scheme' });
     }
-    execFile('ffprobe', ['-v', 'error', '-rtsp_transport', 'tcp', '-show_entries', 'stream=codec_name,width,height,codec_type', '-of', 'json', url], { timeout: timeoutMs }, (err, stdout, stderr) => {
+    execFile('ffprobe', ['-v', 'error', '-rtsp_transport', 'tcp', '-show_entries', 'stream=codec_name,width,height,r_frame_rate,codec_type', '-of', 'json', url], { timeout: timeoutMs }, (err, stdout, stderr) => {
       if (err && err.code === 'ENOENT') {
-        return resolve({ available: false, ok: false, error: 'ffprobe binary not installed on host (install ffmpeg package on server for full codec probing).' });
+        return resolve({ available: false, ok: false, error: 'ffprobe binary not installed on host (install ffmpeg package on server for full resolution/codec probing).' });
       }
       if (err) {
         return resolve({ available: true, ok: false, error: (stderr || err.message || 'Probe failed').slice(0, 260) });
       }
       try {
         const parsed = JSON.parse(stdout || '{}');
-        return resolve({ available: true, ok: true, streams: parsed.streams || [] });
+        const streams = (parsed.streams || []).map((s) => ({
+          ...s,
+          resolution: s.width && s.height ? `${s.width}x${s.height}` : ''
+        }));
+        return resolve({ available: true, ok: true, streams });
       } catch {
         return resolve({ available: true, ok: true, raw: String(stdout || '').slice(0, 400) });
       }
@@ -228,6 +255,7 @@ function runFfprobe(url, timeoutMs = 5000) {
 module.exports = {
   CAMERA_PORTS,
   isBlockedTarget,
+  detectLocalSubnets,
   tcpCheck,
   scanNetwork,
   discoverOnvif,
