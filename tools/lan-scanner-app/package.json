@@ -1,0 +1,40 @@
+{
+  "name": "ap-lan-scanner-desktop",
+  "version": "2.0.0",
+  "description": "A.P. Enterprises — Offline LAN Camera (260+ Brands) & Wi-Fi Scanner Desktop Application",
+  "author": "A.P. Enterprises <apenterprises333@gmail.com>",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "dist:win": "electron-builder --win portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^33.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.apenterprises.lanscanner",
+    "productName": "AP LAN Scanner",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "scanner-engine.js",
+      "brands-db.js",
+      "index.html",
+      "assets/**/*"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "icon": "assets/icon.ico",
+      "artifactName": "AP-LAN-Scanner.exe"
+    }
+  }
+}
