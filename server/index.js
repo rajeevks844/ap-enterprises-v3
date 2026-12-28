@@ -23,7 +23,7 @@ const { generateAiReply } = require('./ai-agent');
 const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = require('./xlsx');
 const { FESTIVAL_MODES, getUpcomingFestivals, detectActiveFestivalTheme } = require('./festivals');
 const netTools = require('./network-tools');
-const { handleHrAccountsRoutes } = require('./hr-accounts-routes');
+const { handleHrAccountsRoutes, buildUnifiedEmployeeAuth } = require('./hr-accounts-routes');
 const { createBackupManager } = require('./db-backup');
 const backupManager = createBackupManager({ db, dataDir: config.dataDir, getStore, setStore });
 const {
@@ -3014,35 +3014,16 @@ async function handleApi(req, res, urlObj) {
       ).get(lower, lower, idNorm);
       if (emp && emp.active && (verifyPassword(pw, emp.password_hash) || verifyPassword(pw.trim(), emp.password_hash))) {
         clearLoginFailures(db, lockKey);
-        const empToken = signJwt({
-          sub: `emp:${emp.id}`,
-          type: 'employee',
-          employeeId: emp.id,
-          empCode: emp.emp_code,
-          name: emp.name,
-          email: emp.email,
-          roleTitle: emp.role_title
-        }, config.jwtSecret, 60 * 60 * 12);
-        logSecurityEvent(db, { event: 'employee_login_success', actorId: emp.emp_code, actorType: 'employee', ip, userAgent: uaOf(req), detail: 'Unified login modal' });
+        const unified = buildUnifiedEmployeeAuth(emp, config);
+        logSecurityEvent(db, { event: 'employee_login_success', actorId: emp.emp_code, actorType: unified.isAdmin ? 'admin' : 'employee', ip, userAgent: uaOf(req), detail: `Unified single login (admin=${unified.isAdmin})` });
         return sendJson(res, 200, {
           ok: true,
-          isAdmin: false,
+          isAdmin: unified.isAdmin,
           isEmployee: true,
-          token: empToken,
-          employeeToken: empToken,
-          redirectUrl: './employees.html',
-          user: {
-            userId: emp.emp_code,
-            employeeId: emp.id,
-            empCode: emp.emp_code,
-            name: emp.name,
-            email: emp.email,
-            phone: emp.phone,
-            role: 'employee',
-            isEmployee: true,
-            isAdmin: false,
-            roleTitle: emp.role_title
-          }
+          token: unified.token,
+          employeeToken: unified.token,
+          redirectUrl: unified.isAdmin ? './rma.html#account' : './employees.html',
+          user: unified.user
         });
       }
       const lk = recordLoginFailure(db, lockKey);

@@ -539,10 +539,16 @@
       if (twImg) twImg.setAttribute('content', `${origin}/assets/og-banner.jpg`);
     }
 
-    const adminBtns = document.querySelectorAll('[data-admin-only]');
-    const isAdm = Boolean(window.APAuth && window.APAuth.isAdmin());
-    adminBtns.forEach((b) => {
-      b.style.display = isAdm ? 'inline-flex' : 'none';
+    const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
+    const isAdm = Boolean(
+      window.APAuth && window.APAuth.isAdmin() && sess && (
+        sess.role === 'superadmin' ||
+        (Array.isArray(sess.permissions) && sess.permissions.includes('site_content'))
+      )
+    );
+    document.body.classList.toggle('ap-is-cms-admin', isAdm);
+    document.querySelectorAll('[data-admin-only]').forEach((b) => {
+      b.hidden = !isAdm;
     });
   }
 

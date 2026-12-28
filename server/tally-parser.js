@@ -325,7 +325,10 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
   const perDay = baseSalary / daysInMonth;
   const paidLeaveLimit = Number(employee.paid_leaves_per_month ?? 2);
   const paidLeavesUsed = Math.min(leaveDays, paidLeaveLimit);
+  const paidLeavesRemaining = Math.max(0, paidLeaveLimit - leaveDays);
   const unpaidLeaves = Math.max(0, leaveDays - paidLeaveLimit);
+  const fullDays = presentDays;
+  const onTimeDays = Math.max(0, presentDays - lateDays);
   const deductibleDays = unpaidLeaves + absentDays + halfDays * 0.5;
   const deduction = Math.round(deductibleDays * perDay);
   const payableDays = Math.max(0, daysInMonth - deductibleDays);
@@ -340,10 +343,14 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
     daysInMonth,
     sundays,
     presentDays,
+    fullDays,
+    onTimeDays,
     lateDays,
     halfDays,
     leaveDays,
+    paidLeaveLimit,
     paidLeavesUsed,
+    paidLeavesRemaining,
     unpaidLeaves,
     absentDays,
     totalHours: Math.round((totalMinutes / 60) * 10) / 10,

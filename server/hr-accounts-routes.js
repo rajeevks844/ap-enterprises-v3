@@ -126,8 +126,57 @@ function addNotification(db, employeeId, eventType, message) {
   } catch {}
 }
 
+const ALL_EMP_ADMIN_PERMS = ['rma', 'site_content', 'clients', 'offers', 'enquiries', 'mail', 'accounts', 'ip_scanner', 'db_access'];
+
+function parseEmpAdminPerms(raw) {
+  if (Array.isArray(raw)) return raw.filter((p) => ALL_EMP_ADMIN_PERMS.includes(String(p)));
+  try {
+    const arr = JSON.parse(raw || '[]');
+    if (Array.isArray(arr)) return arr.filter((p) => ALL_EMP_ADMIN_PERMS.includes(String(p)));
+  } catch {}
+  return [];
+}
+
+function buildUnifiedEmployeeAuth(emp, config) {
+  const adminRole = ['subadmin', 'viewer'].includes(emp.admin_role) ? emp.admin_role : '';
+  const permissions = adminRole ? parseEmpAdminPerms(emp.admin_permissions_json) : [];
+  const hasAdmin = Boolean(adminRole);
+  const jwtPayload = {
+    sub: `emp:${emp.id}`,
+    type: hasAdmin ? 'admin' : 'employee',
+    role: hasAdmin ? adminRole : 'employee',
+    adminId: hasAdmin ? emp.emp_code : undefined,
+    label: emp.name,
+    permissions,
+    isEmployee: true,
+    employeeId: emp.id,
+    empCode: emp.emp_code,
+    name: emp.name,
+    email: emp.email,
+    roleTitle: emp.role_title
+  };
+  const token = signJwt(jwtPayload, config.jwtSecret, 60 * 60 * 12);
+  const user = {
+    userId: emp.emp_code,
+    adminId: hasAdmin ? emp.emp_code : undefined,
+    employeeId: emp.id,
+    empCode: emp.emp_code,
+    name: emp.name,
+    label: emp.name,
+    email: emp.email,
+    phone: emp.phone,
+    role: hasAdmin ? adminRole : 'employee',
+    roleTitle: emp.role_title,
+    permissions,
+    isAdmin: hasAdmin,
+    isEmployee: true
+  };
+  return { token, user, isAdmin: hasAdmin, isEmployee: true };
+}
+
 function sanitizeEmployee(row, includeSalary = false) {
   if (!row) return null;
+  const adminRole = ['subadmin', 'viewer'].includes(row.admin_role) ? row.admin_role : '';
   const out = {
     id: row.id,
     empCode: row.emp_code,
@@ -137,7 +186,9 @@ function sanitizeEmployee(row, includeSalary = false) {
     roleTitle: row.role_title,
     department: row.department,
     active: Boolean(row.active),
-    joinedDate: row.joined_date
+    joinedDate: row.joined_date,
+    adminRole,
+    adminPermissions: adminRole ? parseEmpAdminPerms(row.admin_permissions_json) : []
   };
   if (includeSalary) {
     out.monthlySalary = Number(row.monthly_salary || 0);
@@ -207,7 +258,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, employees: rows });
   }
 
-  // ── 4. Employee Login (by EMP-ID / EMP105 / Email — ignores hyphen & spaces) ──
+  // ── 4. Unified Employee Login (by EMP-ID / EMP105 / Email — ONE login for both Attendance + Granted Admin/Operator access!) ──
   if (m === 'POST' && p === '/api/employees/login') {
     const body = await readJsonBody(req);
     const identifier = String(body.email || body.empCode || body.identifier || '').trim().toLowerCase();
@@ -223,22 +274,22 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     if (!verifyPassword(password, emp.password_hash) && !verifyPassword(String(body.password || ''), emp.password_hash)) {
       return sendJson(res, 401, { error: 'Wrong password for this Employee ID. Check spelling/caps or ask Super Admin to reset password.' });
     }
-    const token = signJwt({
-      sub: `emp:${emp.id}`,
-      type: 'employee',
-      employeeId: emp.id,
-      empCode: emp.emp_code,
-      name: emp.name,
-      email: emp.email,
-      roleTitle: emp.role_title
-    }, config.jwtSecret, 60 * 60 * 12);
-    return sendJson(res, 200, { ok: true, token, isEmployee: true, employee: sanitizeEmployee(emp, true) });
+    const unified = buildUnifiedEmployeeAuth(emp, config);
+    return sendJson(res, 200, {
+      ok: true,
+      token: unified.token,
+      employeeToken: unified.token,
+      user: unified.user,
+      isAdmin: unified.isAdmin,
+      isEmployee: true,
+      employee: sanitizeEmployee(emp, true)
+    });
   }
 
-  // ── 5. Employee Self-Service ──
+  // ── 5. Employee Self-Service (works with single unified token!) ──
   if (m === 'GET' && p === '/api/employees/me') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
+    if (!auth || !auth.employeeId) return sendJson(res, 401, { error: 'Employee login required.' });
     const emp = db.prepare('SELECT * FROM employees WHERE id = ?').get(auth.employeeId);
     if (!emp || !emp.active) return sendJson(res, 404, { error: 'Employee record not found.' });
     const month = String(url.searchParams.get('month') || istNowParts().date.slice(0, 7));
@@ -246,17 +297,18 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     const todayAtt = db.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND emp_date = ?').get(emp.id, today) || null;
     const attRows = db.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND emp_date LIKE ?').all(emp.id, `${month}%`);
     const leaves = db.prepare("SELECT * FROM employee_leaves WHERE employee_id = ? AND status = 'approved'").all(emp.id);
+    const pendingLeaveRequests = db.prepare("SELECT COUNT(*) c FROM employee_leaves WHERE employee_id = ? AND status = 'pending'").get(emp.id).c;
     const expenses = db.prepare('SELECT * FROM employee_expenses WHERE employee_id = ? AND exp_date LIKE ? ORDER BY id DESC').all(emp.id, `${month}%`);
     const advances = db.prepare('SELECT * FROM employee_advances WHERE employee_id = ? ORDER BY id DESC').all(emp.id);
     const workLogs = db.prepare('SELECT * FROM employee_work_logs WHERE employee_id = ? ORDER BY id DESC LIMIT 40').all(emp.id);
-    const summary = buildSalarySummary(emp, month, attRows, leaves, expenses, advances);
-    return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(emp, true), today, todayAttendance: todayAtt, geofence: getGeofence(getStore), summary, workLogs, expenses, advances });
+    const summary = { ...buildSalarySummary(emp, month, attRows, leaves, expenses, advances), pendingLeaveRequests };
+    return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(emp, true), today, todayAttendance: todayAtt, geofence: getGeofence(getStore), pendingLeaveRequests, summary, workLogs, expenses, advances });
   }
 
-  // ── 6. Geofenced Punch In (Nehru Place default, Admin-adjustable!) ──
+  // ── 6. Geofenced Punch In (Nehru Place default, max 100m, Admin-adjustable!) ──
   if (m === 'POST' && p === '/api/employees/punch-in') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
+    if (!auth || !auth.employeeId) return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const now = istNowParts();
     const fence = getGeofence(getStore);
@@ -310,7 +362,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
   // ── 7. Geofenced Punch Out ──
   if (m === 'POST' && p === '/api/employees/punch-out') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
+    if (!auth || !auth.employeeId) return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const now = istNowParts();
     const fence = getGeofence(getStore);
@@ -355,7 +407,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
   // ── 8. Employee Leave Request / Work Log / Expense Upload ──
   if (m === 'POST' && p === '/api/employees/leaves') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
+    if (!auth || !auth.employeeId) return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const fromDate = String(body.fromDate || '').slice(0, 10);
     const toDate = String(body.toDate || fromDate).slice(0, 10);
@@ -369,7 +421,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
 
   if (m === 'POST' && p === '/api/employees/work-logs') {
     const auth = getAuthPayload(req);
-    if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
+    if (!auth || !auth.employeeId) return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const task = String(body.taskSummary || '').trim();
     if (!task) return sendJson(res, 400, { error: 'Work / visit summary is required.' });
@@ -395,7 +447,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
 
   if (m === 'POST' && p === '/api/employees/expenses') {
     const auth = getAuthPayload(req);
-    if (!auth || (auth.type !== 'employee' && !isSuperAdmin(auth))) {
+    if (!auth || (!auth.employeeId && !isSuperAdmin(auth))) {
       return sendJson(res, 401, { error: 'Login required.' });
     }
     const body = await readJsonBody(req, 5 * 1024 * 1024);
@@ -471,10 +523,12 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       if (plainPassword.length < 6) {
         return sendJson(res, 400, { error: 'Password must be at least 6 characters (or leave blank to auto-generate).' });
       }
+      const adminRole = ['subadmin', 'viewer'].includes(body.adminRole) ? body.adminRole : '';
+      const adminPerms = adminRole ? parseEmpAdminPerms(body.adminPermissions) : [];
       try {
         const info = db.prepare(`
-          INSERT INTO employees (emp_code, name, phone, email, password_hash, role_title, department, monthly_salary, daily_work_hours, paid_leaves_per_month, joined_date)
-          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          INSERT INTO employees (emp_code, name, phone, email, password_hash, role_title, department, monthly_salary, daily_work_hours, paid_leaves_per_month, joined_date, admin_role, admin_permissions_json)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           empCode, name.slice(0, 100), String(body.phone || '').slice(0, 20), email,
           hashPassword(plainPassword), String(body.roleTitle || 'Technician').slice(0, 60),
@@ -482,7 +536,8 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
           Math.max(0, Number(body.monthlySalary || 0)),
           Math.max(1, Number(body.dailyWorkHours || 9)),
           Math.max(0, Number(body.paidLeavesPerMonth ?? 2)),
-          String(body.joinedDate || istNowParts().date).slice(0, 10)
+          String(body.joinedDate || istNowParts().date).slice(0, 10),
+          adminRole, JSON.stringify(adminPerms)
         );
         const created = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(info.lastInsertRowid));
         const host = req.headers.host || 'apenterprises.store';
@@ -522,10 +577,16 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       const nextJoined = body.joinedDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(String(body.joinedDate))
         ? String(body.joinedDate)
         : existing.joined_date;
+      const nextAdminRole = body.adminRole !== undefined
+        ? (['subadmin', 'viewer'].includes(body.adminRole) ? body.adminRole : '')
+        : (existing.admin_role || '');
+      const nextAdminPerms = body.adminPermissions !== undefined
+        ? (nextAdminRole ? parseEmpAdminPerms(body.adminPermissions) : [])
+        : (nextAdminRole ? parseEmpAdminPerms(existing.admin_permissions_json) : []);
       try {
         db.prepare(`
           UPDATE employees
-          SET emp_code = ?, name = ?, email = ?, phone = ?, role_title = ?, department = ?, monthly_salary = ?, daily_work_hours = ?, paid_leaves_per_month = ?, joined_date = ?, active = ?, password_hash = ?
+          SET emp_code = ?, name = ?, email = ?, phone = ?, role_title = ?, department = ?, monthly_salary = ?, daily_work_hours = ?, paid_leaves_per_month = ?, joined_date = ?, active = ?, password_hash = ?, admin_role = ?, admin_permissions_json = ?
           WHERE id = ?
         `).run(
           nextCode,
@@ -539,13 +600,13 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
           body.paidLeavesPerMonth !== undefined ? Math.max(0, Number(body.paidLeavesPerMonth)) : existing.paid_leaves_per_month,
           nextJoined,
           body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
-          nextHash, id
+          nextHash, nextAdminRole, JSON.stringify(nextAdminPerms), id
         );
       } catch (err) {
         return sendJson(res, 409, { error: /UNIQUE/i.test(err.message) ? 'Email or Employee ID already in use.' : err.message });
       }
       const updated = db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
-      return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(updated, true), message: 'Employee profile, salary & settings updated!' });
+      return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(updated, true), message: 'Employee profile, salary & portal access updated!' });
     }
     if (m === 'DELETE' && empIdMatch) {
       db.prepare('DELETE FROM employees WHERE id = ?').run(Number(empIdMatch[1]));
@@ -610,9 +671,10 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       const sheets = emps.map((e) => {
         const attRows = db.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND emp_date LIKE ?').all(e.id, `${month}%`);
         const leaves = db.prepare("SELECT * FROM employee_leaves WHERE employee_id = ? AND status = 'approved'").all(e.id);
+        const pendingLeaveRequests = db.prepare("SELECT COUNT(*) c FROM employee_leaves WHERE employee_id = ? AND status = 'pending'").get(e.id).c;
         const expenses = db.prepare('SELECT * FROM employee_expenses WHERE employee_id = ? AND exp_date LIKE ?').all(e.id, `${month}%`);
         const advances = db.prepare('SELECT * FROM employee_advances WHERE employee_id = ?').all(e.id);
-        return { employee: sanitizeEmployee(e, true), ...buildSalarySummary(e, month, attRows, leaves, expenses, advances) };
+        return { employee: sanitizeEmployee(e, true), pendingLeaveRequests, ...buildSalarySummary(e, month, attRows, leaves, expenses, advances) };
       });
       return sendJson(res, 200, { ok: true, month, startDate: '2027-01-01', sheets });
     }
@@ -975,4 +1037,4 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
   return undefined;
 }
 
-module.exports = { handleHrAccountsRoutes, haversineMeters, DEFAULT_GEOFENCE };
+module.exports = { handleHrAccountsRoutes, haversineMeters, DEFAULT_GEOFENCE, buildUnifiedEmployeeAuth, ALL_EMP_ADMIN_PERMS };

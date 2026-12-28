@@ -487,6 +487,8 @@ db.exec(`
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
   );
 `);
+ensureColumn('employees', 'admin_role', "TEXT NOT NULL DEFAULT ''");
+ensureColumn('employees', 'admin_permissions_json', "TEXT NOT NULL DEFAULT '[]'");
 
 function normalizePhone(phone) {
   return String(phone || '').replace(/[^\d]/g, '').slice(-10);

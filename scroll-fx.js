@@ -1,22 +1,9 @@
-/* A.P. Enterprises — GPU-Safe Scroll-Reveal Flow, Interactive Repair Technician Companion & Service Hover Tooltips */
+/* A.P. Enterprises — GPU-Safe Scroll-Reveal Flow, Motorsport Telemetry Cursor, Top Progress Bar & Service Hover Tooltips */
 (() => {
   // ONLY animate compact cards/headings — NEVER full <section> containers (prevents iOS Safari white tile flash!)
   const TARGET_SEL = '.about-card, .service-card, .offer-card, .client-card, .testi-card, .vm-card, .cert-card, .pg-card, .adm-quick-tile, .section-header';
   let currentStyle = 'slide-up';
   let observer = null;
-
-  const SECTION_STATUS = [
-    ['home', 'Welcome • IT Lab'],
-    ['services', 'Repairing Laptops & Switches'],
-    ['about', 'Inspecting Hardware Quality'],
-    ['founder', 'Meet Founder • Lalan Singh'],
-    ['rma', 'Live RMA Bench Active'],
-    ['brands', 'Checking Authorised Brands'],
-    ['vision', 'Our Vision & SLA'],
-    ['testimonials', 'Verified Client Reviews'],
-    ['clients', '500+ Enterprise Clients'],
-    ['contact', 'Ready for Fast Quote!']
-  ];
 
   function injectStyles() {
     if (document.getElementById('apScrollFxStyles')) return;
@@ -41,109 +28,164 @@
       }
       .service-card:hover, .vm-card:hover {
         transform: translateY(-4px) !important;
-        border-color: rgba(56, 189, 248, 0.55) !important;
-        box-shadow: 0 14px 30px rgba(2, 132, 199, 0.22) !important;
+        border-color: rgba(225, 29, 72, 0.55) !important;
+        box-shadow: 0 14px 32px rgba(225, 29, 72, 0.16), 0 0 0 1px rgba(56, 189, 248, 0.25) !important;
       }
 
-      /* Live Repair Technician Scroll Companion (Desktop only — never overlaps phone UI!) */
-      #apTechCompanion {
-        position: fixed; right: 16px; top: 50%; z-index: 900;
-        display: none; align-items: center; gap: 8px;
-        padding: 7px 11px; border-radius: 999px;
-        background: rgba(9, 17, 32, 0.88);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #e2e8f0; font-family: 'Nunito', sans-serif;
-        font-size: 11px; font-weight: 800; pointer-events: none;
-        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
-        transition: top .28s cubic-bezier(.22,1,.36,1), opacity .25s ease;
+      /* Top Telemetry Race Progress Bar */
+      #apRaceProgressBar {
+        position: fixed; top: 0; left: 0; height: 2.5px; width: 0%; z-index: 9998;
+        pointer-events: none;
+        background: linear-gradient(90deg, #e11d48 0%, #f43f5e 45%, #38bdf8 100%);
+        box-shadow: 0 0 10px rgba(225, 29, 72, 0.65);
+        transform-origin: left center;
       }
-      body[data-theme="light"] #apTechCompanion {
-        background: rgba(255, 255, 255, 0.94); color: #0f172a;
-        border-color: rgba(2, 132, 199, 0.3);
+
+      /* Custom Desktop Telemetry Cursor (Only on fine pointer desktop devices) */
+      @media (pointer: fine) and (hover: hover) {
+        body.ap-custom-cursor { cursor: none; }
+        body.ap-custom-cursor a,
+        body.ap-custom-cursor button,
+        body.ap-custom-cursor input,
+        body.ap-custom-cursor select,
+        body.ap-custom-cursor textarea,
+        body.ap-custom-cursor label,
+        body.ap-custom-cursor [role="button"] { cursor: none; }
       }
-      #apTechCompanion svg { width: 22px; height: 22px; flex-shrink: 0; animation: apWrenchTilt 2.1s ease-in-out infinite; }
-      @keyframes apWrenchTilt { 0%,100% { transform: rotate(-10deg); } 50% { transform: rotate(18deg); } }
-      @media (min-width: 1120px) {
-        body.ap-has-companion #apTechCompanion { display: flex; }
+      #apCursorDot, #apCursorRing {
+        position: fixed; top: 0; left: 0; pointer-events: none; z-index: 99999;
+        border-radius: 50%; transform: translate3d(-100px, -100px, 0);
+        opacity: 0; will-change: transform, width, height, opacity;
+      }
+      #apCursorDot {
+        width: 6px; height: 6px; margin-left: -3px; margin-top: -3px;
+        background: #e11d48;
+        box-shadow: 0 0 10px rgba(225, 29, 72, 0.85);
+        transition: opacity .2s ease, transform .04s linear, background .18s ease;
+      }
+      #apCursorRing {
+        width: 34px; height: 34px; margin-left: -17px; margin-top: -17px;
+        border: 1.5px solid rgba(56, 189, 248, 0.72);
+        background: rgba(56, 189, 248, 0.04);
+        transition: opacity .22s ease, width .2s cubic-bezier(.22,1,.36,1), height .2s cubic-bezier(.22,1,.36,1), margin .2s cubic-bezier(.22,1,.36,1), border-color .18s ease, background .18s ease;
+      }
+      #apCursorRing.is-hover {
+        width: 52px; height: 52px; margin-left: -26px; margin-top: -26px;
+        border-color: rgba(225, 29, 72, 0.9);
+        background: rgba(225, 29, 72, 0.10);
+      }
+      #apCursorRing.is-down {
+        width: 26px; height: 26px; margin-left: -13px; margin-top: -13px;
+        border-color: #f8fafc;
+      }
+      body[data-theme="light"] #apCursorRing {
+        border-color: rgba(2, 132, 199, 0.78);
+        background: rgba(2, 132, 199, 0.06);
+      }
+      body[data-theme="light"] #apCursorRing.is-hover {
+        border-color: rgba(225, 29, 72, 0.9);
+        background: rgba(225, 29, 72, 0.10);
       }
 
       /* Clean hover detail tooltip badge */
       .ap-hover-tip {
         position: fixed; z-index: 4200; max-width: 260px; pointer-events: none;
-        padding: 9px 12px; border-radius: 12px;
-        background: rgba(7, 13, 25, 0.96); color: #f8fafc;
-        border: 1px solid rgba(56, 189, 248, 0.45);
+        padding: 9px 12px; border-radius: 10px;
+        background: rgba(5, 7, 12, 0.96); color: #f8fafc;
+        border: 1px solid rgba(225, 29, 72, 0.48);
         font-family: 'Nunito', sans-serif; font-size: 12px; line-height: 1.45;
-        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.45);
+        box-shadow: 0 14px 32px rgba(0, 0, 0, 0.52);
         opacity: 0; transform: translateY(4px); transition: opacity .15s ease, transform .15s ease;
       }
       .ap-hover-tip.show { opacity: 1; transform: translateY(0); }
 
       @media (prefers-reduced-motion: reduce) {
         .ap-sr-init { opacity: 1 !important; transform: none !important; transition: none !important; }
-        #apTechCompanion { display: none !important; }
+        #apCursorDot, #apCursorRing { display: none !important; }
+        body.ap-custom-cursor, body.ap-custom-cursor * { cursor: auto !important; }
       }
     `;
     document.head.appendChild(st);
   }
 
-  function setupTechnicianCompanion() {
-    if (!document.getElementById('home')) return;
-    if (document.getElementById('apTechCompanion')) return;
-    document.body.classList.add('ap-has-companion');
-    const el = document.createElement('a');
-    el.id = 'apTechCompanion';
-    el.href = './rma.html#track';
-    el.style.cssText += 'pointer-events:auto;text-decoration:none;cursor:pointer;';
-    el.setAttribute('title', 'Click to track live repair status');
-    el.innerHTML = `
-      <svg viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z"/>
-      </svg>
-      <div style="display:flex;flex-direction:column;line-height:1.15">
-        <span id="apTechCompTxt">Welcome • IT Lab</span>
-        <span id="apTechCompPulse" style="font-size:9.5px;color:#4ade80;font-weight:800">● Live Bench Ready</span>
-      </div>
-    `;
-    document.body.appendChild(el);
-    const txt = document.getElementById('apTechCompTxt');
-    const pulse = document.getElementById('apTechCompPulse');
-
-    // Fetch live aggregate workshop status (zero PII!)
-    const loadPulse = async () => {
-      try {
-        const base = window.APAuth && window.APAuth.getBackendUrl ? window.APAuth.getBackendUrl() : '';
-        const r = await fetch(`${base}/api/public/rma-pulse`, { cache: 'no-store' });
-        if (!r.ok || !pulse) return;
-        const d = await r.json();
-        pulse.textContent = `● ${d.activeRepairs || 0} Active • ${d.readyPickup || 0} Ready`;
-      } catch {}
-    };
-    loadPulse();
-    setInterval(loadPulse, 30000);
-
+  function setupProgressBar() {
+    if (document.getElementById('scrollProgressBar') || document.getElementById('apRaceProgressBar')) return;
+    const bar = document.createElement('div');
+    bar.id = 'apRaceProgressBar';
+    document.body.appendChild(bar);
     let ticking = false;
-    const onScroll = () => {
+    const update = () => {
       if (ticking) return;
       ticking = true;
       requestAnimationFrame(() => {
         ticking = false;
-        const maxScroll = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
-        const pct = Math.min(1, Math.max(0, window.scrollY / maxScroll));
-        const topPx = 135 + pct * (window.innerHeight - 270);
-        const swayX = Math.sin(pct * Math.PI * 3) * 14;
-        el.style.top = `${Math.round(topPx)}px`;
-        el.style.transform = `translateX(${swayX.toFixed(1)}px)`;
-        let activeLabel = SECTION_STATUS[0][1];
-        for (const [id, lbl] of SECTION_STATUS) {
-          const sec = document.getElementById(id);
-          if (sec && sec.getBoundingClientRect().top <= window.innerHeight * 0.45) activeLabel = lbl;
-        }
-        if (txt && txt.textContent !== activeLabel) txt.textContent = activeLabel;
+        const max = Math.max(1, document.documentElement.scrollHeight - window.innerHeight);
+        const pct = Math.min(100, Math.max(0, (window.scrollY / max) * 100));
+        bar.style.width = `${pct.toFixed(2)}%`;
       });
     };
-    window.addEventListener('scroll', onScroll, { passive: true });
-    onScroll();
+    window.addEventListener('scroll', update, { passive: true });
+    window.addEventListener('resize', update, { passive: true });
+    update();
+  }
+
+  function setupCustomCursor() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (!window.matchMedia('(pointer: fine) and (hover: hover)').matches) return;
+    if (document.getElementById('apCursorDot')) return;
+
+    const dot = document.createElement('div');
+    dot.id = 'apCursorDot';
+    const ring = document.createElement('div');
+    ring.id = 'apCursorRing';
+    document.body.appendChild(dot);
+    document.body.appendChild(ring);
+    document.body.classList.add('ap-custom-cursor');
+
+    let mx = -100, my = -100;
+    let rx = -100, ry = -100;
+    let visible = false;
+    let rafId = 0;
+
+    const loop = () => {
+      rx += (mx - rx) * 0.22;
+      ry += (my - ry) * 0.22;
+      ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
+      rafId = requestAnimationFrame(loop);
+    };
+    rafId = requestAnimationFrame(loop);
+
+    const show = () => {
+      if (!visible) {
+        visible = true;
+        dot.style.opacity = '1';
+        ring.style.opacity = '1';
+      }
+    };
+    const hide = () => {
+      visible = false;
+      dot.style.opacity = '0';
+      ring.style.opacity = '0';
+    };
+
+    document.addEventListener('mousemove', (e) => {
+      mx = e.clientX;
+      my = e.clientY;
+      dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
+      if (!visible) {
+        rx = mx;
+        ry = my;
+      }
+      show();
+      const interactive = e.target.closest('a, button, input, select, textarea, label, [role="button"], .service-card, .brand-card, .client-card, .vm-card, .faq-q');
+      ring.classList.toggle('is-hover', Boolean(interactive));
+    }, { passive: true });
+    document.addEventListener('mousedown', () => ring.classList.add('is-down'), { passive: true });
+    document.addEventListener('mouseup', () => ring.classList.remove('is-down'), { passive: true });
+    document.addEventListener('mouseleave', hide);
+    window.addEventListener('blur', hide);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
+    void rafId;
   }
 
   function setupHoverTooltips() {
@@ -158,7 +200,7 @@
     document.addEventListener('mouseover', (e) => {
       const card = e.target.closest('.service-card, .brand-card');
       if (!card) return;
-      const title = card.querySelector('h3, .brand-name')?.textContent?.trim() || '';
+      const title = card.querySelector('h3, .brand-name, .sc-name')?.textContent?.trim() || '';
       if (!title) return;
       const detail = card.classList.contains('brand-card')
         ? `Authorised sales & chip-level service support for <strong>${title.replace(/</g, '&lt;')}</strong> — same-day inspection available.`
@@ -168,9 +210,9 @@
     });
     document.addEventListener('mousemove', (e) => {
       if (!tip.classList.contains('show')) return;
-      tip.style.left = `${Math.min(window.innerWidth - 280, e.clientX + 14)}px`;
-      tip.style.top = `${Math.min(window.innerHeight - 90, e.clientY + 14)}px`;
-    });
+      tip.style.left = `${Math.min(window.innerWidth - 280, e.clientX + 16)}px`;
+      tip.style.top = `${Math.min(window.innerHeight - 90, e.clientY + 16)}px`;
+    }, { passive: true });
     document.addEventListener('mouseout', (e) => {
       if (e.target.closest('.service-card, .brand-card')) tip.classList.remove('show');
     });
@@ -217,7 +259,8 @@
       }
     } catch {}
     applyScrollObserver();
-    setupTechnicianCompanion();
+    setupProgressBar();
+    setupCustomCursor();
     setupHoverTooltips();
   }
 
