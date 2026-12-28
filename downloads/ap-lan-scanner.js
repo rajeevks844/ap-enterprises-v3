@@ -1,21 +1,31 @@
 #!/usr/bin/env node
-/* A.P. Enterprises — Local Office LAN Camera & Wi-Fi Scanner Bridge (Zero Dependencies!)
- * Run on any Windows/Mac/Linux PC connected to the SAME Wi-Fi/LAN as your Hikvision / CP Plus / ONVIF cameras:
- *   node ap-lan-scanner.js
- * Listens privately on http://127.0.0.1:8787 (only accessible from THIS computer's browser!)
- * Supports: ipconfig LAN auto-detect, Hikvision SADP (37020), Dahua/CP Plus DHIP (37810),
- *           ONVIF WS-Discovery (3702), ARP Wi-Fi device list (Phones/PCs/Printers/Routers),
- *           MAC OUI Vendor/Make lookup, reverse DNS Device Name, & CCTV TCP port sweep.
+/* A.P. Enterprises — Offline LAN Camera & Wi-Fi Scanner (Standalone Desktop App / .exe)
+ * Runs 100% locally on THIS computer — ZERO internet & ZERO cloud server load!
+ * All scan data & saved devices are stored locally in: ap-scanner-data.json
+ *
+ * Protocols:
+ *   • Hikvision SADP Multicast (UDP 239.255.255.250:37020)
+ *   • CP Plus / Dahua DHIP Discovery (UDP 239.255.255.250:37810 + broadcast)
+ *   • ONVIF WS-Discovery (UDP 239.255.255.250:3702)
+ *   • Wi-Fi / LAN Device Sweep + OS ARP Table + MAC OUI Vendor + Reverse DNS
+ *
+ * Built-in Offline Web UI served at http://127.0.0.1:8787/
  */
 const http = require('node:http');
 const net = require('node:net');
 const os = require('node:os');
+const fs = require('node:fs');
+const path = require('node:path');
 const dgram = require('node:dgram');
 const dns = require('node:dns').promises;
-const { execFile } = require('node:child_process');
+const { execFile, exec } = require('node:child_process');
 const crypto = require('node:crypto');
 
 const PORT = Number(process.env.AP_SCANNER_PORT || 8787);
+const DATA_DIR = process.pkg ? path.dirname(process.execPath) : path.dirname(process.argv[1] || process.cwd());
+const DATA_FILE = path.join(DATA_DIR, 'ap-scanner-data.json');
+const NO_BROWSER = process.env.AP_NO_BROWSER === '1' || process.argv.includes('--no-browser');
+
 const ALLOWED_ORIGINS = [
   'https://apenterprises.store',
   'https://www.apenterprises.store',
@@ -54,6 +64,28 @@ const OUI_DB = [
   ['3C:D9:2B','HP','printer'],['A0:B3:CC','HP','pc'],['00:26:AB','Epson','printer'],['00:1E:8F','Canon','printer'],
   ['00:80:77','Brother','printer'],['00:E0:4C','Realtek','pc']
 ];
+
+function loadLocalDb() {
+  try {
+    if (fs.existsSync(DATA_FILE)) {
+      const parsed = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
+      return {
+        savedDevices: Array.isArray(parsed.savedDevices) ? parsed.savedDevices : [],
+        lastScan: Array.isArray(parsed.lastScan) ? parsed.lastScan : [],
+        lastScanAt: parsed.lastScanAt || ''
+      };
+    }
+  } catch {}
+  return { savedDevices: [], lastScan: [], lastScanAt: '' };
+}
+
+function saveLocalDb(db) {
+  try {
+    fs.writeFileSync(DATA_FILE, JSON.stringify(db, null, 2), 'utf8');
+  } catch (err) {
+    console.warn('[storage] Could not write', DATA_FILE, err.message);
+  }
+}
 
 const normMac = (m) => { const h = String(m || '').toUpperCase().replace(/[^0-9A-F]/g, ''); return h.length === 12 ? h.match(/.{2}/g).join(':') : ''; };
 function lookupOui(macRaw) {
@@ -195,7 +227,7 @@ function discoverOnvif(bindIp, ms = 2500) {
   });
 }
 
-function tcpCheck(host, port, timeoutMs = 260) {
+function tcpCheck(host, port, timeoutMs = 240) {
   return new Promise((resolve) => {
     const t0 = Date.now();
     const s = new net.Socket();
@@ -225,7 +257,7 @@ function readArp() {
 
 async function resolveName(ip) {
   try {
-    const r = await Promise.race([dns.reverse(ip), new Promise((_, j) => setTimeout(() => j(new Error('t')), 400))]);
+    const r = await Promise.race([dns.reverse(ip), new Promise((_, j) => setTimeout(() => j(new Error('t')), 380))]);
     return (Array.isArray(r) && r[0]) ? r[0].replace(/\.local\.?$/i, '') : '';
   } catch { return ''; }
 }
@@ -262,13 +294,128 @@ function mergeDevice(map, dev) {
   cur.hasOnvif = cur.openPorts?.includes(8899) || cur.hasOnvif || dev.hasOnvif;
 }
 
+const OFFLINE_UI_HTML = `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A.P. Enterprises — Offline LAN Camera & Wi-Fi Scanner</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;padding:18px}
+  .wrap{max-width:1180px;margin:0 auto}
+  .hero{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 20px;border-radius:14px;background:linear-gradient(135deg,#0b1222,#1a0a10);border:1px solid rgba(225,29,72,.35);margin-bottom:14px}
+  .hero h1{font-size:21px;letter-spacing:.3px}.hero p{font-size:12.5px;color:#94a3b8;margin-top:3px}
+  .badge{display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.4)}
+  .badge.blue{background:rgba(56,189,248,.16);color:#38bdf8;border-color:rgba(56,189,248,.38)}
+  .badge.gray{background:rgba(148,163,184,.16);color:#cbd5e1;border-color:rgba(148,163,184,.3)}
+  .panel{background:#0b101b;border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:15px;margin-bottom:14px}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+  input,select{background:#05070c;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 11px;font:inherit;font-size:13px}
+  button,.btn{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;gap:5px}
+  .btn-p{background:linear-gradient(135deg,#e11d48,#be123c);border-color:rgba(255,255,255,.2)}
+  .btn-b{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8}
+  .btn.active{background:#0284c7;border-color:#38bdf8}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:11px}
+  .card{background:#070a12;border:1px solid rgba(255,255,255,.1);border-radius:12px;padding:13px;display:grid;gap:6px;overflow-wrap:anywhere}
+  .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#38bdf8}
+  .muted{font-size:12px;color:#94a3b8}
+  .tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="hero">
+    <div>
+      <h1>📹 A.P. Enterprises — Offline LAN Camera &amp; Wi-Fi Tool</h1>
+      <p>100% Local on THIS PC • Zero Cloud Load • Saves locally in <code>ap-scanner-data.json</code></p>
+    </div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span class="badge" id="statusPill">● Local Ready</span>
+      <a class="btn" href="/export-csv">⬇️ Export CSV</a>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="row">
+      <label class="muted"><strong>ipconfig Adapter:</strong></label>
+      <select id="adSel" style="min-width:250px"></select>
+      <input id="targetInp" style="flex:1;min-width:200px" placeholder="192.168.1.1-254">
+      <button class="btn-p" onclick="runScan('all')">📡 Scan All (Cameras + Wi-Fi)</button>
+      <button class="btn-b" onclick="runScan('cameras')">🎥 Cameras Only</button>
+      <button onclick="runScan('wifi')">📱 Wi-Fi Devices</button>
+    </div>
+    <div class="tabs">
+      <button class="btn active" data-f="all">All (<span id="cAll">0</span>)</button>
+      <button class="btn" data-f="cctv">🎥 Cameras / NVR / DVR (<span id="cCctv">0</span>)</button>
+      <button class="btn" data-f="wifi">📱 Phones / PCs / Routers (<span id="cWifi">0</span>)</button>
+      <button class="btn" data-f="saved">💾 Saved Locally (<span id="cSaved">0</span>)</button>
+    </div>
+    <div id="msg" class="muted" style="font-weight:700;margin-bottom:10px">Click "Scan All" to find Hikvision SADP, CP Plus, ONVIF &amp; all Wi-Fi devices on your LAN.</div>
+    <div class="grid" id="grid"></div>
+  </div>
+</div>
+<script>
+let allDevs=[], savedDevs=[], filter='all';
+const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|ONVIF/i.test((d.protocols||[]).join(' '))||(d.openPorts||[]).some(p=>[554,8000,8899,37777,34567].includes(Number(p)));
+const icon=d=>({camera:'📹',nvr:'🗄️',dvr:'📼',phone:'📱',pc:'💻',router:'🌐',printer:'🖨️',iot:'📡'}[d.deviceType]||'🔌');
+function render(){
+  const cc=allDevs.filter(isCctv).length;
+  cAll.textContent=allDevs.length; cCctv.textContent=cc; cWifi.textContent=allDevs.length-cc; cSaved.textContent=savedDevs.length;
+  const list=filter==='saved'?savedDevs:allDevs.filter(d=>filter==='all'?true:filter==='cctv'?isCctv(d):!isCctv(d));
+  grid.innerHTML=list.map(d=>\`<div class="card">
+    <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong>\${icon(d)} \${esc(d.name||d.model||d.vendor||d.ip)}</strong><div style="display:flex;gap:4px;flex-wrap:wrap">\${(d.protocols||[]).map(p=>\`<span class="badge">\${esc(p)}</span>\`).join('')}</div></div>
+    <div class="mono">IP: \${esc(d.ip)}\${d.mac?' • MAC: '+esc(d.mac):''}</div>
+    <div class="muted"><strong>Make:</strong> \${esc(d.vendor||'Unknown')}\${d.model?' • <strong>Model:</strong> '+esc(d.model):''}\${d.serial?' • <strong>SN:</strong> '+esc(d.serial):''}</div>
+    <div class="mono" style="color:#94a3b8">Ports: \${esc((d.openPorts||[]).join(', ')||'ARP / ICMP')} • \${esc((d.deviceType||'other').toUpperCase())}</div>
+    <div class="row" style="margin:4px 0 0">
+      \${filter==='saved'?\`<button onclick="delDev('\${esc(d.id||d.ip)}')">🗑️ Remove</button>\`:\`<button class="btn-b" onclick='saveDev(\${JSON.stringify(d).replace(/'/g,"&#39;")})'>💾 Save Local</button>\`}
+      \${d.webUrl?\`<a class="btn" href="\${esc(d.webUrl)}" target="_blank">🔗 Open UI</a>\`:''}
+      \${d.rtspUrl?\`<button onclick="navigator.clipboard?.writeText('\${esc(d.rtspUrl)}')">📋 RTSP</button>\`:''}
+    </div></div>\`).join('')||'<div class="muted">No devices found in this view yet.</div>';
+}
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x===b));render();});
+async function boot(){
+  const h=await (await fetch('/health')).json();
+  statusPill.textContent='● '+h.host+' Ready';
+  adSel.innerHTML=(h.adapters||[]).map(a=>\`<option value="\${esc(a.ip)}" data-r="\${esc(a.rangeFull)}">\${esc(a.iface)}: \${esc(a.ip)} (\${esc(a.rangeFull)})\</option>\`).join('');
+  if(h.adapters&&h.adapters[0]) targetInp.value=h.adapters[0].rangeFull;
+  adSel.onchange=()=>{const o=adSel.selectedOptions[0];if(o?.dataset.r)targetInp.value=o.dataset.r;};
+  const db=await (await fetch('/devices')).json();
+  savedDevs=db.savedDevices||[]; allDevs=db.lastScan||[]; render();
+}
+async function runScan(mode){
+  msg.textContent='Scanning '+targetInp.value+' via '+mode.toUpperCase()+' (SADP + CP Plus + ONVIF + ARP)…';
+  const ep=mode==='cameras'?'/cameras':mode==='wifi'?'/wifi':'/scan-all';
+  const r=await fetch(ep,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({target:targetInp.value,bindIp:adSel.value})});
+  const d=await r.json(); allDevs=d.found||[];
+  msg.textContent='✅ Found '+allDevs.length+' device(s) on your LAN (saved locally to ap-scanner-data.json).';
+  render();
+}
+async function saveDev(d){
+  await fetch('/devices',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(d)});
+  const db=await (await fetch('/devices')).json(); savedDevs=db.savedDevices||[]; render();
+}
+async function delDev(id){
+  await fetch('/devices/'+encodeURIComponent(id),{method:'DELETE'});
+  const db=await (await fetch('/devices')).json(); savedDevs=db.savedDevices||[]; render();
+}
+boot();
+</script>
+</body>
+</html>`;
+
 function setCors(req, res) {
   const origin = req.headers.origin || '';
   const ok = !origin || ALLOWED_ORIGINS.some((o) => origin === o || origin.startsWith('http://127.0.0.1:') || origin.startsWith('http://localhost:'));
   if (ok && origin) res.setHeader('Access-Control-Allow-Origin', origin);
-  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,OPTIONS');
+  res.setHeader('Access-Control-Allow-Methods', 'GET,POST,DELETE,OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
+}
+
+function readBody(req) {
+  return new Promise((r) => { let b = ''; req.on('data', (c) => b += c); req.on('end', () => { try { r(b ? JSON.parse(b) : {}); } catch { r({}); } }); });
 }
 
 const server = http.createServer(async (req, res) => {
@@ -277,73 +424,104 @@ const server = http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
   try {
+    if (req.method === 'GET' && (req.url === '/' || req.url === '/index.html')) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+      return res.end(OFFLINE_UI_HTML);
+    }
     if (req.method === 'GET' && req.url === '/health') {
-      const adapters = getAdapters();
-      return send(200, { ok: true, bridge: 'ap-lan-scanner', version: '1.0', platform: process.platform, host: os.hostname(), adapters });
+      const db = loadLocalDb();
+      return send(200, {
+        ok: true, bridge: 'ap-lan-scanner', version: '2.0-offline',
+        platform: process.platform, host: os.hostname(),
+        dataFile: DATA_FILE, savedCount: db.savedDevices.length,
+        adapters: getAdapters()
+      });
+    }
+    if (req.method === 'GET' && req.url === '/devices') {
+      return send(200, { ok: true, ...loadLocalDb() });
+    }
+    if (req.method === 'POST' && req.url === '/devices') {
+      const dev = await readBody(req);
+      const db = loadLocalDb();
+      const id = String(dev.id || dev.ip || Date.now());
+      const next = { ...dev, id, savedAt: new Date().toISOString() };
+      const idx = db.savedDevices.findIndex((x) => x.id === id || x.ip === dev.ip);
+      if (idx >= 0) db.savedDevices[idx] = next;
+      else db.savedDevices.unshift(next);
+      saveLocalDb(db);
+      return send(201, { ok: true, device: next, count: db.savedDevices.length });
+    }
+    if (req.method === 'DELETE' && req.url.startsWith('/devices/')) {
+      const id = decodeURIComponent(req.url.slice('/devices/'.length));
+      const db = loadLocalDb();
+      db.savedDevices = db.savedDevices.filter((x) => x.id !== id && x.ip !== id);
+      saveLocalDb(db);
+      return send(200, { ok: true, count: db.savedDevices.length });
+    }
+    if (req.method === 'GET' && req.url === '/export-csv') {
+      const db = loadLocalDb();
+      const list = [...db.savedDevices, ...db.lastScan.filter((x) => !db.savedDevices.some((s) => s.ip === x.ip))];
+      const rows = [['IP', 'Name', 'Make', 'Model', 'Serial', 'MAC', 'Type', 'Protocols', 'Ports', 'RTSP', 'WebUI']];
+      list.forEach((d) => rows.push([d.ip, d.name, d.vendor, d.model, d.serial, d.mac, d.deviceType, (d.protocols || []).join('|'), (d.openPorts || []).join('|'), d.rtspUrl, d.webUrl]));
+      const csv = rows.map((r) => r.map((v) => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+      res.writeHead(200, { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="ap-lan-scan-devices.csv"' });
+      return res.end(csv);
     }
     if (req.method === 'POST' && (req.url === '/scan-all' || req.url === '/cameras' || req.url === '/wifi')) {
-      const raw = await new Promise((r) => { let b = ''; req.on('data', (c) => b += c); req.on('end', () => r(b)); });
-      const body = raw ? JSON.parse(raw) : {};
+      const body = await readBody(req);
       const adapters = getAdapters();
       const bindIp = body.bindIp || adapters[0]?.ip || '';
       const target = body.target || adapters[0]?.rangeFull || '192.168.1.1-254';
       const byIp = new Map();
 
       if (req.url === '/scan-all' || req.url === '/cameras') {
-        const [sadp, cp, onvif] = await Promise.all([
-          discoverSadp(bindIp, 2600),
-          discoverCpPlus(bindIp, 2600),
-          discoverOnvif(bindIp, 2600)
-        ]);
+        const [sadp, cp, onvif] = await Promise.all([discoverSadp(bindIp, 2600), discoverCpPlus(bindIp, 2600), discoverOnvif(bindIp, 2600)]);
         [...sadp, ...cp, ...onvif].forEach((d) => mergeDevice(byIp, d));
       }
 
       const hosts = expandRange(target);
-      if (req.url === '/scan-all' || req.url === '/wifi' || req.url === '/cameras') {
-        const ports = req.url === '/cameras' ? [80, 554, 8000, 8899, 37777, 34567] : PORTS_TO_CHECK;
-        for (let i = 0; i < hosts.length; i += 32) {
-          const batch = hosts.slice(i, i + 32);
-          const out = await Promise.all(batch.map(async (ip) => {
-            const checks = await Promise.all(ports.map((pt) => tcpCheck(ip, pt, 240)));
-            const open = checks.filter((c) => c.open);
-            if (!open.length) return null;
-            const openPorts = open.map((c) => c.port);
-            const dt = openPorts.includes(8000) ? (openPorts.includes(554) ? 'camera' : 'nvr')
-              : openPorts.includes(37777) ? 'nvr' : openPorts.includes(34567) ? 'dvr'
-              : (openPorts.includes(554) || openPorts.includes(8899)) ? 'camera'
-              : openPorts.includes(9100) ? 'printer' : openPorts.includes(445) ? 'pc'
-              : openPorts.includes(22) ? 'router' : 'other';
-            const httpPort = openPorts.includes(80) ? 80 : openPorts.includes(8080) ? 8080 : openPorts.includes(443) ? 443 : openPorts[0];
-            return {
-              ip, openPorts, latencyMs: Math.min(...open.map((c) => c.latencyMs)),
-              vendor: openPorts.includes(8000) ? 'Hikvision / Compatible' : openPorts.includes(37777) ? 'Dahua / CP Plus' : openPorts.includes(34567) ? 'XM / DVR' : openPorts.includes(554) ? 'ONVIF / RTSP' : '',
-              deviceType: dt, protocol: 'TCP',
-              webUrl: httpPort === 443 ? `https://${ip}` : `http://${ip}${httpPort === 80 ? '' : ':' + httpPort}`,
-              rtspUrl: openPorts.includes(554) ? `rtsp://${ip}:554/stream1` : ''
-            };
-          }));
-          out.filter(Boolean).forEach((d) => mergeDevice(byIp, d));
-        }
+      const ports = req.url === '/cameras' ? [80, 554, 8000, 8899, 37777, 34567] : PORTS_TO_CHECK;
+      for (let i = 0; i < hosts.length; i += 32) {
+        const batch = hosts.slice(i, i + 32);
+        const out = await Promise.all(batch.map(async (ip) => {
+          const checks = await Promise.all(ports.map((pt) => tcpCheck(ip, pt, 240)));
+          const open = checks.filter((c) => c.open);
+          if (!open.length) return null;
+          const openPorts = open.map((c) => c.port);
+          const dt = openPorts.includes(8000) ? (openPorts.includes(554) ? 'camera' : 'nvr')
+            : openPorts.includes(37777) ? 'nvr' : openPorts.includes(34567) ? 'dvr'
+            : (openPorts.includes(554) || openPorts.includes(8899)) ? 'camera'
+            : openPorts.includes(9100) ? 'printer' : openPorts.includes(445) ? 'pc'
+            : openPorts.includes(22) ? 'router' : 'other';
+          const httpPort = openPorts.includes(80) ? 80 : openPorts.includes(8080) ? 8080 : openPorts.includes(443) ? 443 : openPorts[0];
+          return {
+            ip, openPorts, latencyMs: Math.min(...open.map((c) => c.latencyMs)),
+            vendor: openPorts.includes(8000) ? 'Hikvision / Compatible' : openPorts.includes(37777) ? 'Dahua / CP Plus' : openPorts.includes(34567) ? 'XM / DVR' : openPorts.includes(554) ? 'ONVIF / RTSP' : '',
+            deviceType: dt, protocol: 'TCP',
+            webUrl: httpPort === 443 ? `https://${ip}` : `http://${ip}${httpPort === 80 ? '' : ':' + httpPort}`,
+            rtspUrl: openPorts.includes(554) ? `rtsp://${ip}:554/stream1` : ''
+          };
+        }));
+        out.filter(Boolean).forEach((d) => mergeDevice(byIp, d));
       }
 
-      // Read ARP table for ALL Wi-Fi devices (phones, PCs, TVs, printers, routers, cameras)
       const hostSet = new Set(hosts);
       const arpRows = await readArp();
       for (const row of arpRows) {
         if (!hostSet.has(row.ip) && !byIp.has(row.ip)) continue;
         const oui = lookupOui(row.mac);
-        mergeDevice(byIp, {
-          ip: row.ip, mac: oui.mac, vendor: oui.vendor || 'Connected Wi-Fi Device',
-          deviceType: oui.deviceType || 'other', protocol: 'ARP', openPorts: []
-        });
+        mergeDevice(byIp, { ip: row.ip, mac: oui.mac, vendor: oui.vendor || 'Connected Wi-Fi Device', deviceType: oui.deviceType || 'other', protocol: 'ARP', openPorts: [] });
       }
 
       const found = [...byIp.values()].sort((a, b) => a.ip.split('.').map(Number).reduce((x, y, i) => x + y * (256 ** (3 - i)), 0) - b.ip.split('.').map(Number).reduce((x, y, i) => x + y * (256 ** (3 - i)), 0));
-      await Promise.all(found.slice(0, 80).map(async (d) => {
-        if (!d.name) { const hn = await resolveName(d.ip); if (hn) d.name = hn; }
-      }));
+      await Promise.all(found.slice(0, 80).map(async (d) => { if (!d.name) { const hn = await resolveName(d.ip); if (hn) d.name = hn; } }));
 
-      return send(200, { ok: true, mode: 'local-lan-bridge', bindIp, target, scannedHosts: hosts.length, found });
+      const db = loadLocalDb();
+      db.lastScan = found;
+      db.lastScanAt = new Date().toISOString();
+      saveLocalDb(db);
+
+      return send(200, { ok: true, mode: 'local-offline-exe', bindIp, target, scannedHosts: hosts.length, found, dataFile: DATA_FILE });
     }
     send(404, { error: 'Not found' });
   } catch (err) {
@@ -352,9 +530,13 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, '127.0.0.1', () => {
+  const url = `http://127.0.0.1:${PORT}/`;
   const ads = getAdapters();
-  console.log(`\n✅ A.P. Enterprises Local LAN Scanner Bridge running at http://127.0.0.1:${PORT}`);
-  console.log(`📡 Detected LAN adapters (same as ipconfig):`);
+  console.log(`\n✅ A.P. Enterprises OFFLINE LAN Camera & Wi-Fi Scanner running at ${url}`);
+  console.log(`💾 All data stored locally in: ${DATA_FILE} (ZERO cloud load!)`);
   ads.forEach((a) => console.log(`   • ${a.iface}: ${a.ip} (Range: ${a.rangeFull})`));
-  console.log(`\n👉 Keep this window open and click "Scan All" inside https://apenterprises.store/ip-scanner.html !\n`);
+  if (!NO_BROWSER) {
+    const cmd = process.platform === 'win32' ? `start "" "${url}"` : process.platform === 'darwin' ? `open "${url}"` : `xdg-open "${url}"`;
+    exec(cmd, () => {});
+  }
 });

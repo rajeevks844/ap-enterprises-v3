@@ -1,0 +1,58 @@
+name: Build Offline LAN Scanner Windows EXE
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'downloads/ap-lan-scanner.js'
+      - '.github/workflows/build-lan-scanner-exe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows-exe:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22 (SEA native)
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Bundle standalone Windows AP-LAN-Scanner.exe via Node.js SEA
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path dist | Out-Null
+          @'
+          {
+            "main": "downloads/ap-lan-scanner.js",
+            "output": "dist/sea-prep.blob",
+            "disableExperimentalSEAWarning": true
+          }
+          '@ | Set-Content -Path sea-config.json -Encoding UTF8
+
+          node --experimental-sea-config sea-config.json
+          Copy-Item (Get-Command node).Source "dist/AP-LAN-Scanner.exe"
+          npx --yes postject@1.0.0-alpha.6 "dist/AP-LAN-Scanner.exe" NODE_SEA_BLOB "dist/sea-prep.blob" --sentinel-fuse NODE_SEA_FUSE_fce680ab2cc467b6e072b8b5df1996b2
+          Get-Item "dist/AP-LAN-Scanner.exe" | Select-Object Name, Length
+
+      - name: Upload AP-LAN-Scanner.exe artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AP-LAN-Scanner-Windows-EXE
+          path: dist/AP-LAN-Scanner.exe
+
+      - name: Publish to GitHub Release (lan-scanner-latest)
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete lan-scanner-latest --yes 2>/dev/null || true
+          gh release create lan-scanner-latest dist/AP-LAN-Scanner.exe \
+            --title "AP-LAN-Scanner.exe (Offline Windows LAN & Camera Tool)" \
+            --notes "Standalone Windows x64 offline executable (no Node.js needed!). Supports Hikvision SADP, CP Plus/Dahua DHIP, ONVIF WS-Discovery, Wi-Fi ARP device discovery, MAC OUI vendor lookup, and local JSON/CSV storage." \
+            --latest=false

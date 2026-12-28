@@ -66,13 +66,14 @@
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
             <strong id="ipBridgeStatus">🟡 Checking Local LAN Bridge (127.0.0.1:8787)…</strong>
             <div style="display:flex;gap:6px;flex-wrap:wrap">
-              <a class="pg-btn pg-btn-primary" href="./api/admin/network/bridge/ap-lan-scanner.js" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">⬇️ ap-lan-scanner.js</a>
-              <a class="pg-btn pg-btn-ghost" href="./api/admin/network/bridge/start-ap-scanner.bat" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">⬇️ start-ap-scanner.bat</a>
+              <a class="pg-btn pg-btn-primary" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/lan-scanner-latest/AP-LAN-Scanner.exe" target="_blank" rel="noopener noreferrer" style="padding:5px 11px;font-size:11.5px;text-decoration:none">⬇️ Download .EXE (Offline Windows)</a>
+              <a class="pg-btn pg-btn-ghost" href="./api/admin/network/bridge/ap-lan-scanner.js" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">ap-lan-scanner.js</a>
+              <a class="pg-btn pg-btn-ghost" href="./api/admin/network/bridge/start-ap-scanner.bat" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">.bat</a>
               <button type="button" class="pg-btn pg-btn-ghost" id="ipCheckBridgeBtn" style="padding:5px 10px;font-size:11.5px">↻ Re-check</button>
             </div>
           </div>
           <div id="ipBridgeHelp" style="margin-top:6px;font-size:11.5px;color:var(--pg-muted)">
-            <strong>Why SADP / CP Plus Tool sees cameras but cloud website alone cannot:</strong> This site runs on Azure Cloud (<code>20.120.217.221</code>), while your cameras are on your office Wi-Fi/LAN (<code>192.168.x.x</code>). Download both files into one folder on your office PC and double-click <code>start-ap-scanner.bat</code> (needs Node.js LTS) — this page automatically detects your real <strong>ipconfig</strong> IP and scans <strong>Hikvision SADP, CP Plus/Dahua, ONVIF, Phones, PCs &amp; Routers</strong>!
+            <strong>100% Local &amp; Offline (.EXE):</strong> Download <strong>AP-LAN-Scanner.exe</strong> on your office PC and double-click — <strong>no Node.js, no internet, zero Azure cloud load!</strong> All scan CPU &amp; saved cameras stay locally on <strong>your own PC</strong> (<code>ap-scanner-data.json</code> + local browser cache). It auto-opens its own offline UI at <code>http://127.0.0.1:8787/</code> AND connects here automatically!
           </div>
         </div>
 
@@ -357,10 +358,12 @@
     });
 
     const BRIDGE_URL = 'http://127.0.0.1:8787';
+    const LOCAL_SCAN_KEY = 'ap_local_lan_scan_v1';
     let bridgeAlive = false;
     let bridgeAdapters = [];
-    let lastScanDevices = [];
+    let lastScanDevices = (() => { try { return JSON.parse(localStorage.getItem(LOCAL_SCAN_KEY) || '[]'); } catch { return []; } })();
     let activeDevFilter = 'all';
+    const persistLocalScan = () => { try { localStorage.setItem(LOCAL_SCAN_KEY, JSON.stringify(lastScanDevices)); } catch {} };
 
     function isCctvDevice(d) {
       const t = String(d?.deviceType || '').toLowerCase();
@@ -525,9 +528,10 @@
           const d = await r.json().catch(() => ({}));
           if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Bridge scan failed'); return; }
           lastScanDevices = d.found || [];
+          persistLocalScan();
           const cctvN = lastScanDevices.filter(isCctvDevice).length;
           msg.style.color = '#22c55e';
-          msg.textContent = `✅ Local LAN Scan Complete: ${lastScanDevices.length} device(s) found (${cctvN} camera/NVR/DVR, ${lastScanDevices.length - cctvN} Wi-Fi devices)!`;
+          msg.textContent = `✅ Local LAN Scan Complete: ${lastScanDevices.length} device(s) found (${cctvN} camera/NVR/DVR, ${lastScanDevices.length - cctvN} Wi-Fi devices)! Stored locally on THIS device.`;
           renderScanResults();
           return;
         } catch (err) {
