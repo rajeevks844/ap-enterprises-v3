@@ -1,6 +1,18 @@
-/* A.P. Enterprises — Employee Attendance, Salary, Field Logs, Expenses & Accounts/Tally Routes */
+/* A.P. Enterprises — Employee Attendance (Geofenced), Auto-Creds Email, Salary, Field Logs, Expenses & Accounts (Tally 17 + Busy 17 + PDF) */
+const crypto = require('node:crypto');
 const { hashPassword, verifyPassword, signJwt } = require('./crypto');
-const { parseTallyXml, parseCsvBills, extractPdfTextAndBills, buildSalarySummary } = require('./tally-parser');
+const { resolveSmtpConfig, sendSmtpMail, escapeHtml } = require('./mailer');
+const { parseXlsxBuffer, parseDelimitedText } = require('./xlsx');
+const { parseTallyXml, parseBusy17Xml, parseBusy17Rows, parseCsvBills, extractPdfTextAndBills, buildSalarySummary } = require('./tally-parser');
+
+const DEFAULT_GEOFENCE = {
+  enabled: true,
+  locationName: 'Nehru Place Office, New Delhi (208 Raja House)',
+  lat: 28.5494,
+  lng: 77.2519,
+  radiusMeters: 600,
+  enforcePunchOut: true
+};
 
 function istNowParts() {
   const d = new Date(Date.now() + 5.5 * 60 * 60 * 1000);
@@ -16,17 +28,92 @@ function calcMinutesBetween(startStr, endStr) {
   return Math.max(0, Math.round((b.getTime() - a.getTime()) / 60000));
 }
 
+function haversineMeters(lat1, lng1, lat2, lng2) {
+  const R = 6371000;
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const dLat = toRad(lat2 - lat1);
+  const dLng = toRad(lng2 - lng1);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) * Math.sin(dLng / 2) ** 2;
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)));
+}
+
+function getGeofence(getStore) {
+  if (typeof getStore !== 'function') return { ...DEFAULT_GEOFENCE };
+  const saved = getStore('attendance_geofence', null);
+  if (!saved || typeof saved !== 'object') return { ...DEFAULT_GEOFENCE };
+  return {
+    enabled: saved.enabled !== false,
+    locationName: String(saved.locationName || DEFAULT_GEOFENCE.locationName).slice(0, 140),
+    lat: Number.isFinite(Number(saved.lat)) ? Number(saved.lat) : DEFAULT_GEOFENCE.lat,
+    lng: Number.isFinite(Number(saved.lng)) ? Number(saved.lng) : DEFAULT_GEOFENCE.lng,
+    radiusMeters: Math.max(50, Math.min(50000, Number(saved.radiusMeters) || DEFAULT_GEOFENCE.radiusMeters)),
+    enforcePunchOut: saved.enforcePunchOut !== false
+  };
+}
+
+function generateEmpCode(db) {
+  const rows = db.prepare('SELECT emp_code FROM employees').all();
+  let maxNum = 0;
+  for (const r of rows) {
+    const m = String(r.emp_code || '').match(/(\d+)$/);
+    if (m) maxNum = Math.max(maxNum, Number(m[1]));
+  }
+  return `EMP-${String(maxNum + 1).padStart(3, '0')}`;
+}
+
+function generateTempPassword() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
+  const bytes = crypto.randomBytes(6);
+  let out = 'AP@';
+  for (let i = 0; i < 6; i++) out += chars[bytes[i] % chars.length];
+  return out;
+}
+
+async function sendEmployeeWelcomeEmail({ getStore, config, employee, tempPassword, loginUrl }) {
+  try {
+    const ints = typeof getStore === 'function' ? getStore('integrations', {}) : {};
+    const smtpCfg = resolveSmtpConfig(config, ints?.smtp || {});
+    if (!smtpCfg || !smtpCfg.enabled || !smtpCfg.host || !smtpCfg.user || !smtpCfg.pass) {
+      return { sent: false, note: 'SMTP not configured — share credentials manually using the Copy button.' };
+    }
+    const html = `
+      <div style="font-family:Segoe UI,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;border:1px solid #e2e8f0;border-radius:14px;background:#f8fafc;color:#0f172a">
+        <div style="background:linear-gradient(135deg,#0284c7,#1d4ed8);color:#fff;padding:18px 20px;border-radius:10px;margin-bottom:16px">
+          <h2 style="margin:0;font-size:20px">Welcome to A.P. Enterprises!</h2>
+          <p style="margin:4px 0 0;font-size:13px;opacity:.92">Your Employee Attendance &amp; Field Portal account is ready</p>
+        </div>
+        <p style="font-size:14px">Hi <strong>${escapeHtml(employee.name)}</strong>,</p>
+        <p style="font-size:13.5px;line-height:1.6">Your employee account has been created by Super Admin. Use the credentials below to log in, mark your live-location attendance at Nehru Place, log field visits, and upload office/visit expense bills.</p>
+        <table style="width:100%;border-collapse:collapse;background:#fff;border:1px solid #cbd5e1;border-radius:8px;margin:14px 0;font-size:13.5px">
+          <tr><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b">Employee ID (Login ID)</td><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0"><strong>${escapeHtml(employee.emp_code)}</strong></td></tr>
+          <tr><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b">Registered Email</td><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0"><strong>${escapeHtml(employee.email)}</strong></td></tr>
+          <tr><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0;color:#64748b">Password</td><td style="padding:10px 12px;border-bottom:1px solid #e2e8f0"><strong style="color:#0284c7">${escapeHtml(tempPassword)}</strong></td></tr>
+          <tr><td style="padding:10px 12px;color:#64748b">Designation</td><td style="padding:10px 12px">${escapeHtml(employee.role_title || 'Staff')}</td></tr>
+        </table>
+        <div style="text-align:center;margin:18px 0">
+          <a href="${escapeHtml(loginUrl)}" style="display:inline-block;padding:11px 24px;border-radius:999px;background:#0284c7;color:#fff;text-decoration:none;font-weight:700">Open Employee Portal →</a>
+        </div>
+        <p style="font-size:11.5px;color:#64748b;margin:0">Note: Please keep your credentials safe and enable Location (GPS) when punching in/out.</p>
+      </div>`;
+    const text = `Welcome to A.P. Enterprises, ${employee.name}!\n\nEmployee ID: ${employee.emp_code}\nEmail: ${employee.email}\nPassword: ${tempPassword}\nLogin URL: ${loginUrl}\n`;
+    await sendSmtpMail(smtpCfg, {
+      to: employee.email,
+      subject: `Welcome to A.P. Enterprises — Your Employee Login (${employee.emp_code})`,
+      html,
+      text
+    });
+    return { sent: true, note: `Login credentials emailed to ${employee.email}!` };
+  } catch (err) {
+    return { sent: false, note: `Email failed (${err.message}) — please copy & share credentials manually.` };
+  }
+}
+
 function isSuperAdmin(auth) {
   return Boolean(auth && auth.type === 'admin' && auth.role === 'superadmin');
 }
 
 function hasAccountsAccess(auth, hasAdminPerm) {
   return Boolean(auth && auth.type === 'admin' && (auth.role === 'superadmin' || hasAdminPerm(auth, 'accounts')));
-}
-
-function isEmpSelfOrSuper(auth, empId) {
-  if (isSuperAdmin(auth)) return true;
-  return Boolean(auth && auth.type === 'employee' && Number(auth.employeeId) === Number(empId));
 }
 
 function addNotification(db, employeeId, eventType, message) {
@@ -61,8 +148,8 @@ function sanitizeEmployee(row, includeSalary = false) {
   return out;
 }
 
-async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJson, readJsonBody, getAuthPayload, hasAdminPerm, uaOf }) {
-  // ── 1. Public Aggregate Workshop Pulse (for Moving Repair Status Bot — ZERO PII!) ──
+async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJson, readJsonBody, getAuthPayload, hasAdminPerm, uaOf, getStore, setStore }) {
+  // ── 1. Public Aggregate Workshop Pulse (ZERO PII!) ──
   if (m === 'GET' && p === '/api/public/rma-pulse') {
     const active = db.prepare("SELECT COUNT(*) c FROM rmas WHERE status IN ('received','diagnosed','repairing','quality')").get().c;
     const ready = db.prepare("SELECT COUNT(*) c FROM rmas WHERE status = 'ready'").get().c;
@@ -72,7 +159,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, activeRepairs: active, readyPickup: ready, deliveredTotal: delivered, techniciansOnline: team });
   }
 
-  // ── 2. Public Homepage Placed Custom Sections (top / after-hero / before-footer) ──
+  // ── 2. Public Homepage Placed Custom Sections ──
   if (m === 'GET' && p === '/api/public/homepage-sections') {
     const rows = db.prepare("SELECT id, slug, title, page_type, sections_json, custom_css FROM cms_pages WHERE status = 'published' AND page_type IN ('top','after-hero','before-footer') ORDER BY id ASC").all();
     const pages = rows.map((r) => {
@@ -84,7 +171,33 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, pages });
   }
 
-  // ── 3. Employee Names Dropdown (for RMA New Repair & Edit — Authenticated Staff Only) ──
+  // ── 2b. Attendance Geofence Policy (Read for Employee/Admin UI, Write strictly Super Admin) ──
+  if (m === 'GET' && p === '/api/employees/geofence') {
+    const fence = getGeofence(getStore);
+    return sendJson(res, 200, { ok: true, geofence: fence });
+  }
+  if (m === 'PUT' && p === '/api/admin/employees/geofence') {
+    const auth = getAuthPayload(req);
+    if (!isSuperAdmin(auth)) return sendJson(res, 403, { error: 'Super Admin only.' });
+    const body = await readJsonBody(req);
+    const lat = Number(body.lat);
+    const lng = Number(body.lng);
+    if (!Number.isFinite(lat) || lat < -90 || lat > 90 || !Number.isFinite(lng) || lng < -180 || lng > 180) {
+      return sendJson(res, 400, { error: 'Valid latitude (-90..90) and longitude (-180..180) required.' });
+    }
+    const next = {
+      enabled: body.enabled !== false,
+      locationName: String(body.locationName || DEFAULT_GEOFENCE.locationName).trim().slice(0, 140),
+      lat: Math.round(lat * 1000000) / 1000000,
+      lng: Math.round(lng * 1000000) / 1000000,
+      radiusMeters: Math.max(50, Math.min(50000, Math.round(Number(body.radiusMeters) || 600))),
+      enforcePunchOut: body.enforcePunchOut !== false
+    };
+    if (typeof setStore === 'function') setStore('attendance_geofence', next);
+    return sendJson(res, 200, { ok: true, geofence: next, message: `Attendance location updated to ${next.locationName} (${next.radiusMeters}m radius).` });
+  }
+
+  // ── 3. Employee Names Dropdown (for RMA New Repair & Edit) ──
   if (m === 'GET' && p === '/api/employees/names') {
     const auth = getAuthPayload(req);
     if (!auth || !['admin', 'employee'].includes(auth.type)) {
@@ -94,15 +207,15 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, employees: rows });
   }
 
-  // ── 4. Employee Login (Separate Scoped JWT) ──
+  // ── 4. Employee Login (by EMP-ID or Email) ──
   if (m === 'POST' && p === '/api/employees/login') {
     const body = await readJsonBody(req);
     const identifier = String(body.email || body.empCode || body.identifier || '').trim().toLowerCase();
     const password = String(body.password || '');
-    if (!identifier || !password) return sendJson(res, 400, { error: 'Email / Employee Code and password are required.' });
+    if (!identifier || !password) return sendJson(res, 400, { error: 'Employee ID / Email and password are required.' });
     const emp = db.prepare('SELECT * FROM employees WHERE lower(email) = ? OR lower(emp_code) = ?').get(identifier, identifier);
     if (!emp || !emp.active || !verifyPassword(password, emp.password_hash)) {
-      return sendJson(res, 401, { error: 'Invalid employee credentials or inactive account.' });
+      return sendJson(res, 401, { error: 'Invalid Employee ID/Email or password.' });
     }
     const token = signJwt({
       sub: `emp:${emp.id}`,
@@ -116,7 +229,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, token, employee: sanitizeEmployee(emp, true) });
   }
 
-  // ── 5. Employee Self-Service: Profile, Attendance Calendar & Today Punch Status ──
+  // ── 5. Employee Self-Service ──
   if (m === 'GET' && p === '/api/employees/me') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
@@ -131,18 +244,42 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     const advances = db.prepare('SELECT * FROM employee_advances WHERE employee_id = ? ORDER BY id DESC').all(emp.id);
     const workLogs = db.prepare('SELECT * FROM employee_work_logs WHERE employee_id = ? ORDER BY id DESC LIMIT 40').all(emp.id);
     const summary = buildSalarySummary(emp, month, attRows, leaves, expenses, advances);
-    return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(emp, true), today, todayAttendance: todayAtt, summary, workLogs, expenses, advances });
+    return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(emp, true), today, todayAttendance: todayAtt, geofence: getGeofence(getStore), summary, workLogs, expenses, advances });
   }
 
-  // ── 6. Employee Live-Location Punch In ──
+  // ── 6. Geofenced Punch In (Nehru Place default, Admin-adjustable!) ──
   if (m === 'POST' && p === '/api/employees/punch-in') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const now = istNowParts();
+    const fence = getGeofence(getStore);
     const lat = body.lat !== undefined && body.lat !== null && body.lat !== '' ? Number(body.lat) : null;
     const lng = body.lng !== undefined && body.lng !== null && body.lng !== '' ? Number(body.lng) : null;
-    const locText = String(body.locationText || (lat !== null && lng !== null ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Location not shared')).slice(0, 220);
+    let distM = null;
+
+    if (fence.enabled) {
+      if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return sendJson(res, 403, { error: `Live GPS location is required to mark attendance at ${fence.locationName}. Please enable Location permission and retry.` });
+      }
+      distM = haversineMeters(lat, lng, fence.lat, fence.lng);
+      if (distM > fence.radiusMeters) {
+        const distTxt = distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${distM} m`;
+        addNotification(db, auth.employeeId, 'geofence_blocked', `⚠️ ${auth.name} tried Punch-In ${distTxt} away from ${fence.locationName}`);
+        return sendJson(res, 403, {
+          error: `Attendance rejected: You are ${distTxt} away from ${fence.locationName} (allowed: ${fence.radiusMeters}m). Please mark attendance at the office location!`,
+          distanceMeters: distM,
+          allowedRadiusMeters: fence.radiusMeters,
+          locationName: fence.locationName
+        });
+      }
+    } else if (lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng)) {
+      distM = haversineMeters(lat, lng, fence.lat, fence.lng);
+    }
+
+    const distSuffix = distM !== null ? ` • ${distM}m from ${fence.locationName}` : '';
+    const locText = String(body.locationText || (lat !== null && lng !== null ? `GPS ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Location not shared')).slice(0, 140) + distSuffix.slice(0, 80);
+
     const existing = db.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND emp_date = ?').get(auth.employeeId, now.date);
     if (existing && existing.punch_in_at) {
       return sendJson(res, 409, { error: `Already punched in today at ${existing.punch_in_at}.` });
@@ -161,22 +298,42 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
         device_info = excluded.device_info
     `).run(auth.employeeId, now.date, now.full, lat, lng, locText, status, String(body.notes || '').slice(0, 200), String(uaOf(req) || '').slice(0, 180));
     addNotification(db, auth.employeeId, 'punch_in', `🟢 ${auth.name} punched IN at ${now.time} (${status.toUpperCase()}) • ${locText}`);
-    return sendJson(res, 200, { ok: true, message: `Attendance marked! Punched IN at ${now.full} (${status.toUpperCase()}) from ${locText}`, status, punchInAt: now.full, location: locText });
+    return sendJson(res, 200, { ok: true, message: `Attendance marked! Punched IN at ${now.full} (${status.toUpperCase()}) • ${locText}`, status, punchInAt: now.full, location: locText, distanceMeters: distM });
   }
 
-  // ── 7. Employee Live-Location Punch Out ──
+  // ── 7. Geofenced Punch Out ──
   if (m === 'POST' && p === '/api/employees/punch-out') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'employee') return sendJson(res, 401, { error: 'Employee login required.' });
     const body = await readJsonBody(req);
     const now = istNowParts();
+    const fence = getGeofence(getStore);
     const existing = db.prepare('SELECT * FROM employee_attendance WHERE employee_id = ? AND emp_date = ?').get(auth.employeeId, now.date);
     if (!existing || !existing.punch_in_at) {
       return sendJson(res, 400, { error: 'You must Punch In before Punching Out.' });
     }
     const lat = body.lat !== undefined && body.lat !== null && body.lat !== '' ? Number(body.lat) : null;
     const lng = body.lng !== undefined && body.lng !== null && body.lng !== '' ? Number(body.lng) : null;
-    const locText = String(body.locationText || (lat !== null && lng !== null ? `${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Location not shared')).slice(0, 220);
+    let distM = null;
+    if (fence.enabled && fence.enforcePunchOut) {
+      if (lat === null || lng === null || !Number.isFinite(lat) || !Number.isFinite(lng)) {
+        return sendJson(res, 403, { error: `Live GPS location is required to Punch Out at ${fence.locationName}.` });
+      }
+      distM = haversineMeters(lat, lng, fence.lat, fence.lng);
+      if (distM > fence.radiusMeters) {
+        const distTxt = distM >= 1000 ? `${(distM / 1000).toFixed(2)} km` : `${distM} m`;
+        return sendJson(res, 403, {
+          error: `Punch-Out rejected: You are ${distTxt} away from ${fence.locationName} (allowed: ${fence.radiusMeters}m).`,
+          distanceMeters: distM,
+          allowedRadiusMeters: fence.radiusMeters
+        });
+      }
+    } else if (lat !== null && lng !== null && Number.isFinite(lat) && Number.isFinite(lng)) {
+      distM = haversineMeters(lat, lng, fence.lat, fence.lng);
+    }
+
+    const distSuffix = distM !== null ? ` • ${distM}m from office` : '';
+    const locText = String(body.locationText || (lat !== null && lng !== null ? `GPS ${lat.toFixed(5)}, ${lng.toFixed(5)}` : 'Location not shared')).slice(0, 140) + distSuffix.slice(0, 80);
     const totalMinutes = calcMinutesBetween(existing.punch_in_at, now.full);
     const nextStatus = totalMinutes > 0 && totalMinutes < 270 ? 'half_day' : existing.status;
     db.prepare(`
@@ -186,7 +343,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     `).run(now.full, lat, lng, locText, totalMinutes, nextStatus, existing.id);
     const hrs = Math.round((totalMinutes / 60) * 10) / 10;
     addNotification(db, auth.employeeId, 'punch_out', `🔴 ${auth.name} punched OUT at ${now.time} (${hrs}h worked) • ${locText}`);
-    return sendJson(res, 200, { ok: true, message: `Punched OUT at ${now.full} (${hrs}h logged) from ${locText}`, punchOutAt: now.full, totalHours: hrs, status: nextStatus });
+    return sendJson(res, 200, { ok: true, message: `Punched OUT at ${now.full} (${hrs}h logged) • ${locText}`, punchOutAt: now.full, totalHours: hrs, status: nextStatus, distanceMeters: distM });
   }
 
   // ── 8. Employee Leave Request / Work Log / Expense Upload ──
@@ -271,7 +428,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), message: 'Expense saved with bill!' });
   }
 
-  // ── 9. SUPER ADMIN ONLY: Employees, Attendance Logs, Salary, Monitoring & Notifications ──
+  // ── 9. SUPER ADMIN ONLY: Employees, Auto-Creds + Email, Attendance, Salary & Geofence ──
   if (p.startsWith('/api/admin/employees')) {
     const auth = getAuthPayload(req);
     if (!isSuperAdmin(auth)) {
@@ -293,34 +450,53 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
           todayAttendance: att || null
         };
       });
-      return sendJson(res, 200, { ok: true, today, employees });
+      return sendJson(res, 200, { ok: true, today, geofence: getGeofence(getStore), employees });
     }
 
     if (m === 'POST' && p === '/api/admin/employees') {
       const body = await readJsonBody(req);
       const name = String(body.name || '').trim();
       const email = String(body.email || '').trim().toLowerCase();
-      const password = String(body.password || '');
-      if (!name || !email || password.length < 6) {
-        return sendJson(res, 400, { error: 'Name, email, and password (min 6 chars) are required.' });
+      if (!name || !email) {
+        return sendJson(res, 400, { error: 'Employee name and email are required.' });
       }
-      const empCode = String(body.empCode || `EMP-${Math.floor(100 + Math.random() * 900)}`).trim().toUpperCase().slice(0, 24);
+      const empCode = String(body.empCode || '').trim().toUpperCase().slice(0, 24) || generateEmpCode(db);
+      const plainPassword = String(body.password || '').trim() || generateTempPassword();
+      if (plainPassword.length < 6) {
+        return sendJson(res, 400, { error: 'Password must be at least 6 characters (or leave blank to auto-generate).' });
+      }
       try {
         const info = db.prepare(`
           INSERT INTO employees (emp_code, name, phone, email, password_hash, role_title, department, monthly_salary, daily_work_hours, paid_leaves_per_month, joined_date)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         `).run(
           empCode, name.slice(0, 100), String(body.phone || '').slice(0, 20), email,
-          hashPassword(password), String(body.roleTitle || 'Technician').slice(0, 60),
+          hashPassword(plainPassword), String(body.roleTitle || 'Technician').slice(0, 60),
           String(body.department || 'Service Lab').slice(0, 60),
           Math.max(0, Number(body.monthlySalary || 0)),
           Math.max(1, Number(body.dailyWorkHours || 9)),
           Math.max(0, Number(body.paidLeavesPerMonth ?? 2)),
           String(body.joinedDate || istNowParts().date).slice(0, 10)
         );
-        return sendJson(res, 201, { ok: true, id: Number(info.lastInsertRowid), empCode, message: `Employee ${name} (${empCode}) created!` });
+        const created = db.prepare('SELECT * FROM employees WHERE id = ?').get(Number(info.lastInsertRowid));
+        const host = req.headers.host || 'apenterprises.store';
+        const proto = req.headers['x-forwarded-proto'] || 'https';
+        const loginUrl = `${proto}://${host}/employees.html`;
+        let mailRes = { sent: false, note: 'Email skipped by admin.' };
+        if (body.sendEmail !== false) {
+          mailRes = await sendEmployeeWelcomeEmail({ getStore, config, employee: created, tempPassword: plainPassword, loginUrl });
+        }
+        return sendJson(res, 201, {
+          ok: true,
+          id: Number(info.lastInsertRowid),
+          empCode,
+          emailSent: mailRes.sent,
+          emailNote: mailRes.note,
+          generatedCredentials: { empCode, email, password: plainPassword, loginUrl },
+          message: `Employee ${name} (${empCode}) created! ${mailRes.note}`
+        });
       } catch (err) {
-        return sendJson(res, 409, { error: /UNIQUE/i.test(err.message) ? 'Email or Employee Code already exists.' : err.message });
+        return sendJson(res, 409, { error: /UNIQUE/i.test(err.message) ? 'Email or Employee ID already exists.' : err.message });
       }
     }
 
@@ -388,7 +564,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     }
 
     if (m === 'GET' && p === '/api/admin/employees/leaves') {
-      const rows = db.prepare(`SELECT l.*, e.name emp_name, e.emp_code FROM employee_leaves l JOIN employees e ON e.id = l.employee_id ORDER BY l.id DESC LIMIT 200`).all();
+      const rows = db.prepare('SELECT l.*, e.name emp_name, e.emp_code FROM employee_leaves l JOIN employees e ON e.id = l.employee_id ORDER BY l.id DESC LIMIT 200').all();
       return sendJson(res, 200, { ok: true, leaves: rows });
     }
     const lvMatch = p.match(/^\/api\/admin\/employees\/leaves\/(\d+)$/);
@@ -457,11 +633,11 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     }
   }
 
-  // ── 10. ADMIN-ONLY: Client Payments, Pending Ledger, Monthly Income & Tally 17 / PDF Import ──
+  // ── 10. ADMIN-ONLY: Client Payments, Ledger & Tally 17 / Busy 17 / PDF / CSV / XLSX Import ──
   if (p.startsWith('/api/admin/accounts')) {
     const auth = getAuthPayload(req);
     if (!hasAccountsAccess(auth, hasAdminPerm)) {
-      return sendJson(res, 403, { error: 'Admin Accounts / Tally permission required.' });
+      return sendJson(res, 403, { error: 'Admin Accounts / Tally / Busy 17 permission required.' });
     }
 
     if (m === 'GET' && p === '/api/admin/accounts/summary') {
@@ -484,7 +660,6 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       });
       const totalCashWithEmployees = employeeBalances.reduce((s, e) => s + e.remaining, 0);
 
-      // Client-wise ledger breakdown
       const byClient = new Map();
       for (const inv of allInvoices) {
         const key = inv.client_name.trim().toLowerCase();
@@ -497,8 +672,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       }
 
       return sendJson(res, 200, {
-        ok: true,
-        month,
+        ok: true, month,
         monthIncome: Math.round(monthIncome * 100) / 100,
         totalIncome: Math.round(totalIncome * 100) / 100,
         monthBilled: Math.round(monthBilled * 100) / 100,
@@ -578,22 +752,37 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     if (m === 'POST' && p === '/api/admin/accounts/import/preview') {
       const body = await readJsonBody(req, 6 * 1024 * 1024);
       const filename = String(body.filename || 'import').slice(0, 160);
-      const contentType = String(body.importType || '').toLowerCase();
+      const lower = filename.toLowerCase();
+      const contentType = String(body.importType || 'auto').toLowerCase();
       let entries = [];
       let rawText = '';
 
-      if (contentType === 'pdf' || filename.toLowerCase().endsWith('.pdf')) {
+      if (contentType === 'pdf' || lower.endsWith('.pdf')) {
         const b64 = String(body.fileBase64 || '').replace(/^data:[^;]+;base64,/, '');
-        const buf = Buffer.from(b64, 'base64');
-        const out = extractPdfTextAndBills(buf);
+        const out = extractPdfTextAndBills(Buffer.from(b64, 'base64'));
         entries = out.entries;
         rawText = out.rawText;
-      } else if (contentType === 'csv' || filename.toLowerCase().endsWith('.csv')) {
-        entries = parseCsvBills(String(body.textContent || ''));
+      } else if (contentType === 'busy_xlsx' || lower.endsWith('.xlsx')) {
+        const b64 = String(body.fileBase64 || '').replace(/^data:[^;]+;base64,/, '');
+        try {
+          const rows = parseXlsxBuffer(Buffer.from(b64, 'base64'));
+          entries = parseBusy17Rows(rows, contentType.includes('busy') ? 'busy17' : 'excel');
+        } catch (err) {
+          return sendJson(res, 400, { error: 'Could not read Excel .xlsx file: ' + err.message });
+        }
+      } else if (contentType === 'busy_xml' || (contentType === 'auto' && /<(?:Vch|Sale|Purchase|Receipt|Payment|Busy)/i.test(String(body.textContent || '')))) {
+        entries = parseBusy17Xml(String(body.textContent || ''));
+      } else if (contentType === 'busy_csv') {
+        entries = parseBusy17Rows(parseDelimitedText(String(body.textContent || '')), 'busy17');
+      } else if (contentType === 'csv' || lower.endsWith('.csv')) {
+        const csvTxt = String(body.textContent || '');
+        entries = parseCsvBills(csvTxt);
+        if (!entries.length) entries = parseBusy17Rows(parseDelimitedText(csvTxt), 'busy17');
       } else {
         entries = parseTallyXml(String(body.textContent || ''));
+        if (!entries.length) entries = parseBusy17Xml(String(body.textContent || ''));
       }
-      return sendJson(res, 200, { ok: true, filename, count: entries.length, entries, rawText });
+      return sendJson(res, 200, { ok: true, filename, detectedType: contentType, count: entries.length, entries, rawText });
     }
 
     if (m === 'POST' && p === '/api/admin/accounts/import/commit') {
@@ -613,13 +802,13 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
         const src = String(r.source || body.importType || 'tally').slice(0, 20);
         if (r.kind === 'payment') {
           db.prepare('INSERT INTO client_payments (client_name, payment_date, amount, mode, reference_no, notes, created_by) VALUES (?, ?, ?, ?, ?, ?, ?)').run(
-            party, dt, amt, 'tally', invNo, String(r.notes || 'Tally Receipt import').slice(0, 300), auth.label || auth.sub
+            party, dt, amt, src === 'busy17' ? 'busy17' : 'tally', invNo, String(r.notes || `${src} Receipt import`).slice(0, 300), auth.label || auth.sub
           );
         } else if (r.kind === 'expense') {
           const fallbackEmp = db.prepare('SELECT id FROM employees ORDER BY id ASC LIMIT 1').get();
           if (fallbackEmp) {
             db.prepare('INSERT INTO employee_expenses (employee_id, exp_date, exp_time, category, title, amount, notes, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
-              fallbackEmp.id, dt, '12:00', 'Tally / Office', `${party} (${invNo})`.slice(0, 150), amt, String(r.notes || 'Imported from Tally').slice(0, 300), 'approved'
+              fallbackEmp.id, dt, '12:00', src === 'busy17' ? 'Busy 17 / Office' : 'Tally / Office', `${party} (${invNo})`.slice(0, 150), amt, String(r.notes || `Imported from ${src}`).slice(0, 300), 'approved'
             );
           } else {
             db.prepare('INSERT INTO client_invoices (invoice_no, client_name, invoice_date, total_amount, paid_amount, status, source, notes) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(
@@ -635,7 +824,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
         }
       }
       db.prepare('INSERT INTO tally_imports (filename, import_type, records_count, total_amount, imported_by) VALUES (?, ?, ?, ?, ?)').run(
-        String(body.filename || 'tally-export').slice(0, 160),
+        String(body.filename || 'accounting-export').slice(0, 160),
         String(body.importType || 'tally_xml').slice(0, 30),
         count, Math.round(totalAmt * 100) / 100, auth.label || auth.sub
       );
@@ -647,7 +836,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     }
   }
 
-  return undefined; // not handled
+  return undefined;
 }
 
-module.exports = { handleHrAccountsRoutes };
+module.exports = { handleHrAccountsRoutes, haversineMeters, DEFAULT_GEOFENCE };

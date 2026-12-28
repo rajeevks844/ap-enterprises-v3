@@ -353,4 +353,121 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
   };
 }
 
-module.exports = { parseTallyXml, parseCsvBills, extractPdfTextAndBills, buildSalarySummary, normalizeTallyDate };
+/**
+ * Parse Busy 17 / Busy Accounting XML voucher exports (<Vch>, <Sale>, <Purchase>, <Receipt>, <Payment>, <Voucher>).
+ */
+function parseBusy17Xml(xmlText) {
+  const text = String(xmlText || '');
+  // Match Busy-style voucher wrapper tags
+  const blocks = text.match(/<(?:Vch|VCH|Sale|SALE|Purchase|PURCHASE|Receipt|RECEIPT|Payment|PAYMENT|Journal|JOURNAL|Contra|CONTRA|VOUCHER)\b[\s\S]*?<\/(?:Vch|VCH|Sale|SALE|Purchase|PURCHASE|Receipt|RECEIPT|Payment|PAYMENT|Journal|JOURNAL|Contra|CONTRA|VOUCHER)>/gi) || [];
+  const entries = [];
+  for (const b of blocks) {
+    const outerTagMatch = b.match(/^<([A-Za-z]+)/);
+    const outerTag = outerTagMatch ? outerTagMatch[1] : 'Sale';
+    const vType = getTag(b, 'VchType') || getTag(b, 'VCHTYPENAME') || getTag(b, 'VOUCHERTYPENAME') || getTag(b, 'VoucherType') || outerTag;
+    const vNo = getTag(b, 'VchNo') || getTag(b, 'VCHNO') || getTag(b, 'BillNo') || getTag(b, 'VOUCHERNUMBER') || `BUSY-${entries.length + 1}`;
+    const rawDate = getTag(b, 'Date') || getTag(b, 'VchDate') || getTag(b, 'VCHDATE') || getTag(b, 'BillDate');
+    const party = getTag(b, 'PartyName') || getTag(b, 'PARTYNAME') || getTag(b, 'AccountName') || getTag(b, 'MasterName') || getTag(b, 'PARTYLEDGERNAME') || getTag(b, 'BillingName') || 'Busy Party';
+    const narration = getTag(b, 'Narration') || getTag(b, 'NARRATION') || getTag(b, 'LongNarration') || getTag(b, 'Remarks');
+    const amtRaw = getTag(b, 'VchAmt') || getTag(b, 'NetAmt') || getTag(b, 'TotalAmt') || getTag(b, 'BillAmt') || getTag(b, 'Amount') || getTag(b, 'AMOUNT');
+    let amount = parseAmount(amtRaw);
+    if (!amount) {
+      const mList = [...b.matchAll(/<(?:Amount|Amt|DrAmt|CrAmt|TotalAmt|NetAmt|VchAmt)>([^<]+)<\/(?:Amount|Amt|DrAmt|CrAmt|TotalAmt|NetAmt|VchAmt)>/gi)]
+        .map((m) => parseAmount(m[1]))
+        .filter((n) => n > 0);
+      if (mList.length) amount = Math.max(...mList);
+    }
+    if (!amount) continue;
+    const vl = vType.toLowerCase();
+    let kind = 'invoice';
+    if (vl.includes('rcpt') || vl.includes('receipt')) kind = 'payment';
+    else if (vl.includes('pymt') || vl.includes('payment') || vl.includes('purch') || vl.includes('exp') || vl.includes('contra')) kind = 'expense';
+    else if (vl.includes('jrnl') || vl.includes('journal')) kind = 'journal';
+
+    entries.push({
+      kind,
+      voucherType: `Busy 17 • ${vType}`,
+      invoiceNo: vNo,
+      date: normalizeTallyDate(rawDate),
+      partyName: party,
+      amount: Math.round(amount * 100) / 100,
+      paidAmount: kind === 'payment' ? Math.round(amount * 100) / 100 : 0,
+      notes: narration.slice(0, 300),
+      source: 'busy17'
+    });
+  }
+  if (!entries.length) {
+    // Fallback to Tally XML parser if user uploaded Tally-compatible XML from Busy
+    return parseTallyXml(text).map((e) => ({ ...e, source: 'busy17', voucherType: `Busy 17 • ${e.voucherType}` }));
+  }
+  return entries;
+}
+
+/**
+ * Parse Busy 17 CSV / Excel (.xlsx) rows (objects keyed by normalized header or raw array of arrays).
+ */
+function parseBusy17Rows(rows, sourceLabel = 'busy17') {
+  if (!Array.isArray(rows) || !rows.length) return [];
+  let hdrIdx = 0;
+  let headers = [];
+  if (Array.isArray(rows[0])) {
+    // Find first header-like row (Busy exports often have 2-4 title rows above columns!)
+    for (let i = 0; i < Math.min(8, rows.length); i++) {
+      const joined = rows[i].map((c) => String(c || '').toLowerCase()).join(' ');
+      if (/date|party|particular|vch|bill|debit|credit|amount/.test(joined)) {
+        hdrIdx = i;
+        headers = rows[i].map((h) => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+        break;
+      }
+    }
+    if (!headers.length) headers = rows[0].map((h) => String(h || '').toLowerCase().replace(/[^a-z0-9]/g, ''));
+  } else {
+    headers = Object.keys(rows[0]);
+  }
+  const col = (...names) => headers.findIndex((h) => names.some((n) => h.includes(n)));
+  const iDate = col('date');
+  const iParty = col('party', 'particular', 'account', 'client', 'customer', 'ledger', 'name');
+  const iInv = col('vchbill', 'vchno', 'billno', 'invoice', 'voucher', 'ref');
+  const iType = col('vchtype', 'type', 'kind');
+  const iDr = col('debit', 'dramt', 'sale');
+  const iCr = col('credit', 'cramt', 'receipt');
+  const iAmt = col('netamt', 'billamt', 'total', 'amount', 'value', 'clbal', 'closing');
+  const iNotes = col('narr', 'remark', 'note', 'desc');
+
+  const out = [];
+  const start = Array.isArray(rows[0]) ? hdrIdx + 1 : 0;
+  for (let i = start; i < rows.length; i++) {
+    const r = rows[i];
+    const get = (idx) => {
+      if (idx < 0) return '';
+      return Array.isArray(r) ? (r[idx] ?? '') : (r[headers[idx]] ?? '');
+    };
+    const partyName = String(get(iParty) || '').trim();
+    if (!partyName || /^(total|grand\s*total|opening|closing|sub\s*total)/i.test(partyName)) continue;
+    const vType = String(get(iType) || '').trim();
+    const dr = parseAmount(get(iDr));
+    const cr = parseAmount(get(iCr));
+    const amt = parseAmount(get(iAmt)) || Math.max(dr, cr);
+    if (!amt) continue;
+
+    const vl = vType.toLowerCase();
+    let kind = 'invoice';
+    if (vl.includes('rcpt') || vl.includes('receipt') || (!vType && cr > 0 && dr === 0)) kind = 'payment';
+    else if (vl.includes('pymt') || vl.includes('payment') || vl.includes('purc') || vl.includes('exp')) kind = 'expense';
+
+    out.push({
+      kind,
+      voucherType: vType ? `Busy 17 • ${vType}` : `Busy 17 • ${kind === 'payment' ? 'Receipt' : kind === 'expense' ? 'Payment' : 'Sales'}`,
+      invoiceNo: String(get(iInv) || `BUSY-${i}`).trim(),
+      date: normalizeTallyDate(get(iDate)),
+      partyName: partyName.slice(0, 140),
+      amount: Math.round(amt * 100) / 100,
+      paidAmount: kind === 'payment' ? Math.round(amt * 100) / 100 : 0,
+      notes: String(get(iNotes) || '').slice(0, 300),
+      source: sourceLabel
+    });
+  }
+  return out;
+}
+
+module.exports = { parseTallyXml, parseBusy17Xml, parseBusy17Rows, parseCsvBills, extractPdfTextAndBills, buildSalarySummary, normalizeTallyDate };

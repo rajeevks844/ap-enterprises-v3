@@ -174,7 +174,7 @@
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
         ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">👷 Employees</a>` : ''}
-        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('accounts'))) ? `<a class="ap-qb-btn${isAct('accounts.html')}" href="./accounts.html">💰 Accounts &amp; Tally</a>` : ''}
+        ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('accounts'))) ? `<a class="ap-qb-btn${isAct('accounts.html')}" href="./accounts.html">💰 Tally &amp; Busy 17</a>` : ''}
         ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients</a>` : ''}
         ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offers</a>` : ''}

@@ -1461,8 +1461,8 @@ async function handleApi(req, res, urlObj) {
     return sendJson(res, 200, { ok: true, message: 'Password & security recovered! Please log in with your new password.' });
   }
 
-  // ── EMPLOYEES (ATTENDANCE / SALARY / WORK LOGS / EXPENSES) & ACCOUNTS / TALLY 17 ──
-  const hrHandled = await handleHrAccountsRoutes({ req, res, m, p, url: urlObj, db, config, sendJson, readJsonBody, getAuthPayload, hasAdminPerm, uaOf });
+  // ── EMPLOYEES (ATTENDANCE / SALARY / WORK LOGS / EXPENSES) & ACCOUNTS / TALLY 17 / BUSY 17 ──
+  const hrHandled = await handleHrAccountsRoutes({ req, res, m, p, url: urlObj, db, config, sendJson, readJsonBody, getAuthPayload, hasAdminPerm, uaOf, getStore, setStore });
   if (hrHandled !== undefined || res.writableEnded) return;
 
   // ── VISUAL CMS / DRAG-AND-DROP PAGE BUILDER APIs ──

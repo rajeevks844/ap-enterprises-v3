@@ -107,16 +107,25 @@
         <div class="ac-tbl-wrap" id="acPayTbl"></div>
       </section>
 
-      <!-- TAB 4: TALLY 17 / PDF / CSV IMPORT -->
+      <!-- TAB 4: TALLY 17 / BUSY 17 / PDF / CSV / XLSX IMPORT -->
       <section class="ac-pane pg-card" id="actabTally">
-        <h3 style="margin:0 0 6px">📥 Fetch &amp; Import Tally / Tally 17 XML, CSV or PDF Bills</h3>
-        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">Export from <strong>Tally / TallyPrime / Tally 17</strong> (<em>Gateway → Export → XML / CSV</em>) or upload any <strong>PDF Invoice</strong>. Review the parsed preview table below before clicking <strong>Confirm Import</strong>!</p>
+        <h3 style="margin:0 0 6px">📥 Fetch &amp; Import Busy 17, Tally 17 (XML / Excel / CSV) or PDF Bills</h3>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px;line-height:1.5">Export from <strong>Busy 17</strong> (<em>Administration → Data Export/Import → XML / Excel .xlsx / CSV</em>) or <strong>Tally 17 / TallyPrime</strong> (<em>Gateway → Export → XML</em>) or upload any <strong>PDF Bill</strong>. Review parsed rows before clicking <strong>Confirm Import All</strong>!</p>
         <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-          <input type="file" id="tlFile" accept=".xml,.csv,.txt,.pdf" class="pg-input" style="max-width:340px">
+          <select id="tlFormat" class="pg-input" style="max-width:210px">
+            <option value="auto">Auto-Detect Format</option>
+            <option value="busy_xml">Busy 17 XML Export</option>
+            <option value="busy_xlsx">Busy 17 Excel (.xlsx)</option>
+            <option value="busy_csv">Busy 17 CSV Export</option>
+            <option value="tally_xml">Tally 17 / Prime XML</option>
+            <option value="csv">Generic CSV Bills</option>
+            <option value="pdf">PDF Invoice / Bill</option>
+          </select>
+          <input type="file" id="tlFile" accept=".xml,.csv,.xlsx,.txt,.pdf" class="pg-input" style="max-width:300px">
           <button type="button" class="pg-btn pg-btn-primary" id="tlPreviewBtn">🔍 Parse &amp; Preview File</button>
           <button type="button" class="pg-btn pg-btn-ghost" id="tlCommitBtn" style="display:none;background:rgba(34,197,94,.2);border-color:#4ade80;color:#4ade80">✅ Confirm Import All</button>
         </div>
-        <textarea id="tlPaste" class="pg-input" rows="4" placeholder="Or paste Tally XML / CSV content directly here and click Parse & Preview…" style="margin-bottom:10px"></textarea>
+        <textarea id="tlPaste" class="pg-input" rows="4" placeholder="Or paste Busy 17 XML / Tally XML / CSV content directly here and click Parse & Preview…" style="margin-bottom:10px"></textarea>
         <div id="tlMsg" style="font-size:12.5px;font-weight:700;margin-bottom:10px"></div>
         <div class="ac-tbl-wrap" id="tlPreviewTbl"></div>
         <details id="tlRawWrap" style="display:none;margin-top:10px"><summary style="cursor:pointer;font-size:12px;color:#38bdf8">View Extracted PDF Text</summary><pre id="tlRawText" style="white-space:pre-wrap;font-size:11px;background:#020617;padding:10px;border-radius:10px;margin-top:6px"></pre></details>
@@ -135,9 +144,9 @@
     </div>
   </main>
 
-  <script src="./auth.js?v=20261227v24" defer></script>
-  <script src="./quick-nav.js?v=20261227v24" defer></script>
-  <script src="./page-common.js?v=20261227v24" defer></script>
+  <script src="./auth.js?v=20261227v25" defer></script>
+  <script src="./quick-nav.js?v=20261227v25" defer></script>
+  <script src="./page-common.js?v=20261227v25" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -262,17 +271,21 @@
     document.getElementById('tlPreviewBtn').onclick = async () => {
       const msg = document.getElementById('tlMsg');
       const f = tlFile.files?.[0];
-      const payload = { filename: f ? f.name : 'pasted.xml', importType: 'tally_xml', textContent: tlPaste.value, fileBase64: '' };
+      const chosenFmt = document.getElementById('tlFormat')?.value || 'auto';
+      const payload = { filename: f ? f.name : (chosenFmt.startsWith('busy') ? 'busy17.xml' : 'pasted.xml'), importType: chosenFmt, textContent: tlPaste.value, fileBase64: '' };
       if (f) {
         const lower = f.name.toLowerCase();
-        if (lower.endsWith('.pdf')) {
+        if (lower.endsWith('.pdf') || chosenFmt === 'pdf') {
           payload.importType = 'pdf';
           payload.fileBase64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.readAsDataURL(f); });
+        } else if (lower.endsWith('.xlsx') || chosenFmt === 'busy_xlsx') {
+          payload.importType = 'busy_xlsx';
+          payload.fileBase64 = await new Promise((res) => { const fr = new FileReader(); fr.onload = () => res(String(fr.result || '')); fr.readAsDataURL(f); });
         } else {
-          payload.importType = lower.endsWith('.csv') ? 'csv' : 'tally_xml';
+          if (chosenFmt === 'auto') payload.importType = lower.endsWith('.csv') ? 'csv' : 'auto';
           payload.textContent = await f.text();
         }
-      } else if (!payload.textContent.trim().startsWith('<')) {
+      } else if (chosenFmt === 'auto' && !payload.textContent.trim().startsWith('<')) {
         payload.importType = 'csv';
       }
       lastImportMeta = { filename: payload.filename, importType: payload.importType };
