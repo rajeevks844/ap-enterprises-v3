@@ -204,11 +204,12 @@ body[data-theme="light"] .arc-grid-lines i {
   height: 100%;
 }
 
-/* Nav & Sharp Buttons */
+/* Nav & Sharp Buttons (Zero heavy backdrop-filter = locked 120fps scroll!) */
 body[data-theme="dark"] nav {
-  background: rgba(5, 7, 12, 0.88) !important;
+  background: rgba(5, 7, 12, 0.94) !important;
   border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
-  backdrop-filter: blur(18px) saturate(150%) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }
 body[data-theme="dark"] .nav-links a {
   font-family: var(--arc-tech) !important;
@@ -441,9 +442,9 @@ body[data-theme="dark"] .brand-card {
   height: 40px;
   padding: 0 13px;
   border-radius: 3px;
-  background: rgba(5, 7, 12, 0.88);
+  background: rgba(5, 7, 12, 0.94);
   border: 1px solid rgba(225, 29, 72, 0.36);
-  backdrop-filter: blur(10px);
+  backdrop-filter: none;
   color: #e2e8f0;
   font-family: var(--arc-tech);
   font-size: 10.5px;

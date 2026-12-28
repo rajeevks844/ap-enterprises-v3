@@ -612,8 +612,10 @@
         if (data.isEmployee && (data.employeeToken || data.token)) {
           safeStorageSet(localStorage, 'ap_emp_token_v1', data.employeeToken || data.token);
           const session = setSession(data.user, data.token);
-          setTimeout(() => { if (!location.pathname.endsWith('employees.html')) location.href = data.redirectUrl || './employees.html'; }, 350);
-          return { ok: true, user: session, isAdmin: false, isEmployee: true };
+          if (!data.isAdmin && !location.pathname.endsWith('employees.html')) {
+            setTimeout(() => { location.href = data.redirectUrl || './employees.html'; }, 350);
+          }
+          return { ok: true, user: session, isAdmin: Boolean(data.isAdmin), isEmployee: true };
         }
         const session = setSession(data.user, data.token);
         return { ok: true, user: session, isAdmin: Boolean(data.isAdmin) };
@@ -2185,6 +2187,7 @@
     isAdmin,
     isSuperAdmin,
     clearSession,
+    logout: clearSession,
     initNavAuth,
     renderNavAuthState,
     maskPhone,

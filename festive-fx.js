@@ -216,11 +216,11 @@
     const light = isLightMode();
     ctx.clearRect(0, 0, w, h);
 
-    // Show effects mostly in starting/top section of page; softly fade out on scroll
+    // Show effects mostly in starting/top section of page; sleep rAF loop completely once scrolled past!
     const sy = window.scrollY || window.pageYOffset || 0;
     const scrollFade = Math.max(0, 1 - sy / 520);
     if (scrollFade <= 0.02) {
-      rafId = requestAnimationFrame(tick);
+      rafId = 0;
       return;
     }
 
@@ -397,6 +397,14 @@
     }
     seedParticles(activeTheme);
     if (!rafId) rafId = requestAnimationFrame(tick);
+    if (!window.__apFestScrollHook) {
+      window.__apFestScrollHook = true;
+      window.addEventListener('scroll', () => {
+        if (!rafId && canvas && activeTheme !== 'none' && (window.scrollY || 0) < 510) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }, { passive: true });
+    }
   }
 
   async function init() {

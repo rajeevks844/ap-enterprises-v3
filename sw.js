@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ap-enterprises-v30';
+const CACHE_NAME = 'ap-enterprises-v31';
 const APP_SHELL = [
   '/',
   '/index.html',
@@ -8,8 +8,8 @@ const APP_SHELL = [
   '/live-dashboard.html',
   '/scanner.js',
   '/clients-details.html',
-  '/glass-ui.css?v=20261228v30',
-  '/arc-theme.css?v=20261228v30',
+  '/glass-ui.css?v=20261228v31',
+  '/arc-theme.css?v=20261228v31',
   '/manifest.webmanifest',
   '/icons/icon-192.png',
   '/icons/icon-512.png',

@@ -455,7 +455,9 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/auth/passkey/login/verify',
   '/api/auth/refresh',
   '/api/auth/logout',
+  '/api/employees/login',
   '/api/rma/admin/login',
+  '/api/rma/admin/first-login-complete',
   '/api/rma/admin/reset-password',
   '/api/contact',
   '/api/ai/chat'
@@ -3016,6 +3018,10 @@ async function handleApi(req, res, urlObj) {
         clearLoginFailures(db, lockKey);
         const unified = buildUnifiedEmployeeAuth(emp, config);
         logSecurityEvent(db, { event: 'employee_login_success', actorId: emp.emp_code, actorType: unified.isAdmin ? 'admin' : 'employee', ip, userAgent: uaOf(req), detail: `Unified single login (admin=${unified.isAdmin})` });
+        const clearStale = [
+          cookieStr('ap_refresh', '', { httpOnly: true, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 }),
+          cookieStr('ap_csrf', '', { httpOnly: false, sameSite: 'Lax', secure: config.cookieSecure, maxAge: 0 })
+        ];
         return sendJson(res, 200, {
           ok: true,
           isAdmin: unified.isAdmin,
@@ -3024,7 +3030,7 @@ async function handleApi(req, res, urlObj) {
           employeeToken: unified.token,
           redirectUrl: unified.isAdmin ? './rma.html#account' : './employees.html',
           user: unified.user
-        });
+        }, clearStale);
       }
       const lk = recordLoginFailure(db, lockKey);
       return sendJson(res, lk.waitSec > 0 ? 429 : 401, {

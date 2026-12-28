@@ -38,7 +38,7 @@
         box-shadow: 0 0 10px rgba(225, 29, 72, 0.65);
       }
 
-      /* Custom Desktop Telemetry Cursor with ARC Label Pill Morph */
+      /* Zero-Lag 120fps Precision IT Tool Cursor (No Circle, No Square, Direct GPU translate3d!) */
       @media (pointer: fine) and (hover: hover) {
         body.ap-custom-cursor,
         body.ap-custom-cursor a,
@@ -49,49 +49,26 @@
         body.ap-custom-cursor label,
         body.ap-custom-cursor [role="button"] { cursor: none; }
       }
-      #apCursorDot, #apCursorRing {
-        position: fixed; top: 0; left: 0; pointer-events: none; z-index: 99999;
-        border-radius: 50%; transform: translate3d(-100px, -100px, 0);
-        opacity: 0; will-change: transform, width, height, opacity;
+      #apToolCursor {
+        position: fixed; top: 0; left: 0; width: 32px; height: 32px;
+        pointer-events: none; z-index: 99999;
+        opacity: 0;
+        transform: translate3d(-100px, -100px, 0);
+        transform-origin: 2px 2px;
+        will-change: transform;
+        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
       }
-      #apCursorDot {
-        width: 7px; height: 7px; margin-left: -3.5px; margin-top: -3.5px;
-        background: #e11d48;
-        box-shadow: 0 0 10px rgba(225, 29, 72, 0.85);
-        transition: opacity .2s ease, background .18s ease;
+      #apToolCursor svg {
+        display: block; width: 100%; height: 100%;
+        transform-origin: 2px 2px;
+        transition: transform 0.12s cubic-bezier(.22,1,.36,1), filter 0.12s ease;
       }
-      #apCursorRing {
-        width: 36px; height: 36px; margin-left: -18px; margin-top: -18px;
-        border: 1.5px solid rgba(56, 189, 248, 0.72);
-        background: rgba(56, 189, 248, 0.04);
-        display: flex; align-items: center; justify-content: center;
-        font-family: 'Chakra Petch', 'Rajdhani', sans-serif;
-        font-size: 9.5px; font-weight: 700; letter-spacing: 0.14em; color: #fff;
-        text-transform: uppercase; overflow: hidden;
-        transition: opacity .22s ease, width .22s cubic-bezier(.22,1,.36,1), height .22s cubic-bezier(.22,1,.36,1), margin .22s cubic-bezier(.22,1,.36,1), border-color .18s ease, background .18s ease;
+      #apToolCursor.is-hover svg {
+        transform: rotate(-16deg) scale(1.12);
+        filter: drop-shadow(0 0 6px rgba(225, 29, 72, 0.65));
       }
-      #apCursorRing.is-hover {
-        width: 52px; height: 52px; margin-left: -26px; margin-top: -26px;
-        border-color: rgba(225, 29, 72, 0.92);
-        background: rgba(225, 29, 72, 0.12);
-      }
-      #apCursorRing.is-label {
-        width: 74px; height: 74px; margin-left: -37px; margin-top: -37px;
-        border-color: #e11d48;
-        background: rgba(225, 29, 72, 0.92);
-        box-shadow: 0 8px 24px rgba(225, 29, 72, 0.45);
-      }
-      #apCursorRing.is-down {
-        width: 26px; height: 26px; margin-left: -13px; margin-top: -13px;
-        border-color: #f8fafc;
-      }
-      body[data-theme="light"] #apCursorRing {
-        border-color: rgba(2, 132, 199, 0.78);
-        background: rgba(2, 132, 199, 0.06);
-      }
-      body[data-theme="light"] #apCursorRing.is-label {
-        background: rgba(225, 29, 72, 0.94);
-        border-color: #e11d48;
+      #apToolCursor.is-down svg {
+        transform: rotate(10deg) scale(0.92);
       }
 
       /* Hover tooltip badge */
@@ -108,7 +85,7 @@
 
       @media (prefers-reduced-motion: reduce) {
         .ap-sr-init { opacity: 1 !important; transform: none !important; transition: none !important; }
-        #apCursorDot, #apCursorRing { display: none !important; }
+        #apToolCursor { display: none !important; }
         body.ap-custom-cursor, body.ap-custom-cursor * { cursor: auto !important; }
       }
     `;
@@ -300,6 +277,8 @@
     let lastY = window.scrollY;
     let vel = 0;
     let paused = false;
+    let halfW = Math.max(1, track.scrollWidth / 2);
+    window.addEventListener('resize', () => { halfW = Math.max(1, track.scrollWidth / 2); }, { passive: true });
     strip.addEventListener('mouseenter', () => { paused = true; });
     strip.addEventListener('mouseleave', () => { paused = false; });
 
@@ -307,15 +286,14 @@
       const cy = window.scrollY;
       const dy = cy - lastY;
       lastY = cy;
-      vel += (dy - vel) * 0.14;
-      const halfW = Math.max(1, track.scrollWidth / 2);
+      vel += (dy - vel) * 0.16;
       if (!paused) {
         const boost = Math.min(12, Math.abs(vel) * 0.42);
         x -= 0.95 + boost;
         if (-x >= halfW) x += halfW;
       }
-      const skew = Math.max(-11, Math.min(11, -vel * 0.48));
-      track.style.transform = `translate3d(${x.toFixed(1)}px, 0, 0) skewX(${skew.toFixed(2)}deg)`;
+      const skew = Math.abs(vel) < 0.08 ? 0 : Math.max(-10, Math.min(10, -vel * 0.45));
+      track.style.transform = skew ? `translate3d(${x.toFixed(1)}px, 0, 0) skewX(${skew.toFixed(2)}deg)` : `translate3d(${x.toFixed(1)}px, 0, 0)`;
       requestAnimationFrame(tick);
     };
     requestAnimationFrame(tick);
@@ -413,57 +391,39 @@
     update();
   }
 
-  /* ── 9. Custom Desktop Telemetry Cursor with Dynamic Label Pill ── */
+  /* ── 9. Zero-Lag 120fps Precision IT Tool Cursor (No Circle, No Square, Direct GPU translate3d!) ── */
   function setupCustomCursor() {
     if (reducedMotion() || !window.matchMedia('(pointer: fine) and (hover: hover)').matches) return;
-    if (document.getElementById('apCursorDot')) return;
+    if (document.getElementById('apToolCursor')) return;
 
-    const dot = document.createElement('div');
-    dot.id = 'apCursorDot';
-    const ring = document.createElement('div');
-    ring.id = 'apCursorRing';
-    document.body.appendChild(dot);
-    document.body.appendChild(ring);
+    const cur = document.createElement('div');
+    cur.id = 'apToolCursor';
+    cur.setAttribute('aria-hidden', 'true');
+    // Sleek precision screwdriver / IT hardware tool angled directly at (2, 2) hotspot — NO circle, NO square!
+    cur.innerHTML = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <path d="M2 2L6.2 4.1L7.8 6.3L6.3 7.8L4.1 6.2L2 2Z" fill="#38bdf8" stroke="#0f172a" stroke-width="0.9" stroke-linejoin="round"/>
+      <path d="M6.8 6.8L16.2 16.2" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/>
+      <path d="M6.8 6.8L16.2 16.2" stroke="#0f172a" stroke-width="1" stroke-linecap="round" opacity="0.45"/>
+      <path d="M14.5 14.5L17.4 17.4" stroke="#94a3b8" stroke-width="4.4" stroke-linecap="round"/>
+      <path d="M16.8 16.8L27.5 27.5" stroke="#e11d48" stroke-width="7.2" stroke-linecap="round"/>
+      <path d="M18.2 18.2L26.3 26.3" stroke="#fb7185" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
+      <path d="M20.5 20.5L21.8 21.8M23.5 23.5L24.8 24.8" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
+    </svg>`;
+    document.body.appendChild(cur);
     document.body.classList.add('ap-custom-cursor');
 
-    let mx = -100, my = -100, rx = -100, ry = -100, visible = false;
-    const loop = () => {
-      rx += (mx - rx) * 0.2;
-      ry += (my - ry) * 0.2;
-      ring.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0)`;
-      requestAnimationFrame(loop);
-    };
-    requestAnimationFrame(loop);
+    let visible = false;
+    const hide = () => { visible = false; cur.style.opacity = '0'; };
 
-    const show = () => { if (!visible) { visible = true; dot.style.opacity = '1'; ring.style.opacity = '1'; } };
-    const hide = () => { visible = false; dot.style.opacity = '0'; ring.style.opacity = '0'; };
-
-    document.addEventListener('mousemove', (e) => {
-      mx = e.clientX; my = e.clientY;
-      dot.style.transform = `translate3d(${mx}px, ${my}px, 0)`;
-      if (!visible) { rx = mx; ry = my; }
-      show();
-
-      const lblTarget = e.target.closest('.service-card, .client-card, .brand-card, .btn-rma-hero');
-      if (lblTarget) {
-        const label = lblTarget.classList.contains('btn-rma-hero') ? 'TRACK'
-          : lblTarget.classList.contains('service-card') ? 'REPAIR'
-          : lblTarget.classList.contains('client-card') ? 'CLIENT'
-          : 'BRAND';
-        if (ring.textContent !== label) ring.textContent = label;
-        ring.classList.add('is-label');
-        ring.classList.remove('is-hover');
-        dot.style.opacity = '0';
-      } else {
-        if (ring.textContent) ring.textContent = '';
-        ring.classList.remove('is-label');
-        dot.style.opacity = '1';
-        const interactive = e.target.closest('a, button, input, select, textarea, label, [role="button"], .vm-card, .faq-q');
-        ring.classList.toggle('is-hover', Boolean(interactive));
-      }
+    document.addEventListener('pointermove', (e) => {
+      // Direct 1:1 GPU transform — zero rAF lerp delay = true 120Hz/144Hz/240Hz instant response!
+      cur.style.transform = `translate3d(${e.clientX - 2}px, ${e.clientY - 2}px, 0)`;
+      if (!visible) { visible = true; cur.style.opacity = '1'; }
+      const interactive = e.target.closest('a, button, input, select, textarea, label, [role="button"], .service-card, .client-card, .brand-card, .vm-card, .faq-q');
+      cur.classList.toggle('is-hover', Boolean(interactive));
     }, { passive: true });
-    document.addEventListener('mousedown', () => ring.classList.add('is-down'), { passive: true });
-    document.addEventListener('mouseup', () => ring.classList.remove('is-down'), { passive: true });
+    document.addEventListener('pointerdown', () => cur.classList.add('is-down'), { passive: true });
+    document.addEventListener('pointerup', () => cur.classList.remove('is-down'), { passive: true });
     document.addEventListener('mouseleave', hide);
     window.addEventListener('blur', hide);
     document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });

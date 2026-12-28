@@ -7,8 +7,8 @@
   <title>Employee Attendance, Scheduler &amp; Payroll | A.P. Enterprises</title>
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./admin-pages.css?v=20261228v28">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261228v28">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261228v31">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261228v31">
   <style>
     /* Modern Blue-White Attendance Cards (inspired by reference screenshot 2) + Scheduler Grid (screenshot 1) */
     .hr-topbar { display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; background:var(--pg-panel); border:1px solid var(--pg-border); border-radius:16px; padding:12px 16px; margin-bottom:14px; }
@@ -120,16 +120,11 @@
       </div>
     </div>
 
-    <!-- EMPLOYEE LOGIN CARD -->
-    <section class="pg-card" id="empLoginBox" style="max-width:480px;margin:0 auto 18px">
-      <h3 style="margin:0 0 6px">🔐 Employee Login (Punch In / Field Logs / Bills)</h3>
-      <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">Sign in with your emailed <strong>Employee ID</strong> (e.g. <code>EMP-001</code>) or Email &amp; Password. Super Admin logs in via the top-right Login button to view all schedules, logs &amp; salaries.</p>
-      <form id="empLoginForm" style="display:grid;gap:10px">
-        <div class="pg-field" style="margin:0"><label>Employee ID or Email</label><input id="empLoginId" class="pg-input" placeholder="EMP-001 or staff@apenterprises.store" required></div>
-        <div class="pg-field" style="margin:0"><label>Password</label><input id="empLoginPw" class="pg-input" type="password" placeholder="Enter password" required></div>
-        <button type="submit" class="pg-btn pg-btn-primary">Sign In as Employee</button>
-        <div id="empLoginMsg" style="font-size:12px;font-weight:700"></div>
-      </form>
+    <!-- SINGLE UNIFIED LOGIN (CUSTOMER / EMPLOYEE / OPERATOR / ADMIN) -->
+    <section class="pg-card" id="empLoginBox" style="max-width:480px;margin:0 auto 18px;text-align:center">
+      <h3 style="margin:0 0 6px">🔐 Unified Sign In</h3>
+      <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 14px">One single login for <strong>Customer</strong>, <strong>Employee</strong> (<code>EMP-001</code> / Email), <strong>Operator / Sub-Admin</strong> &amp; <strong>Super Admin</strong> — no separate login page!</p>
+      <button type="button" class="pg-btn pg-btn-primary" id="empOpenUnifiedLoginBtn" style="padding:11px 24px;font-size:14px">🔐 Open Single Login</button>
     </section>
 
     <!-- EMPLOYEE SELF-SERVICE WORKSPACE -->
@@ -414,9 +409,9 @@
     </div>
   </div>
 
-  <script src="./auth.js?v=20261228v28" defer></script>
-  <script src="./quick-nav.js?v=20261228v28" defer></script>
-  <script src="./page-common.js?v=20261228v28" defer></script>
+  <script src="./auth.js?v=20261228v31" defer></script>
+  <script src="./quick-nav.js?v=20261228v31" defer></script>
+  <script src="./page-common.js?v=20261228v31" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -725,23 +720,11 @@
       return true;
     }
 
-    document.getElementById('empLoginForm').onsubmit = async (e) => {
-      e.preventDefault();
-      const msg = document.getElementById('empLoginMsg');
-      msg.textContent = 'Signing in…';
-      const r = await fetch(`${P.baseUrl()}/api/employees/login`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ identifier: empLoginId.value, password: empLoginPw.value }) });
-      const d = await r.json().catch(() => ({}));
-      if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Failed'); return; }
-      localStorage.setItem(EMP_TOK_KEY, d.token);
-      if (d.user && window.APAuth && window.APAuth.setSession) {
-        window.APAuth.setSession(d.user, d.token);
-      }
-      showToast(`👋 Welcome ${d.employee.name}!${d.isAdmin ? ' (Unified Admin + Staff access unlocked!)' : ''}`);
-      loadEmployeeSelf();
-    };
+    const openUnifiedBtn = document.getElementById('empOpenUnifiedLoginBtn');
+    if (openUnifiedBtn) openUnifiedBtn.onclick = () => { if (window.APAuth && window.APAuth.openAuthModal) window.APAuth.openAuthModal('login'); };
     document.getElementById('empLogoutBtn').onclick = () => {
       localStorage.removeItem(EMP_TOK_KEY);
-      if (window.APAuth && window.APAuth.logout) window.APAuth.logout();
+      if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession();
       setTimeout(() => location.reload(), 120);
     };
     document.getElementById('empMyMonth').onchange = loadEmployeeSelf;
@@ -1104,19 +1087,26 @@
       a.click();
     };
 
-    P.waitForAuth(async (sess) => {
+    let adminPollTimer = null;
+    async function applySessionView(sess) {
       if (sess && sess.isAdmin && sess.role === 'superadmin') {
         document.getElementById('empLoginBox').style.display = 'none';
+        document.getElementById('empSelfApp').style.display = 'none';
         document.getElementById('empAdminApp').style.display = 'block';
         loadAdminOverview(); loadAdminSheet(); loadAdminMonitor(); loadAdminExpenses(); loadAdminLeaves();
-        setInterval(loadAdminOverview, 15000);
+        if (!adminPollTimer) adminPollTimer = setInterval(loadAdminOverview, 15000);
         return;
       }
-      if (sess && sess.isEmployee && sess.token && !localStorage.getItem(EMP_TOK_KEY)) {
+      if (sess && sess.isEmployee && sess.token) {
         localStorage.setItem(EMP_TOK_KEY, sess.token);
       }
       await loadEmployeeSelf();
-    });
+    }
+
+    P.waitForAuth(applySessionView);
+    if (window.APAuth && window.APAuth.onAuthChange) {
+      window.APAuth.onAuthChange((sess) => { if (sess) applySessionView(sess); });
+    }
   });
   </script>
 </body>

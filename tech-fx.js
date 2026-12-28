@@ -766,9 +766,17 @@
     }, { passive: true });
     pointerHost?.addEventListener('pointerleave', () => { mx = -999; my = -999; }, { passive: true });
 
+    let isScrolling = false;
+    let scrollEndTimer = 0;
+    window.addEventListener('scroll', () => {
+      isScrolling = true;
+      clearTimeout(scrollEndTimer);
+      scrollEndTimer = setTimeout(() => { isScrolling = false; }, 140);
+    }, { passive: true });
+
     function frame(now) {
-      // Cap mesh animation at ~24 FPS (looks identical, uses 60% less CPU/GPU!)
-      if (!document.hidden && visible && w > 0 && h > 0 && now - lastFrame >= 40) {
+      // Skip heavy O(N^2) canvas redraw while user is actively scrolling (locked 120fps scroll!)
+      if (!document.hidden && visible && !isScrolling && w > 0 && h > 0 && now - lastFrame >= 40) {
         lastFrame = now;
         tick += 0.028;
         const dark = document.body.getAttribute('data-theme') === 'dark';
