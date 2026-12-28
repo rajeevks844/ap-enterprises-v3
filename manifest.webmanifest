@@ -6,10 +6,12 @@
   "start_url": "/?source=pwa",
   "scope": "/",
   "display": "standalone",
-  "orientation": "portrait-primary",
+  "display_override": ["window-controls-overlay", "standalone", "minimal-ui"],
+  "orientation": "any",
   "background_color": "#04070e",
   "theme_color": "#04070e",
   "lang": "en-IN",
+  "prefer_related_applications": false,
   "categories": ["business", "utilities", "productivity"],
   "icons": [
     {
@@ -45,9 +47,15 @@
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Request Service",
-      "short_name": "Contact",
-      "url": "/index.html#contact",
+      "name": "Employees Portal",
+      "short_name": "Staff",
+      "url": "/employees.html",
+      "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Offline App Status",
+      "short_name": "Offline App",
+      "url": "/app.html",
       "icons": [{ "src": "/icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

@@ -10,8 +10,8 @@
   <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <title>Download Android &amp; iOS App | A.P. Enterprises</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./admin-pages.css?v=20261228v31">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261228v31">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261228v33">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261228v33">
   <style>
     .app-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; margin-bottom: 18px; }
     .app-step {
@@ -55,43 +55,68 @@
 
     <div class="app-status" id="appProtoBanner">Checking browser &amp; SSL status…</div>
 
+    <!-- OFFLINE APP STORAGE & STATUS -->
+    <section class="pg-card" id="appOfflineCard" style="margin-bottom:16px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:8px">
+        <div>
+          <h3 style="margin:0">📡 Offline App Mode (Phone &amp; Laptop)</h3>
+          <p class="pg-sub" style="margin:4px 0 0" id="appCacheText">Checking offline cache…</p>
+        </div>
+        <span id="appConnBadge" style="padding:4px 12px;border-radius:999px;font-size:12px;font-weight:800;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.4)">● Online</span>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button type="button" class="pg-btn pg-btn-primary" id="btnPrecacheAll">📥 Download Full App for Offline Use</button>
+        <button type="button" class="pg-btn pg-btn-ghost" id="btnRefreshCache">🔄 Refresh Offline Cache</button>
+        <a href="./offline.html" class="pg-btn pg-btn-ghost">👁️ Preview Offline Page</a>
+      </div>
+    </section>
+
     <div class="app-grid">
       <!-- Android -->
       <section class="pg-card">
-        <h3>🤖 Android Phone (Works Without SSL!)</h3>
-        <p class="pg-sub">Add the A.P. Enterprises icon straight to your Android Home Screen in 10 seconds — zero Play Store needed.</p>
-        <div class="app-step"><div class="app-num">1</div><div>Open <strong id="androidUrlText"></strong> in <strong>Google Chrome</strong> on your Android phone.</div></div>
-        <div class="app-step"><div class="app-num">2</div><div>Tap the <strong>⋮ (3 dots)</strong> menu at the top-right corner of Chrome.</div></div>
-        <div class="app-step"><div class="app-num">3</div><div>Tap <strong>“Add to Home screen”</strong> → <strong>“Install / Add”</strong>.</div></div>
+        <h3>🤖 Android Phone</h3>
+        <p class="pg-sub">Install as a standalone app with icon &amp; offline support — zero Play Store needed.</p>
+        <div class="app-step"><div class="app-num">1</div><div>Open <strong id="androidUrlText"></strong> in <strong>Google Chrome</strong>.</div></div>
+        <div class="app-step"><div class="app-num">2</div><div>Tap the <strong>⋮ (3 dots)</strong> menu at top-right.</div></div>
+        <div class="app-step"><div class="app-num">3</div><div>Tap <strong>“Install app”</strong> or <strong>“Add to Home screen”</strong>.</div></div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
-          <button type="button" class="pg-btn pg-btn-primary" id="copyAppLinkBtn">📋 Copy Direct App Link</button>
-          <a class="pg-btn pg-btn-green" id="waShareAppBtn" target="_blank" rel="noopener noreferrer">💬 Send Link on WhatsApp</a>
+          <button type="button" class="pg-btn pg-btn-primary" id="copyAppLinkBtn">📋 Copy App Link</button>
+          <a class="pg-btn pg-btn-green" id="waShareAppBtn" target="_blank" rel="noopener noreferrer">💬 Send on WhatsApp</a>
         </div>
       </section>
 
       <!-- iOS / iPhone -->
       <section class="pg-card">
-        <h3>🍎 iPhone / iPad (Works Without SSL!)</h3>
-        <p class="pg-sub">Works directly in Apple <strong>Safari</strong> even on plain HTTP IP — creates a real home-screen icon with logo!</p>
-        <div class="app-step"><div class="app-num">1</div><div>Open <strong id="iosUrlText"></strong> in <strong>Safari</strong> (not Chrome/Instagram in-app browser).</div></div>
-        <div class="app-step"><div class="app-num">2</div><div>Tap the <strong>Share icon (□↑)</strong> at the bottom of Safari.</div></div>
-        <div class="app-step"><div class="app-num">3</div><div>Scroll down &amp; tap <strong>“Add to Home Screen”</strong> → tap <strong>“Add”</strong>.</div></div>
-        <div style="margin-top:12px;font-size:12px;color:var(--pg-muted);line-height:1.45">
-          <strong>Tip:</strong> Full standalone app mode, offline Service Worker, and Face ID Passkeys activate automatically once your domain + free Certbot HTTPS SSL is connected.
+        <h3>🍎 iPhone / iPad (iOS)</h3>
+        <p class="pg-sub">Creates a real full-screen home icon with logo &amp; offline caching in Apple Safari.</p>
+        <div class="app-step"><div class="app-num">1</div><div>Open <strong id="iosUrlText"></strong> in <strong>Safari</strong>.</div></div>
+        <div class="app-step"><div class="app-num">2</div><div>Tap the <strong>Share icon (□↑)</strong> at bottom.</div></div>
+        <div class="app-step"><div class="app-num">3</div><div>Tap <strong>“Add to Home Screen”</strong> → <strong>“Add”</strong>.</div></div>
+      </section>
+
+      <!-- Laptop (Windows / Mac / Linux) -->
+      <section class="pg-card">
+        <h3>💻 Laptop / PC (Windows, Mac &amp; Linux)</h3>
+        <p class="pg-sub">Opens in its own desktop app window (with taskbar / Dock icon) &amp; works offline.</p>
+        <div class="app-step"><div class="app-num">1</div><div>Open <strong id="pcUrlText"></strong> in <strong>Chrome</strong> or <strong>Microsoft Edge</strong>.</div></div>
+        <div class="app-step"><div class="app-num">2</div><div>Click the <strong>Install icon (⊕ / monitor)</strong> on the right side of the address bar.</div></div>
+        <div class="app-step"><div class="app-num">3</div><div>Click <strong>“Install”</strong> — A.P. Enterprises appears in Start Menu / Dock / Desktop!</div></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:12px">
+          <button type="button" class="pg-btn pg-btn-primary" id="laptopInstallBtn" style="display:none">⬇️ Install on This Laptop</button>
+          <button type="button" class="pg-btn pg-btn-ghost" id="dlWinShortcutBtn">⬇️ Windows Shortcut (.url)</button>
         </div>
       </section>
     </div>
 
-    <!-- Desktop + Native Capacitor Note -->
+    <!-- Universal Launcher + Native Build Note -->
     <section class="pg-card">
-      <h3>💻 Windows / Mac Shortcut &amp; Native APK / iOS Build</h3>
-      <p class="pg-sub">Need a quick desktop launcher OR want to compile a real Play Store / App Store package later?</p>
+      <h3>📦 Universal Launcher &amp; Native APK / iOS</h3>
+      <p class="pg-sub">Offline launcher file for quick access, plus native store packaging option.</p>
       <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-        <button type="button" class="pg-btn pg-btn-primary" id="dlWinShortcutBtn">⬇️ Download Windows Shortcut (.url)</button>
-        <button type="button" class="pg-btn pg-btn-ghost" id="dlHtmlLauncherBtn">⬇️ Download Offline Launcher (.html)</button>
+        <button type="button" class="pg-btn pg-btn-ghost" id="dlHtmlLauncherBtn">⬇️ Download HTML Launcher (.html)</button>
       </div>
       <div style="font-size:12.5px;color:var(--pg-muted);line-height:1.55">
-        <strong>About <code>.apk</code> / <code>.ipa</code> without a domain:</strong> The project already includes a ready <code>mobile/</code> Capacitor 6 Android &amp; iOS project. To generate a real installable <code>.apk</code>, build it in Android Studio (or CI) pointing to your live URL; Apple <code>.ipa</code> installs require Xcode + an Apple Developer account (or HTTPS Safari Add to Home Screen above — free!).
+        <strong>About <code>.apk</code> / <code>.ipa</code>:</strong> The repo includes a ready <code>mobile/</code> Capacitor 6 Android &amp; iOS project pointing to your live URL. For most users, installing the <strong>Offline PWA App</strong> above (Android, iOS, Windows, Mac) is instant, free, and auto-updates!
       </div>
       <div class="pg-msg" id="appMsg"></div>
     </section>
@@ -99,13 +124,13 @@
 
   <footer id="siteFooter"></footer>
 
-  <script src="./auth.js?v=20261228v31" defer></script>
-  <script src="./site-data.js?v=20261228v31" defer></script>
-  <script src="./tech-fx.js?v=20261228v31" defer></script>
-  <script src="./page-common.js?v=20261228v31" defer></script>
-  <script src="./quick-nav.js?v=20261228v31" defer></script>
-  <script src="./festive-fx.js?v=20261228v31" defer></script>
-  <script src="./pwa-install.js?v=20261228v31" defer></script>
+  <script src="./auth.js?v=20261228v33" defer></script>
+  <script src="./site-data.js?v=20261228v33" defer></script>
+  <script src="./tech-fx.js?v=20261228v33" defer></script>
+  <script src="./page-common.js?v=20261228v33" defer></script>
+  <script src="./quick-nav.js?v=20261228v33" defer></script>
+  <script src="./festive-fx.js?v=20261228v33" defer></script>
+  <script src="./pwa-install.js?v=20261228v33" defer></script>
   <script>
   window.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -114,35 +139,85 @@
     const appUrl = `${location.origin}/rma.html`;
     document.getElementById('androidUrlText').textContent = location.origin;
     document.getElementById('iosUrlText').textContent = location.origin;
-    document.getElementById('waShareAppBtn').href = `https://wa.me/?text=${encodeURIComponent(`📲 Open A.P. Enterprises App (Track RMA, CCTV, Cisco & Services):\n${location.origin}/app.html`)}`;
+    document.getElementById('pcUrlText').textContent = location.origin;
+    document.getElementById('waShareAppBtn').href = `https://wa.me/?text=${encodeURIComponent(`📲 Install A.P. Enterprises Offline App (Phone & Laptop):\n${location.origin}/app.html`)}`;
+
+    const connBadge = document.getElementById('appConnBadge');
+    const syncConn = () => {
+      const on = navigator.onLine;
+      connBadge.textContent = on ? '● Online' : '● Offline Mode';
+      connBadge.style.color = on ? '#4ade80' : '#fbbf24';
+      connBadge.style.borderColor = on ? 'rgba(34,197,94,.4)' : 'rgba(245,158,11,.5)';
+      connBadge.style.background = on ? 'rgba(34,197,94,.16)' : 'rgba(245,158,11,.16)';
+    };
+    window.addEventListener('online', syncConn);
+    window.addEventListener('offline', syncConn);
+    syncConn();
 
     const banner = document.getElementById('appProtoBanner');
     const isSecure = window.isSecureContext || location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
     if (isSecure) {
       banner.classList.add('https');
-      banner.innerHTML = '<strong>✅ HTTPS / Secure Mode Active:</strong> Auto PWA Install, Offline Mode &amp; Passkeys (Fingerprint / Face ID) are fully supported in this browser!';
+      banner.innerHTML = '<strong>✅ HTTPS / Secure Mode Active:</strong> Full Offline App Mode, 1-Click Install (Phone &amp; Laptop), and Passkeys are ready!';
     } else {
-      banner.innerHTML = '<strong>ℹ️ Plain HTTP Mode (No Domain / SSL Yet):</strong> Chrome &amp; Safari disable auto-install popups, offline Service Workers &amp; Passkeys on plain HTTP IPs — <strong>use the 3-step “Add to Home Screen” buttons below</strong> (works 100% right now on Android &amp; iPhone!), or download the Windows/HTML launcher.';
+      banner.innerHTML = '<strong>ℹ️ Plain HTTP Mode:</strong> Offline Service Worker requires <code>https://apenterprises.store</code> — open the HTTPS domain to enable full offline caching &amp; 1-click install!';
     }
-
-    let deferredPrompt = null;
-    window.addEventListener('beforeinstallprompt', (e) => {
-      e.preventDefault();
-      deferredPrompt = e;
-      document.getElementById('appAutoInstallBtn').style.display = 'inline-flex';
-    });
-    document.getElementById('appAutoInstallBtn').addEventListener('click', async () => {
-      if (!deferredPrompt) return;
-      deferredPrompt.prompt();
-      await deferredPrompt.userChoice.catch(() => {});
-      deferredPrompt = null;
-    });
 
     const msg = (cls, text) => {
       const el = document.getElementById('appMsg');
       el.className = 'pg-msg ' + cls;
       el.textContent = text;
     };
+
+    const cacheText = document.getElementById('appCacheText');
+    const refreshStats = async () => {
+      if (!window.APOffline || !window.APOffline.supported) {
+        cacheText.textContent = 'Offline caching activates automatically on HTTPS (https://apenterprises.store).';
+        return;
+      }
+      const st = await window.APOffline.stats();
+      if (st && st.ok) {
+        cacheText.innerHTML = `✅ <strong>Offline Ready!</strong> <strong>${st.count}</strong> app files &amp; <strong>${st.apiCount || 0}</strong> data snapshots cached (<code>${st.cacheName}</code>).`;
+      } else {
+        cacheText.textContent = st?.error || 'Service worker registering… refresh in 2 seconds.';
+      }
+    };
+    setTimeout(refreshStats, 500);
+
+    document.getElementById('btnPrecacheAll').addEventListener('click', async () => {
+      cacheText.textContent = 'Downloading all app pages, CSS, JS & icons for offline use…';
+      const r = await window.APOffline?.precacheAll();
+      if (r && r.ok) {
+        cacheText.innerHTML = `✅ <strong>Full App Saved Offline!</strong> (${r.count}/${r.total} files cached in <code>${r.cacheName}</code>)`;
+        msg('ok', `✅ App is now ready to open offline on this device (${r.count} files cached)!`);
+      } else {
+        msg('err', r?.error || 'Could not cache offline yet — open over HTTPS.');
+      }
+    });
+
+    document.getElementById('btnRefreshCache').addEventListener('click', async () => {
+      cacheText.textContent = 'Refreshing offline cache with latest version…';
+      const r = await window.APOffline?.clearAndRefresh();
+      if (r && r.ok) {
+        cacheText.innerHTML = `✅ <strong>Cache Refreshed!</strong> (${r.count}/${r.total} latest files saved)`;
+        msg('ok', '✅ Offline cache updated to latest version!');
+      } else {
+        msg('err', r?.error || 'Refresh failed.');
+      }
+    });
+
+    const showInstallBtns = () => {
+      document.getElementById('appAutoInstallBtn').style.display = 'inline-flex';
+      document.getElementById('laptopInstallBtn').style.display = 'inline-flex';
+    };
+    if (window.APInstallPrompt) showInstallBtns();
+    window.addEventListener('ap-install-available', showInstallBtns);
+    const doInstall = async () => {
+      const ok = await (window.APTriggerInstall ? window.APTriggerInstall() : false);
+      if (ok) msg('ok', '✅ Install prompt launched!');
+    };
+    document.getElementById('appAutoInstallBtn').addEventListener('click', doInstall);
+    document.getElementById('laptopInstallBtn').addEventListener('click', doInstall);
 
     document.getElementById('copyAppLinkBtn').addEventListener('click', async () => {
       try {
@@ -170,7 +245,7 @@
     document.getElementById('dlHtmlLauncherBtn').addEventListener('click', () => {
       const safe = location.origin.replace(/"/g, '&quot;');
       triggerDownload('AP-Enterprises-Launcher.html', `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=${safe}/rma.html"><title>A.P. Enterprises</title><p>Opening <a href="${safe}/rma.html">A.P. Enterprises RMA Portal</a>...</p>`, 'text/html');
-      msg('ok', '✅ Downloaded universal launcher (works on Android, iOS, Windows & Mac without SSL)!');
+      msg('ok', '✅ Downloaded universal launcher!');
     });
   });
   </script>

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#04070e">
+  <title>Offline Mode | A.P. Enterprises</title>
+  <link rel="icon" type="image/png" href="/icons/icon-192.png">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 20px;
+      background: radial-gradient(circle at 50% 25%, #0f172a 0%, #04070e 72%);
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+    }
+    .card {
+      width: 100%;
+      max-width: 460px;
+      padding: 28px 24px;
+      border-radius: 20px;
+      background: rgba(15, 23, 42, 0.88);
+      border: 1px solid rgba(56, 189, 248, 0.32);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.55);
+      text-align: center;
+    }
+    img { width: 72px; height: 72px; border-radius: 18px; background: #fff; padding: 6px; margin-bottom: 14px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 6px;
+      padding: 4px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+      background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45);
+      color: #fbbf24; margin-bottom: 12px;
+    }
+    h1 { font-size: 24px; margin-bottom: 8px; }
+    p { font-size: 13.5px; color: #cbd5e1; line-height: 1.55; margin-bottom: 18px; }
+    .links { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px; }
+    a, button {
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+      padding: 10px 14px; border-radius: 10px; font-size: 13px; font-weight: 700;
+      text-decoration: none; cursor: pointer; border: 1px solid rgba(148, 163, 184, 0.25);
+      background: rgba(30, 41, 59, 0.9); color: #f8fafc; font-family: inherit;
+    }
+    .primary {
+      width: 100%; border: none;
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      color: #fff; margin-bottom: 12px;
+    }
+    .foot { font-size: 12px; color: #94a3b8; line-height: 1.5; margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <img src="/icons/icon-192.png" alt="A.P. Enterprises">
+    <div class="pill">📡 You Are Offline</div>
+    <h1>A.P. Enterprises App</h1>
+    <p>No internet connection right now. You can still open any cached pages below — live server updates &amp; logins will resume automatically when you reconnect.</p>
+    <button type="button" class="primary" onclick="location.reload()">🔄 Retry Connection</button>
+    <div class="links">
+      <a href="/index.html">🏠 Home</a>
+      <a href="/rma.html">🔧 RMA Portal</a>
+      <a href="/clients-details.html">🏢 Clients</a>
+      <a href="/app.html">📲 App Status</a>
+    </div>
+    <div class="foot">
+      <strong>A.P. Enterprises • Nehru Place, New Delhi</strong><br>
+      Call / WhatsApp: +91 98913 75767 &bull; +91 84472 35943
+    </div>
+  </main>
+  <script>
+    window.addEventListener('online', () => {
+      document.querySelector('.pill').textContent = '🟢 Back Online — Reloading…';
+      setTimeout(() => location.reload(), 600);
+    });
+  </script>
+</body>
+</html>
