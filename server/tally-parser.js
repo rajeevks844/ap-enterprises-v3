@@ -265,7 +265,8 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
     }
   }
 
-  const today = new Date().toISOString().slice(0, 10);
+  const ATTENDANCE_START_DATE = '2027-01-01';
+  const today = new Date(Date.now() + 5.5 * 3600 * 1000).toISOString().slice(0, 10);
   let sundays = 0;
   let presentDays = 0;
   let lateDays = 0;
@@ -283,18 +284,23 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
     let status = 'upcoming';
 
     if (isSunday) {
+      // Sunday is ALWAYS Holiday — never print absent/present/punch logs on Sundays!
       sundays++;
-      status = rec?.punch_in_at ? 'present' : 'holiday';
-      if (rec?.punch_in_at) { presentDays++; totalMinutes += Number(rec.total_minutes || 0); }
-    } else if (rec?.punch_in_at) {
-      status = rec.status || 'present';
+      status = 'holiday';
+    } else if (rec && rec.status && ['present', 'late', 'half_day', 'leave', 'holiday', 'absent'].includes(rec.status) && (rec.punch_in_at || rec.notes || rec.status !== 'present' || rec.status === 'present')) {
+      status = rec.status;
       if (status === 'half_day') halfDays++;
       else if (status === 'late') { lateDays++; presentDays++; }
-      else presentDays++;
+      else if (status === 'present') presentDays++;
+      else if (status === 'leave') leaveDays++;
+      else if (status === 'absent') absentDays++;
       totalMinutes += Number(rec.total_minutes || 0);
-    } else if (leaveDates.has(dateStr) || rec?.status === 'leave') {
+    } else if (leaveDates.has(dateStr)) {
       leaveDays++;
       status = 'leave';
+    } else if (dateStr < ATTENDANCE_START_DATE) {
+      // Attendance calculation starts from 1st January 2027 — no absent/deduction before that!
+      status = 'pre_start';
     } else if (dateStr < today) {
       absentDays++;
       status = 'absent';
@@ -306,12 +312,12 @@ function buildSalarySummary(employee, monthStr, attendanceRows = [], approvedLea
       weekday: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dow],
       isSunday,
       status,
-      punchInAt: rec?.punch_in_at || '',
-      punchInLocation: rec?.punch_in_location || '',
-      punchOutAt: rec?.punch_out_at || '',
-      punchOutLocation: rec?.punch_out_location || '',
-      totalMinutes: Number(rec?.total_minutes || 0),
-      notes: rec?.notes || ''
+      punchInAt: isSunday ? '' : (rec?.punch_in_at || ''),
+      punchInLocation: isSunday ? '' : (rec?.punch_in_location || ''),
+      punchOutAt: isSunday ? '' : (rec?.punch_out_at || ''),
+      punchOutLocation: isSunday ? '' : (rec?.punch_out_location || ''),
+      totalMinutes: isSunday ? 0 : Number(rec?.total_minutes || 0),
+      notes: isSunday ? '' : (rec?.notes || '')
     });
   }
 

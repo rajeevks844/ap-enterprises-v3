@@ -63,27 +63,29 @@
         body.ap-has-qbar { padding-top: 106px !important; }
         .ap-qb-btn { padding: 6px 10px; font-size: 11.5px; }
       }
-      /* Profile & Reels End Bar — Anchored solidly at the end of the page (NOT floating!) */
+      /* Instagram / Facebook-style FIXED mobile bottom tab bar — ALWAYS held at bottom of phone screen! */
       #apIgBottomNav {
         display: none;
-        position: relative !important; top: auto !important; left: auto !important; right: auto !important; bottom: auto !important;
+        position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
         width: 100%;
-        min-height: 60px;
-        margin-top: 24px;
-        padding: 6px 4px calc(8px + env(safe-area-inset-bottom, 0px));
-        z-index: 20;
-        background: rgba(6, 11, 22, 0.96);
-        border-top: 1px solid rgba(56, 189, 248, 0.25);
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
+        padding: 4px 4px env(safe-area-inset-bottom, 0px);
+        z-index: 2500;
+        background: rgba(6, 11, 22, 0.97);
+        border-top: 1px solid rgba(56, 189, 248, 0.28);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
         justify-content: space-around; align-items: center;
         font-family: 'Nunito', sans-serif;
       }
       body[data-theme="light"] #apIgBottomNav {
-        background: rgba(255, 255, 255, 0.97);
+        background: rgba(255, 255, 255, 0.98);
         border-top-color: rgba(15, 23, 42, 0.14);
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12);
       }
       #apIgBottomNav a {
         flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
-        gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10.5px; font-weight: 800; padding: 6px 0;
+        gap: 2px; text-decoration: none; color: #94a3b8; font-size: 10px; font-weight: 800; padding: 5px 0;
         white-space: nowrap;
       }
       body[data-theme="light"] #apIgBottomNav a { color: #475569; }
@@ -92,9 +94,10 @@
       #apIgBottomNav a span { font-size: 18px; line-height: 1; }
       @media (max-width: 768px) {
         #apIgBottomNav { display: flex !important; }
-        #apTechBotWrap { bottom: 16px !important; right: 12px !important; z-index: 3300 !important; }
-        .ap-notify-root { bottom: 78px !important; right: 12px !important; z-index: 3200 !important; }
-        .ap-bot-panel { bottom: 72px !important; max-height: 62vh !important; }
+        body { padding-bottom: calc(86px + env(safe-area-inset-bottom, 0px)) !important; }
+        #apTechBotWrap { bottom: calc(76px + env(safe-area-inset-bottom, 0px)) !important; right: 12px !important; z-index: 3300 !important; }
+        .ap-notify-root { bottom: calc(138px + env(safe-area-inset-bottom, 0px)) !important; right: 12px !important; z-index: 3200 !important; }
+        .ap-bot-panel { bottom: calc(72px + env(safe-area-inset-bottom, 0px)) !important; max-height: 60vh !important; }
       }
       /* Prevent white flash on iOS Safari rubber-band scroll */
       html:has(body[data-theme="dark"]), body[data-theme="dark"] { background-color: #030508 !important; }

@@ -63,13 +63,26 @@
     .emp-stat span { display:block; font-size:10.5px; color:var(--pg-muted); font-weight:800; text-transform:uppercase; }
     .emp-stat strong { display:block; font-family:'Rajdhani',sans-serif; font-size:23px; color:#38bdf8; margin-top:2px; }
     .emp-cal { display:grid; grid-template-columns:repeat(7,minmax(0,1fr)); gap:6px; margin-top:10px; }
-    .emp-day { padding:7px 6px; border-radius:10px; border:1px solid var(--pg-border); background:var(--pg-soft); font-size:10.5px; min-height:66px; overflow-wrap:anywhere; }
+    .emp-day { padding:7px 6px; border-radius:10px; border:1px solid var(--pg-border); background:var(--pg-soft); font-size:10.5px; min-height:66px; display:flex; flex-direction:column; gap:3px; overflow:hidden; cursor:pointer; transition:border-color .15s, transform .12s; }
+    .emp-day:hover { border-color:#38bdf8; }
+    .emp-day-top { display:flex; justify-content:space-between; align-items:center; gap:2px; font-weight:800; font-size:10.5px; white-space:nowrap; }
+    .emp-day-badge { display:inline-block; padding:2px 5px; border-radius:5px; font-size:9.5px; font-weight:800; text-align:center; letter-spacing:.2px; white-space:nowrap; width:100%; box-sizing:border-box; }
     .emp-day.present { border-color:rgba(34,197,94,.45); background:rgba(34,197,94,.12); }
+    .emp-day.present .emp-day-badge { background:rgba(34,197,94,.26); color:#4ade80; }
     .emp-day.late { border-color:rgba(245,158,11,.5); background:rgba(245,158,11,.13); }
+    .emp-day.late .emp-day-badge { background:rgba(245,158,11,.28); color:#fbbf24; }
     .emp-day.half_day { border-color:rgba(168,85,247,.5); background:rgba(168,85,247,.12); }
+    .emp-day.half_day .emp-day-badge { background:rgba(168,85,247,.28); color:#c084fc; }
     .emp-day.leave { border-color:rgba(56,189,248,.5); background:rgba(56,189,248,.14); }
-    .emp-day.holiday { border-color:rgba(244,63,94,.4); background:rgba(244,63,94,.10); }
+    .emp-day.leave .emp-day-badge { background:rgba(56,189,248,.26); color:#38bdf8; }
+    .emp-day.holiday { border-color:rgba(244,63,94,.48); background:rgba(244,63,94,.12); cursor:default; }
+    .emp-day.holiday .emp-day-badge { background:rgba(244,63,94,.26); color:#fb7185; }
     .emp-day.absent { border-color:rgba(239,68,68,.45); background:rgba(239,68,68,.12); }
+    .emp-day.absent .emp-day-badge { background:rgba(239,68,68,.24); color:#f87171; }
+    .emp-day.pre_start { opacity:.55; }
+    .emp-day.pre_start .emp-day-badge { background:rgba(148,163,184,.16); color:var(--pg-muted); }
+    .emp-day.upcoming .emp-day-badge { background:rgba(148,163,184,.12); color:var(--pg-muted); }
+    .emp-day-time { font-size:9.5px; color:var(--pg-text); opacity:.9; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
     .emp-tbl-wrap { overflow-x:auto; }
     .emp-tbl { width:100%; border-collapse:collapse; font-size:12.5px; }
     .emp-tbl th, .emp-tbl td { text-align:left; padding:10px 9px; border-bottom:1px solid var(--pg-border); vertical-align:middle; }
@@ -292,17 +305,41 @@
           <button type="submit" class="pg-btn pg-btn-primary">+ Record Advance</button>
         </form>
         <div class="emp-tbl-wrap" id="admStaffTbl"></div>
+        <hr style="border-color:var(--pg-border);margin:18px 0">
+        <h4>📦 Bulk Data Entry — Add Multiple Employees (CSV)</h4>
+        <p style="font-size:11.5px;color:var(--pg-muted);margin:0 0 6px">Format: <code>name,email,phone,role,department,monthlySalary,paidLeaves</code> (first line header required — auto-generates <code>EMP-xxx</code> IDs &amp; passwords).</p>
+        <textarea id="bulkEmpCsv" class="pg-input" rows="4" placeholder="name,email,phone,role,department,monthlySalary,paidLeaves&#10;Amit Kumar,amit@ap.in,9811111111,Technician,Service Lab,18000,2&#10;Pooja Sharma,pooja@ap.in,9822222222,Accountant,Accounts,24000,2" style="margin-bottom:8px"></textarea>
+        <button type="button" class="pg-btn pg-btn-primary" id="bulkEmpBtn">📥 Bulk Import Employees</button>
+        <span id="bulkEmpMsg" style="font-size:12px;font-weight:700;margin-left:8px"></span>
+
+        <hr style="border-color:var(--pg-border);margin:18px 0">
+        <h4>🗓️ Bulk Mark Attendance (Skips Sundays as Holiday Automatically)</h4>
+        <div class="emp-grid2" style="margin-bottom:8px">
+          <div class="pg-field" style="margin:0"><label>From Date</label><input id="baFrom" type="date" class="pg-input" value="2027-01-01"></div>
+          <div class="pg-field" style="margin:0"><label>To Date</label><input id="baTo" type="date" class="pg-input" value="2027-01-06"></div>
+          <div class="pg-field" style="margin:0"><label>Status</label><select id="baStatus" class="pg-input"><option value="present">Present</option><option value="late">Late</option><option value="half_day">Half Day</option><option value="leave">Leave</option><option value="absent">Absent</option></select></div>
+          <div class="pg-field" style="margin:0"><label>In / Out Time (optional)</label><div style="display:flex;gap:6px"><input id="baIn" type="time" class="pg-input" value="09:30"><input id="baOut" type="time" class="pg-input" value="18:30"></div></div>
+        </div>
+        <div id="baEmpChecks" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:8px;font-size:12px"></div>
+        <button type="button" class="pg-btn pg-btn-primary" id="baApplyBtn">✅ Apply Bulk Attendance</button>
+        <span id="baMsg" style="font-size:12px;font-weight:700;margin-left:8px"></span>
       </section>
 
-      <!-- TAB 5: ADMIN-ADJUSTABLE NEHRU PLACE GEOFENCE LOCATION -->
+      <!-- TAB 5: ADMIN-ADJUSTABLE NEHRU PLACE GEOFENCE LOCATION (MAX 100 METERS) -->
       <section class="emp-pane pg-card" id="atabLocation">
-        <h3 style="margin:0 0 6px">📍 Office Attendance Geofence Location (Default: Nehru Place)</h3>
-        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">When enabled, employees can ONLY punch in (and optionally punch out) when their live GPS is within the allowed radius of this office location. Super Admin can adjust coordinates &amp; radius anytime!</p>
+        <h3 style="margin:0 0 6px">📍 Office Attendance Geofence Location (Strict Max 100m • Default: Nehru Place)</h3>
+        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 12px">Attendance can ONLY be marked within <strong>20m – 100m max</strong> of this office coordinate. Super Admin can adjust coordinates &amp; radius anytime!</p>
         <form id="geoForm" class="emp-grid2">
           <div class="pg-field" style="margin:0;grid-column:1/-1"><label>Office Location Name</label><input id="geoName" class="pg-input" placeholder="Nehru Place Office, New Delhi (208 Raja House)"></div>
           <div class="pg-field" style="margin:0"><label>Latitude</label><input id="geoLat" type="number" step="0.000001" class="pg-input" required></div>
           <div class="pg-field" style="margin:0"><label>Longitude</label><input id="geoLng" type="number" step="0.000001" class="pg-input" required></div>
-          <div class="pg-field" style="margin:0"><label>Allowed Radius (Meters)</label><input id="geoRadius" type="number" min="50" max="50000" class="pg-input" required></div>
+          <div class="pg-field" style="margin:0"><label>Allowed Radius (20m – 100m MAX)</label><input id="geoRadius" type="number" min="20" max="100" value="100" class="pg-input" required>
+            <div style="display:flex;gap:5px;margin-top:5px">
+              <button type="button" class="hr-pill-btn" data-set-rad="25">25m</button>
+              <button type="button" class="hr-pill-btn" data-set-rad="50">50m</button>
+              <button type="button" class="hr-pill-btn" data-set-rad="100">100m (Max)</button>
+            </div>
+          </div>
           <div class="pg-field" style="margin:0;display:flex;flex-direction:column;justify-content:center;gap:6px">
             <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="geoEnabled"> Restrict Attendance to This Location</label>
             <label style="display:flex;gap:8px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="geoOutEnforce"> Also Enforce on Punch-Out</label>
@@ -357,9 +394,9 @@
     </div>
   </div>
 
-  <script src="./auth.js?v=20261227v25" defer></script>
-  <script src="./quick-nav.js?v=20261227v25" defer></script>
-  <script src="./page-common.js?v=20261227v25" defer></script>
+  <script src="./auth.js?v=20261228v26" defer></script>
+  <script src="./quick-nav.js?v=20261228v26" defer></script>
+  <script src="./page-common.js?v=20261228v26" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -432,6 +469,98 @@
     document.getElementById('hrQuickAddBtn').onclick = () => switchAdminTab('staff');
     document.getElementById('hrBellBtn').onclick = () => { switchAdminTab('dashboard'); document.getElementById('admNotifList')?.scrollIntoView({ behavior: 'smooth' }); };
 
+    function openEditEmpModal(emp) {
+      document.getElementById('hrModalTitle').textContent = `✏️ Edit Employee — ${emp.name}`;
+      document.getElementById('hrModalBody').innerHTML = `
+        <form id="hrEditEmpForm" class="emp-grid2" style="font-size:12.5px">
+          <div class="pg-field" style="margin:0"><label>Employee ID</label><input id="eeCode" class="pg-input" value="${esc(emp.empCode)}" required></div>
+          <div class="pg-field" style="margin:0"><label>Full Name</label><input id="eeName" class="pg-input" value="${esc(emp.name)}" required></div>
+          <div class="pg-field" style="margin:0"><label>Email</label><input id="eeEmail" type="email" class="pg-input" value="${esc(emp.email)}" required></div>
+          <div class="pg-field" style="margin:0"><label>Phone</label><input id="eePhone" class="pg-input" value="${esc(emp.phone || '')}"></div>
+          <div class="pg-field" style="margin:0"><label>Designation / Role</label><input id="eeRole" class="pg-input" value="${esc(emp.roleTitle || '')}"></div>
+          <div class="pg-field" style="margin:0"><label>Department</label><input id="eeDept" class="pg-input" value="${esc(emp.department || '')}"></div>
+          <div class="pg-field" style="margin:0"><label>Monthly Salary (₹)</label><input id="eeSal" type="number" class="pg-input" value="${Number(emp.monthlySalary || 0)}"></div>
+          <div class="pg-field" style="margin:0"><label>Work Hrs / Day</label><input id="eeHrs" type="number" step="0.5" class="pg-input" value="${Number(emp.dailyWorkHours || 9)}"></div>
+          <div class="pg-field" style="margin:0"><label>Paid Leaves / Month</label><input id="eeLv" type="number" class="pg-input" value="${Number(emp.paidLeavesPerMonth ?? 2)}"></div>
+          <div class="pg-field" style="margin:0"><label>Joined Date</label><input id="eeJoin" type="date" class="pg-input" value="${esc((emp.joinedDate || '2027-01-01').slice(0, 10))}"></div>
+          <div class="pg-field" style="margin:0;grid-column:1/-1"><label>Reset Password (leave blank to keep current)</label><input id="eePass" type="text" class="pg-input" placeholder="Optional new password (min 6 chars)"></div>
+          <label style="grid-column:1/-1;display:flex;gap:8px;align-items:center;cursor:pointer"><input id="eeActive" type="checkbox" ${emp.active !== false ? 'checked' : ''}> Active Employee Account</label>
+          <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap;margin-top:4px">
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Save All Changes</button>
+            <button type="button" class="pg-btn pg-btn-danger" id="eeDelBtn">🗑️ Delete Employee</button>
+          </div>
+          <div id="eeMsg" style="grid-column:1/-1;font-weight:700"></div>
+        </form>`;
+      document.getElementById('hrDetailModal').classList.add('open');
+      document.getElementById('hrEditEmpForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const body = {
+          empCode: eeCode.value.trim(), name: eeName.value.trim(), email: eeEmail.value.trim(), phone: eePhone.value.trim(),
+          roleTitle: eeRole.value.trim(), department: eeDept.value.trim(),
+          monthlySalary: Number(eeSal.value) || 0, dailyWorkHours: Number(eeHrs.value) || 9,
+          paidLeavesPerMonth: Number(eeLv.value) || 0, joinedDate: eeJoin.value, active: eeActive.checked
+        };
+        if (eePass.value.trim()) body.password = eePass.value.trim();
+        const r = await fetch(`${P.baseUrl()}/api/admin/employees/${emp.id}`, { method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify(body) });
+        const d = await r.json().catch(() => ({}));
+        eeMsg.style.color = r.ok ? '#4ade80' : '#f87171';
+        eeMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+        if (r.ok) { showToast('✅ Employee profile updated!'); loadAdminOverview(); loadAdminSheet(); setTimeout(() => document.getElementById('hrDetailModal').classList.remove('open'), 600); }
+      };
+      document.getElementById('eeDelBtn').onclick = async () => {
+        if (!confirm(`Delete ${emp.name} (${emp.empCode}) permanently?`)) return;
+        await fetch(`${P.baseUrl()}/api/admin/employees/${emp.id}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        showToast('🗑️ Employee deleted.');
+        document.getElementById('hrDetailModal').classList.remove('open');
+        loadAdminOverview(); loadAdminSheet();
+      };
+    }
+
+    function openEditAttModal(empId, empName, d) {
+      if (d.isSunday) return showToast('🔴 Sunday is a permanent Holiday — no logs printed on Sundays.');
+      document.getElementById('hrModalTitle').textContent = `✏️ Attendance — ${empName} (${d.date})`;
+      const inT = d.punchInAt ? d.punchInAt.slice(11, 16) : '';
+      const outT = d.punchOutAt ? d.punchOutAt.slice(11, 16) : '';
+      document.getElementById('hrModalBody').innerHTML = `
+        <form id="hrAttEditForm" class="emp-grid2" style="font-size:12.5px">
+          <div class="pg-field" style="margin:0;grid-column:1/-1"><label>Status</label>
+            <select id="eaStatus" class="pg-input">
+              ${['present', 'late', 'half_day', 'leave', 'holiday', 'absent'].map((st) => `<option value="${st}" ${d.status === st ? 'selected' : ''}>${st.replace('_', ' ').toUpperCase()}</option>`).join('')}
+            </select>
+          </div>
+          <div class="pg-field" style="margin:0"><label>Check-In Time</label><input id="eaIn" type="time" class="pg-input" value="${esc(inT)}"></div>
+          <div class="pg-field" style="margin:0"><label>Check-Out Time</label><input id="eaOut" type="time" class="pg-input" value="${esc(outT)}"></div>
+          <div class="pg-field" style="margin:0;grid-column:1/-1"><label>Notes</label><input id="eaNotes" class="pg-input" value="${esc(d.notes || '')}" placeholder="Optional note"></div>
+          <div style="grid-column:1/-1;display:flex;gap:8px;flex-wrap:wrap">
+            <button type="submit" class="pg-btn pg-btn-primary">💾 Save Attendance</button>
+            <button type="button" class="pg-btn pg-btn-danger" id="eaClearBtn">↺ Clear Entry</button>
+          </div>
+        </form>`;
+      document.getElementById('hrDetailModal').classList.add('open');
+      document.getElementById('hrAttEditForm').onsubmit = async (e) => {
+        e.preventDefault();
+        const r = await fetch(`${P.baseUrl()}/api/admin/employees/attendance/override`, {
+          method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+          body: JSON.stringify({
+            employeeId: empId, empDate: d.date, status: eaStatus.value,
+            punchInAt: eaIn.value ? `${d.date} ${eaIn.value} IST` : '',
+            punchOutAt: eaOut.value ? `${d.date} ${eaOut.value} IST` : '',
+            notes: eaNotes.value.trim() || 'Admin edited'
+          })
+        });
+        const j = await r.json().catch(() => ({}));
+        showToast(r.ok ? `✅ ${j.message}` : `❌ ${j.error || 'Error'}`);
+        document.getElementById('hrDetailModal').classList.remove('open');
+        loadAdminOverview(); loadAdminSheet();
+      };
+      document.getElementById('eaClearBtn').onclick = async () => {
+        await fetch(`${P.baseUrl()}/api/admin/employees/attendance?employeeId=${empId}&empDate=${d.date}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        showToast('↺ Cleared attendance entry.');
+        document.getElementById('hrDetailModal').classList.remove('open');
+        loadAdminOverview(); loadAdminSheet();
+      };
+    }
+
     function openEmpDetailModal(emp) {
       const t = emp.todayAttendance;
       const mapLink = (lat, lng) => (lat !== null && lat !== undefined && lng !== null && lng !== undefined) ? ` <a href="https://maps.google.com/?q=${lat},${lng}" target="_blank" rel="noopener" style="color:#38bdf8">Open Map ↗</a>` : '';
@@ -440,27 +569,48 @@
         <div style="display:grid;gap:8px;font-size:13px">
           <div><strong>Designation:</strong> ${esc(emp.roleTitle)} • ${esc(emp.department)}</div>
           <div><strong>Email / Phone:</strong> ${esc(emp.email)} • ${esc(emp.phone || '—')}</div>
-          <div><strong>Monthly Salary:</strong> ₹${Number(emp.monthlySalary || 0).toLocaleString('en-IN')} (${emp.paidLeavesPerMonth} paid leaves/mo)</div>
+          <div><strong>Joined:</strong> ${esc(emp.joinedDate || '2027-01-01')} • <strong>Status:</strong> ${emp.active !== false ? 'Active' : 'Inactive'}</div>
+          <div><strong>Monthly Salary:</strong> ₹${Number(emp.monthlySalary || 0).toLocaleString('en-IN')} (${emp.paidLeavesPerMonth} paid leaves/mo, ${emp.dailyWorkHours || 9}h/day)</div>
           <div><strong>Cash Balance in Hand:</strong> ₹${Number(emp.totalAdvances || 0).toLocaleString('en-IN')} − ₹${Number(emp.totalExpenses || 0).toLocaleString('en-IN')} = <strong style="color:#4ade80">₹${Number(emp.balanceInHand || 0).toLocaleString('en-IN')}</strong></div>
           <hr style="border-color:var(--pg-border)">
           <div><strong>Today Check-In:</strong> ${t?.punch_in_at ? `${esc(t.punch_in_at)}<br><small style="color:#38bdf8">${esc(t.punch_in_location)}</small>${mapLink(t.punch_in_lat, t.punch_in_lng)}` : 'Not punched in yet'}</div>
           <div><strong>Today Check-Out:</strong> ${t?.punch_out_at ? `${esc(t.punch_out_at)} (${(t.total_minutes / 60).toFixed(1)}h)<br><small style="color:#38bdf8">${esc(t.punch_out_location)}</small>${mapLink(t.punch_out_lat, t.punch_out_lng)}` : '—'}</div>
+          <div style="margin-top:8px"><button type="button" class="pg-btn pg-btn-primary" id="hrOpenEditFromDetailBtn">✏️ Edit Employee Profile &amp; Salary</button></div>
         </div>`;
       document.getElementById('hrDetailModal').classList.add('open');
+      document.getElementById('hrOpenEditFromDetailBtn').onclick = () => openEditEmpModal(emp);
     }
 
-    function renderCal(containerId, calendar) {
+    function calBadgeText(status) {
+      if (status === 'holiday') return 'HOLIDAY';
+      if (status === 'present') return 'PRESENT';
+      if (status === 'late') return 'LATE';
+      if (status === 'half_day') return 'HALF DAY';
+      if (status === 'leave') return 'LEAVE';
+      if (status === 'absent') return 'ABSENT';
+      if (status === 'pre_start') return '—';
+      return 'UPCOMING';
+    }
+
+    function renderCal(containerId, calendar, empId = null, empName = '', editable = false) {
       const box = document.getElementById(containerId);
       if (!box) return;
       const firstDow = calendar.length ? new Date(`${calendar[0].date}T00:00:00Z`).getUTCDay() : 0;
-      const blanks = Array(firstDow).fill('<div class="emp-day" style="opacity:.2"></div>').join('');
-      box.innerHTML = blanks + calendar.map((d) => `
-        <div class="emp-day ${esc(d.status)}">
-          <div style="display:flex;justify-content:space-between;font-weight:800"><span>${d.day} ${d.weekday}</span><span>${d.status === 'holiday' ? 'SUN' : esc(d.status.toUpperCase().slice(0, 4))}</span></div>
-          ${d.punchInAt ? `<div>🟢 ${esc(d.punchInAt.slice(11, 16))}</div>` : ''}
-          ${d.punchOutAt ? `<div>🔴 ${esc(d.punchOutAt.slice(11, 16))}</div>` : ''}
-          ${d.totalMinutes ? `<div style="font-weight:700">${(d.totalMinutes / 60).toFixed(1)}h</div>` : ''}
+      const blanks = Array(firstDow).fill('<div class="emp-day" style="opacity:.15;cursor:default"></div>').join('');
+      box.innerHTML = blanks + calendar.map((d, i) => `
+        <div class="emp-day ${esc(d.status)}" data-cidx="${i}" title="${d.isSunday ? 'Sunday Holiday' : (editable ? 'Click to edit attendance' : '')}">
+          <div class="emp-day-top"><span>${d.day}</span><span style="color:${d.isSunday ? '#fb7185' : 'var(--pg-muted)'}">${d.weekday}</span></div>
+          <span class="emp-day-badge">${calBadgeText(d.status)}</span>
+          ${(!d.isSunday && d.punchInAt) ? `<div class="emp-day-time">🟢 ${esc(d.punchInAt.slice(11, 16))}</div>` : ''}
+          ${(!d.isSunday && d.punchOutAt) ? `<div class="emp-day-time">🔴 ${esc(d.punchOutAt.slice(11, 16))}</div>` : ''}
+          ${(!d.isSunday && d.totalMinutes) ? `<div class="emp-day-time" style="font-weight:800">${(d.totalMinutes / 60).toFixed(1)}h</div>` : ''}
         </div>`).join('');
+      if (editable && empId) {
+        box.querySelectorAll('[data-cidx]').forEach((cell) => cell.onclick = () => {
+          const dayObj = calendar[Number(cell.dataset.cidx)];
+          if (dayObj) openEditAttModal(empId, empName, dayObj);
+        });
+      }
     }
 
     // ── Employee Self-Service ──
@@ -619,25 +769,28 @@
       const tbody = rows.map((s) => {
         const calMap = new Map((s.calendar || []).map((c) => [c.date, c]));
         const tds = days.map((dt, i) => {
-          const rec = calMap.get(dt) || { status: i === 6 ? 'holiday' : (dt < curDate ? 'absent' : 'upcoming') };
+          const isSun = i === 6;
+          const rec = isSun
+            ? { date: dt, isSunday: true, status: 'holiday' }
+            : (calMap.get(dt) || { date: dt, isSunday: false, status: dt < '2027-01-01' ? 'pre_start' : (dt < curDate ? 'absent' : 'upcoming') });
           if (lateOnly && !['late', 'absent', 'half_day'].includes(rec.status)) return `<td></td>`;
-          let label = rec.status === 'holiday' ? 'HOLIDAY (SUN)'
+          let label = isSun ? 'HOLIDAY'
             : rec.status === 'leave' ? 'TIME OFF ALL DAY'
+            : rec.status === 'pre_start' ? '—'
             : rec.punchInAt ? `${rec.punchInAt.slice(11, 16)}–${rec.punchOutAt ? rec.punchOutAt.slice(11, 16) : 'Active'}`
+            : rec.status === 'present' ? 'PRESENT'
+            : rec.status === 'late' ? 'LATE'
+            : rec.status === 'half_day' ? 'HALF DAY'
             : rec.status === 'absent' ? 'ABSENT' : '—';
-          return `<td><span class="sch-shift ${esc(rec.status)}" data-sch-emp="${s.employee.id}" data-sch-dt="${dt}" data-sch-st="${esc(rec.status)}">${esc(label)}${rec.punchInAt ? `<span class="sch-role-tag">${esc((s.employee.roleTitle || 'STAFF').slice(0, 10))}</span>` : ''}</span></td>`;
+          return `<td><span class="sch-shift ${esc(rec.status)}" data-sch-emp="${s.employee.id}" data-sch-name="${esc(s.employee.name)}" data-sch-dt="${dt}" data-sch-st="${esc(rec.status)}" data-sch-sun="${isSun ? '1' : '0'}">${esc(label)}${(!isSun && rec.punchInAt) ? `<span class="sch-role-tag">${esc((s.employee.roleTitle || 'STAFF').slice(0, 10))}</span>` : ''}</span></td>`;
         }).join('');
         return `<tr><td><div style="display:flex;align-items:center;gap:8px"><div class="hr-avatar" style="width:32px;height:32px;font-size:12px;margin:0">${esc(initials(s.employee.name))}</div><div><strong>${esc(s.employee.name)}</strong><br><small style="color:var(--pg-muted)">${s.totalHours}h • ${esc(s.employee.empCode)}</small></div></div></td>${tds}</tr>`;
       }).join('');
       document.getElementById('schGridBox').innerHTML = `<table class="sch-tbl">${thead}<tbody>${tbody || '<tr><td colspan="8" style="padding:18px;text-align:center">No employees yet.</td></tr>'}</tbody></table>`;
-      document.querySelectorAll('[data-sch-emp]').forEach((el) => el.onclick = async () => {
-        const next = prompt(`Override status for ${el.dataset.schDt}\n(present / late / half_day / leave / holiday / absent):`, el.dataset.schSt);
-        if (!next) return;
-        await fetch(`${P.baseUrl()}/api/admin/employees/attendance/override`, {
-          method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-          body: JSON.stringify({ employeeId: Number(el.dataset.schEmp), empDate: el.dataset.schDt, status: next.trim().toLowerCase() })
-        });
-        loadAdminSheet();
+      document.querySelectorAll('[data-sch-emp]').forEach((el) => el.onclick = () => {
+        const sheet = cachedSheets.find((x) => x.employee.id === Number(el.dataset.schEmp));
+        const dayObj = sheet?.calendar?.find((c) => c.date === el.dataset.schDt) || { date: el.dataset.schDt, isSunday: el.dataset.schSun === '1', status: el.dataset.schSt };
+        openEditAttModal(Number(el.dataset.schEmp), el.dataset.schName, dayObj);
       });
     }
 
@@ -668,13 +821,15 @@
       document.getElementById('admNotifList').innerHTML = (nd.notifications || []).slice(0, 8).map((n) => `<div style="padding:8px 11px;border-radius:10px;border:1px solid var(--pg-border);background:${n.is_read ? 'var(--pg-soft)' : 'rgba(2,132,199,.18)'};font-size:12px">${esc(n.message)} <span style="color:var(--pg-muted);font-size:10.5px">• ${esc(n.created_at)}</span></div>`).join('') || '<div style="font-size:12px;color:var(--pg-muted)">No notifications yet.</div>';
 
       document.getElementById('advEmpSel').innerHTML = cachedEmps.map((e) => `<option value="${e.id}">${esc(e.name)} (${esc(e.empCode)})</option>`).join('');
+      const baChecks = document.getElementById('baEmpChecks');
+      if (baChecks) {
+        baChecks.innerHTML = cachedEmps.map((e) => `<label style="display:inline-flex;gap:5px;align-items:center;padding:4px 9px;border-radius:999px;border:1px solid var(--pg-border);background:var(--pg-soft);cursor:pointer"><input type="checkbox" class="ba-emp-chk" value="${e.id}" checked> ${esc(e.name)} (${esc(e.empCode)})</label>`).join('') || '<span style="color:var(--pg-muted)">Add employees first.</span>';
+      }
       document.getElementById('admStaffTbl').innerHTML = `<table class="emp-tbl"><thead><tr><th>ID</th><th>Name / Contact</th><th>Role</th><th>Base Salary</th><th>Adv − Exp = Left</th><th>Action</th></tr></thead><tbody>` +
-        cachedEmps.map((e) => `<tr><td><strong>${esc(e.empCode)}</strong></td><td>${esc(e.name)}<br><small>${esc(e.email)} • ${esc(e.phone)}</small></td><td>${esc(e.roleTitle)}</td><td>₹${e.monthlySalary.toLocaleString('en-IN')}</td><td>₹${e.totalAdvances} − ₹${e.totalExpenses} = <strong>₹${e.balanceInHand}</strong></td><td><button type="button" class="pg-btn pg-btn-ghost" data-edit-sal="${e.id}" data-cur="${e.monthlySalary}" style="padding:4px 8px;font-size:11px">✏️ Salary</button></td></tr>`).join('') + '</tbody></table>';
-      document.querySelectorAll('[data-edit-sal]').forEach((b) => b.onclick = async () => {
-        const next = prompt('New Monthly Salary (₹):', b.dataset.cur);
-        if (next === null) return;
-        await fetch(`${P.baseUrl()}/api/admin/employees/${b.dataset.editSal}`, { method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ monthlySalary: Number(next) || 0 }) });
-        loadAdminOverview(); loadAdminSheet();
+        cachedEmps.map((e) => `<tr><td><strong>${esc(e.empCode)}</strong></td><td>${esc(e.name)}<br><small>${esc(e.email)} • ${esc(e.phone)}</small></td><td>${esc(e.roleTitle)}</td><td>₹${e.monthlySalary.toLocaleString('en-IN')}</td><td>₹${e.totalAdvances} − ₹${e.totalExpenses} = <strong>₹${e.balanceInHand}</strong></td><td><button type="button" class="pg-btn pg-btn-primary" data-edit-emp="${e.id}" style="padding:4px 10px;font-size:11px">✏️ Edit Profile</button></td></tr>`).join('') + '</tbody></table>';
+      document.querySelectorAll('[data-edit-emp]').forEach((b) => b.onclick = () => {
+        const hit = cachedEmps.find((x) => x.id === Number(b.dataset.editEmp));
+        if (hit) openEditEmpModal(hit);
       });
       renderCardsAndTable();
     }
@@ -685,15 +840,15 @@
       const d = await r.json().catch(() => ({}));
       cachedSheets = d.sheets || [];
       renderSchedulerGrid();
-      document.getElementById('admSheetOut').innerHTML = cachedSheets.map((s) => `
+      document.getElementById('admSheetOut').innerHTML = `<div style="font-size:11.5px;color:var(--pg-muted);margin-bottom:8px">📅 Attendance calculation starts from <strong>1st January 2027</strong>. Sundays always display <strong>HOLIDAY</strong> (no logs printed). Tap any Mon–Sat cell to edit!</div>` + (cachedSheets.map((s) => `
         <div class="pg-card" style="margin-bottom:12px">
           <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:8px">
             <div><strong>${esc(s.employee.name)} (${esc(s.employee.empCode)})</strong> — ${esc(s.employee.roleTitle)}</div>
             <div style="font-size:12px">Present: <strong>${s.presentDays}</strong> • Late: <strong>${s.lateDays}</strong> • Half: <strong>${s.halfDays}</strong> • Leaves: <strong>${s.leaveDays}</strong> • Sundays (Holiday): <strong>${s.sundays}</strong> • Base: ₹${s.baseSalary.toLocaleString('en-IN')} • Deduction: ₹${s.deduction.toLocaleString('en-IN')} • <strong style="color:#4ade80">Net Pay: ₹${s.netSalary.toLocaleString('en-IN')}</strong></div>
           </div>
           <div class="emp-cal" id="cal_${s.employee.id}"></div>
-        </div>`).join('') || '<div style="color:var(--pg-muted)">No employees yet.</div>';
-      cachedSheets.forEach((s) => renderCal(`cal_${s.employee.id}`, s.calendar || []));
+        </div>`).join('') || '<div style="color:var(--pg-muted)">No employees yet.</div>');
+      cachedSheets.forEach((s) => renderCal(`cal_${s.employee.id}`, s.calendar || [], s.employee.id, s.employee.name, true));
     }
 
     async function loadAdminMonitor() {
@@ -747,11 +902,43 @@
       }
     };
 
+    document.getElementById('bulkEmpBtn')?.addEventListener('click', async () => {
+      const txt = document.getElementById('bulkEmpCsv').value.trim();
+      const msg = document.getElementById('bulkEmpMsg');
+      if (!txt) { msg.style.color = '#f87171'; msg.textContent = 'Paste CSV rows first.'; return; }
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/bulk`, { method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }), body: JSON.stringify({ csvText: txt }) });
+      const d = await r.json().catch(() => ({}));
+      msg.style.color = r.ok ? '#4ade80' : '#f87171';
+      msg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      if (r.ok) { loadAdminOverview(); loadAdminSheet(); }
+    });
+
+    document.getElementById('baApplyBtn')?.addEventListener('click', async () => {
+      const ids = Array.from(document.querySelectorAll('.ba-emp-chk:checked')).map((c) => Number(c.value));
+      const msg = document.getElementById('baMsg');
+      if (!ids.length) { msg.style.color = '#f87171'; msg.textContent = 'Select at least 1 employee.'; return; }
+      const r = await fetch(`${P.baseUrl()}/api/admin/employees/attendance/bulk`, {
+        method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ employeeIds: ids, fromDate: baFrom.value, toDate: baTo.value, status: baStatus.value, checkIn: baIn.value, checkOut: baOut.value })
+      });
+      const d = await r.json().catch(() => ({}));
+      msg.style.color = r.ok ? '#4ade80' : '#f87171';
+      msg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      if (r.ok) { loadAdminOverview(); loadAdminSheet(); }
+    });
+
+    document.querySelectorAll('[data-set-rad]').forEach((b) => b.onclick = () => {
+      geoRadius.value = b.dataset.setRad;
+      showToast(`📏 Radius set to ${b.dataset.setRad}m — click Save Geofence!`);
+    });
+
     document.getElementById('geoForm').onsubmit = async (e) => {
       e.preventDefault();
+      const rad = Math.min(100, Math.max(20, Number(geoRadius.value) || 100));
+      geoRadius.value = rad;
       const r = await fetch(`${P.baseUrl()}/api/admin/employees/geofence`, {
         method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ locationName: geoName.value, lat: Number(geoLat.value), lng: Number(geoLng.value), radiusMeters: Number(geoRadius.value), enabled: geoEnabled.checked, enforcePunchOut: geoOutEnforce.checked })
+        body: JSON.stringify({ locationName: geoName.value, lat: Number(geoLat.value), lng: Number(geoLng.value), radiusMeters: rad, enabled: geoEnabled.checked, enforcePunchOut: geoOutEnforce.checked })
       });
       const d = await r.json().catch(() => ({}));
       geoMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
@@ -765,8 +952,8 @@
     };
     document.getElementById('geoPresetNpBtn').onclick = () => {
       geoName.value = 'Nehru Place Office, New Delhi (208 Raja House)';
-      geoLat.value = '28.549400'; geoLng.value = '77.251900'; geoRadius.value = '600';
-      showToast('🏢 Nehru Place preset filled — click Save Geofence!');
+      geoLat.value = '28.549400'; geoLng.value = '77.251900'; geoRadius.value = '100';
+      showToast('🏢 Nehru Place (100m max) preset filled — click Save Geofence!');
     };
 
     document.getElementById('admAdvForm').onsubmit = async (e) => {

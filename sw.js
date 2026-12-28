@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ap-enterprises-v20261227v25';
+const CACHE_NAME = 'ap-enterprises-v20261228v26';
 const APP_SHELL = [
   '/',
   '/index.html',

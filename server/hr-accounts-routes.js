@@ -10,7 +10,7 @@ const DEFAULT_GEOFENCE = {
   locationName: 'Nehru Place Office, New Delhi (208 Raja House)',
   lat: 28.5494,
   lng: 77.2519,
-  radiusMeters: 600,
+  radiusMeters: 100,
   enforcePunchOut: true
 };
 
@@ -46,7 +46,7 @@ function getGeofence(getStore) {
     locationName: String(saved.locationName || DEFAULT_GEOFENCE.locationName).slice(0, 140),
     lat: Number.isFinite(Number(saved.lat)) ? Number(saved.lat) : DEFAULT_GEOFENCE.lat,
     lng: Number.isFinite(Number(saved.lng)) ? Number(saved.lng) : DEFAULT_GEOFENCE.lng,
-    radiusMeters: Math.max(50, Math.min(50000, Number(saved.radiusMeters) || DEFAULT_GEOFENCE.radiusMeters)),
+    radiusMeters: Math.max(20, Math.min(100, Number(saved.radiusMeters) || DEFAULT_GEOFENCE.radiusMeters)),
     enforcePunchOut: saved.enforcePunchOut !== false
   };
 }
@@ -190,7 +190,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       locationName: String(body.locationName || DEFAULT_GEOFENCE.locationName).trim().slice(0, 140),
       lat: Math.round(lat * 1000000) / 1000000,
       lng: Math.round(lng * 1000000) / 1000000,
-      radiusMeters: Math.max(50, Math.min(50000, Math.round(Number(body.radiusMeters) || 600))),
+      radiusMeters: Math.max(20, Math.min(100, Math.round(Number(body.radiusMeters) || 100))),
       enforcePunchOut: body.enforcePunchOut !== false
     };
     if (typeof setStore === 'function') setStore('attendance_geofence', next);
@@ -507,26 +507,92 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       if (!existing) return sendJson(res, 404, { error: 'Employee not found.' });
       const body = await readJsonBody(req);
       const nextHash = body.password && String(body.password).length >= 6 ? hashPassword(String(body.password)) : existing.password_hash;
-      db.prepare(`
-        UPDATE employees
-        SET name = ?, phone = ?, role_title = ?, department = ?, monthly_salary = ?, daily_work_hours = ?, paid_leaves_per_month = ?, active = ?, password_hash = ?
-        WHERE id = ?
-      `).run(
-        String(body.name || existing.name).slice(0, 100),
-        String(body.phone !== undefined ? body.phone : existing.phone).slice(0, 20),
-        String(body.roleTitle !== undefined ? body.roleTitle : existing.role_title).slice(0, 60),
-        String(body.department !== undefined ? body.department : existing.department).slice(0, 60),
-        body.monthlySalary !== undefined ? Math.max(0, Number(body.monthlySalary)) : existing.monthly_salary,
-        body.dailyWorkHours !== undefined ? Math.max(1, Number(body.dailyWorkHours)) : existing.daily_work_hours,
-        body.paidLeavesPerMonth !== undefined ? Math.max(0, Number(body.paidLeavesPerMonth)) : existing.paid_leaves_per_month,
-        body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
-        nextHash, id
-      );
-      return sendJson(res, 200, { ok: true, message: 'Employee profile & salary updated!' });
+      const nextCode = body.empCode !== undefined && String(body.empCode).trim()
+        ? String(body.empCode).trim().toUpperCase().slice(0, 24)
+        : existing.emp_code;
+      const nextEmail = body.email !== undefined && String(body.email).trim()
+        ? String(body.email).trim().toLowerCase()
+        : existing.email;
+      const nextJoined = body.joinedDate !== undefined && /^\d{4}-\d{2}-\d{2}$/.test(String(body.joinedDate))
+        ? String(body.joinedDate)
+        : existing.joined_date;
+      try {
+        db.prepare(`
+          UPDATE employees
+          SET emp_code = ?, name = ?, email = ?, phone = ?, role_title = ?, department = ?, monthly_salary = ?, daily_work_hours = ?, paid_leaves_per_month = ?, joined_date = ?, active = ?, password_hash = ?
+          WHERE id = ?
+        `).run(
+          nextCode,
+          String(body.name || existing.name).trim().slice(0, 100),
+          nextEmail,
+          String(body.phone !== undefined ? body.phone : existing.phone).slice(0, 20),
+          String(body.roleTitle !== undefined ? body.roleTitle : existing.role_title).slice(0, 60),
+          String(body.department !== undefined ? body.department : existing.department).slice(0, 60),
+          body.monthlySalary !== undefined ? Math.max(0, Number(body.monthlySalary)) : existing.monthly_salary,
+          body.dailyWorkHours !== undefined ? Math.max(1, Number(body.dailyWorkHours)) : existing.daily_work_hours,
+          body.paidLeavesPerMonth !== undefined ? Math.max(0, Number(body.paidLeavesPerMonth)) : existing.paid_leaves_per_month,
+          nextJoined,
+          body.active !== undefined ? (body.active ? 1 : 0) : existing.active,
+          nextHash, id
+        );
+      } catch (err) {
+        return sendJson(res, 409, { error: /UNIQUE/i.test(err.message) ? 'Email or Employee ID already in use.' : err.message });
+      }
+      const updated = db.prepare('SELECT * FROM employees WHERE id = ?').get(id);
+      return sendJson(res, 200, { ok: true, employee: sanitizeEmployee(updated, true), message: 'Employee profile, salary & settings updated!' });
     }
     if (m === 'DELETE' && empIdMatch) {
       db.prepare('DELETE FROM employees WHERE id = ?').run(Number(empIdMatch[1]));
       return sendJson(res, 200, { ok: true, message: 'Employee removed.' });
+    }
+
+    // ── Bulk Add Employees (CSV / JSON array) ──
+    if (m === 'POST' && p === '/api/admin/employees/bulk') {
+      const body = await readJsonBody(req);
+      let rows = Array.isArray(body.rows) ? body.rows : [];
+      if (!rows.length && body.csvText) {
+        rows = parseDelimitedText(String(body.csvText));
+      }
+      if (!rows.length) return sendJson(res, 400, { error: 'Provide employee rows or CSV text.' });
+      const createdList = [];
+      const skippedList = [];
+      for (const raw of rows.slice(0, 200)) {
+        const pick = (...keys) => {
+          for (const k of keys) {
+            if (raw[k] !== undefined && String(raw[k]).trim() !== '') return String(raw[k]).trim();
+          }
+          return '';
+        };
+        const name = pick('name', 'fullname', 'empname', 'employee');
+        const email = pick('email', 'mail', 'emailid', 'gmail').toLowerCase();
+        if (!name || !email) { skippedList.push({ name: name || '?', email, reason: 'Missing name or email' }); continue; }
+        const code = (pick('empcode', 'code', 'id', 'empid') || generateEmpCode(db)).toUpperCase().slice(0, 24);
+        const pw = pick('password', 'pass') || generateTempPassword();
+        try {
+          db.prepare(`
+            INSERT INTO employees (emp_code, name, phone, email, password_hash, role_title, department, monthly_salary, paid_leaves_per_month, joined_date)
+            VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+          `).run(
+            code, name.slice(0, 100), pick('phone', 'mobile', 'contact').slice(0, 20), email,
+            hashPassword(pw), pick('roletitle', 'role', 'designation') || 'Technician',
+            pick('department', 'dept') || 'Service Lab',
+            Math.max(0, Number(pick('monthlysalary', 'salary')) || 0),
+            Math.max(0, Number(pick('paidleavespermonth', 'paidleaves', 'leaves')) || 2),
+            pick('joineddate', 'joined') || '2027-01-01'
+          );
+          createdList.push({ empCode: code, name, email, password: pw });
+        } catch (err) {
+          skippedList.push({ name, email, reason: /UNIQUE/i.test(err.message) ? 'Duplicate email/code' : err.message });
+        }
+      }
+      return sendJson(res, 201, {
+        ok: true,
+        createdCount: createdList.length,
+        skippedCount: skippedList.length,
+        created: createdList,
+        skipped: skippedList,
+        message: `Bulk import complete: ${createdList.length} employee(s) added, ${skippedList.length} skipped.`
+      });
     }
 
     if (m === 'GET' && p === '/api/admin/employees/attendance') {
@@ -542,7 +608,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
         const advances = db.prepare('SELECT * FROM employee_advances WHERE employee_id = ?').all(e.id);
         return { employee: sanitizeEmployee(e, true), ...buildSalarySummary(e, month, attRows, leaves, expenses, advances) };
       });
-      return sendJson(res, 200, { ok: true, month, sheets });
+      return sendJson(res, 200, { ok: true, month, startDate: '2027-01-01', sheets });
     }
 
     if (m === 'POST' && p === '/api/admin/employees/attendance/override') {
@@ -551,7 +617,40 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       const empDate = String(body.empDate || '').slice(0, 10);
       const status = String(body.status || 'present');
       if (!empId || !/^\d{4}-\d{2}-\d{2}$/.test(empDate)) return sendJson(res, 400, { error: 'Employee and valid date required.' });
+      const dow = new Date(`${empDate}T00:00:00Z`).getUTCDay();
+      if (dow === 0) {
+        return sendJson(res, 400, { error: 'Sunday is a permanent Holiday — no attendance log is stored on Sundays.' });
+      }
+      const inVal = body.punchInAt ? String(body.punchInAt).trim().slice(0, 40) : '';
+      const outVal = body.punchOutAt ? String(body.punchOutAt).trim().slice(0, 40) : '';
+      const totalMins = (inVal && outVal) ? calcMinutesBetween(inVal, outVal) : Number(body.totalMinutes || 0);
       db.prepare(`
+        INSERT INTO employee_attendance (employee_id, emp_date, punch_in_at, punch_out_at, status, total_minutes, notes)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
+        ON CONFLICT(employee_id, emp_date) DO UPDATE SET
+          punch_in_at = CASE WHEN ? != '' THEN excluded.punch_in_at ELSE employee_attendance.punch_in_at END,
+          punch_out_at = CASE WHEN ? != '' THEN excluded.punch_out_at ELSE employee_attendance.punch_out_at END,
+          status = excluded.status,
+          total_minutes = CASE WHEN excluded.total_minutes > 0 THEN excluded.total_minutes ELSE employee_attendance.total_minutes END,
+          notes = excluded.notes
+      `).run(empId, empDate, inVal, outVal, status, totalMins, String(body.notes || 'Admin edited').slice(0, 200), inVal, outVal);
+      return sendJson(res, 200, { ok: true, message: `Attendance updated for ${empDate} (${status}).` });
+    }
+
+    if (m === 'DELETE' && p === '/api/admin/employees/attendance') {
+      const empId = Number(url.searchParams.get('employeeId') || 0);
+      const empDate = String(url.searchParams.get('empDate') || '').slice(0, 10);
+      if (!empId || !/^\d{4}-\d{2}-\d{2}$/.test(empDate)) return sendJson(res, 400, { error: 'employeeId and empDate required.' });
+      db.prepare('DELETE FROM employee_attendance WHERE employee_id = ? AND emp_date = ?').run(empId, empDate);
+      return sendJson(res, 200, { ok: true, message: `Cleared attendance entry for ${empDate}.` });
+    }
+
+    // ── Bulk Mark Attendance (Date Range or CSV) — Auto-skips Sundays as Holiday! ──
+    if (m === 'POST' && p === '/api/admin/employees/attendance/bulk') {
+      const body = await readJsonBody(req);
+      let applied = 0;
+      let skippedSundays = 0;
+      const upsert = db.prepare(`
         INSERT INTO employee_attendance (employee_id, emp_date, punch_in_at, punch_out_at, status, notes)
         VALUES (?, ?, ?, ?, ?, ?)
         ON CONFLICT(employee_id, emp_date) DO UPDATE SET
@@ -559,8 +658,39 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
           punch_out_at = COALESCE(NULLIF(excluded.punch_out_at,''), employee_attendance.punch_out_at),
           status = excluded.status,
           notes = excluded.notes
-      `).run(empId, empDate, String(body.punchInAt || ''), String(body.punchOutAt || ''), status, String(body.notes || 'Admin updated').slice(0, 200));
-      return sendJson(res, 200, { ok: true, message: `Attendance updated for ${empDate} (${status}).` });
+      `);
+
+      if (body.fromDate && body.toDate && Array.isArray(body.employeeIds) && body.employeeIds.length) {
+        const status = ['present', 'late', 'half_day', 'leave', 'absent', 'holiday'].includes(body.status) ? body.status : 'present';
+        const s = new Date(`${String(body.fromDate).slice(0, 10)}T00:00:00Z`);
+        const e = new Date(`${String(body.toDate).slice(0, 10)}T00:00:00Z`);
+        for (let d = new Date(s); d <= e && applied < 2000; d.setUTCDate(d.getUTCDate() + 1)) {
+          const ds = d.toISOString().slice(0, 10);
+          if (d.getUTCDay() === 0) { skippedSundays++; continue; }
+          const inStr = body.checkIn ? `${ds} ${body.checkIn} IST` : '';
+          const outStr = body.checkOut ? `${ds} ${body.checkOut} IST` : '';
+          for (const eid of body.employeeIds) {
+            upsert.run(Number(eid), ds, inStr, outStr, status, String(body.notes || 'Bulk entry').slice(0, 200));
+            applied++;
+          }
+        }
+      } else if (body.csvText) {
+        const lines = String(body.csvText).split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+        for (const line of lines.slice(0, 500)) {
+          const [codeRaw, dateRaw, statusRaw, inRaw, outRaw] = line.split(',').map((x) => (x || '').trim());
+          if (!codeRaw || !/^\d{4}-\d{2}-\d{2}$/.test(dateRaw || '')) continue;
+          const d = new Date(`${dateRaw}T00:00:00Z`);
+          if (d.getUTCDay() === 0) { skippedSundays++; continue; }
+          const emp = db.prepare('SELECT id FROM employees WHERE lower(emp_code) = ? OR lower(email) = ?').get(codeRaw.toLowerCase(), codeRaw.toLowerCase());
+          if (!emp) continue;
+          const st = ['present', 'late', 'half_day', 'leave', 'absent', 'holiday'].includes((statusRaw || '').toLowerCase()) ? statusRaw.toLowerCase() : 'present';
+          upsert.run(emp.id, dateRaw, inRaw ? `${dateRaw} ${inRaw} IST` : '', outRaw ? `${dateRaw} ${outRaw} IST` : '', st, 'Bulk CSV import');
+          applied++;
+        }
+      } else {
+        return sendJson(res, 400, { error: 'Provide employeeIds + fromDate/toDate or csvText.' });
+      }
+      return sendJson(res, 200, { ok: true, applied, skippedSundays, message: `Bulk attendance applied to ${applied} entry(ies) (${skippedSundays} Sunday(s) kept as Holiday).` });
     }
 
     if (m === 'GET' && p === '/api/admin/employees/leaves') {

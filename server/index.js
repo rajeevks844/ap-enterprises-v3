@@ -24,6 +24,8 @@ const { buildCsv, parseDelimitedText, parseXlsxBuffer, normalizeClientRow } = re
 const { FESTIVAL_MODES, getUpcomingFestivals, detectActiveFestivalTheme } = require('./festivals');
 const netTools = require('./network-tools');
 const { handleHrAccountsRoutes } = require('./hr-accounts-routes');
+const { createBackupManager } = require('./db-backup');
+const backupManager = createBackupManager({ db, dataDir: config.dataDir, getStore, setStore });
 const {
   encryptSecret,
   decryptSecret,
@@ -907,6 +909,62 @@ async function handleApi(req, res, urlObj) {
       'Cache-Control': 'no-store'
     });
     return res.end(JSON.stringify(dump, null, 2));
+  }
+
+  // ── AUTOMATED SCHEDULED SQLITE HOT BACKUPS (WAL-safe .sqlite.gz) ──
+  if (m === 'GET' && p === '/api/admin/db/backups') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'db_access')) {
+      return sendJson(res, 403, { error: 'DB access permission required.' });
+    }
+    return sendJson(res, 200, { ok: true, ...backupManager.getStatus() });
+  }
+  if (m === 'POST' && p === '/api/admin/db/backups/run') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin required to trigger backup.' });
+    }
+    try {
+      const result = backupManager.runBackupNow('manual');
+      logSecurityEvent(db, { event: 'db_backup_created', actorId: auth.adminId || auth.sub, actorType: 'admin', ip, userAgent: uaOf(req), detail: `Created ${result.filename} (${result.sizeKb} KB)` });
+      return sendJson(res, 201, { ok: true, backup: result, ...backupManager.getStatus(), message: `Backup created: ${result.filename} (${result.sizeKb} KB)` });
+    } catch (err) {
+      return sendJson(res, 500, { error: 'Backup failed: ' + err.message });
+    }
+  }
+  if (m === 'PUT' && p === '/api/admin/db/backups/config') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin required to configure backup scheduler.' });
+    }
+    const body = await readJsonBody(req);
+    const next = backupManager.updateConfig(body);
+    return sendJson(res, 200, { ok: true, config: next, message: `Backup scheduler updated (${next.enabled ? `every ${next.intervalHours}h, keep ${next.retentionCount}` : 'paused'}).` });
+  }
+  const bkDlMatch = p.match(/^\/api\/admin\/db\/backups\/([^/]+)\/download$/);
+  if (m === 'GET' && bkDlMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin required to download backup.' });
+    }
+    const hit = backupManager.getBackupFilePath(decodeURIComponent(bkDlMatch[1]));
+    if (!hit) return sendJson(res, 404, { error: 'Backup file not found.' });
+    res.writeHead(200, {
+      'Content-Type': 'application/gzip',
+      'Content-Disposition': `attachment; filename="${hit.filename}"`,
+      'Cache-Control': 'no-store'
+    });
+    return fs.createReadStream(hit.fullPath).pipe(res);
+  }
+  const bkDelMatch = p.match(/^\/api\/admin\/db\/backups\/([^/]+)$/);
+  if (m === 'DELETE' && bkDelMatch) {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin' || auth.role !== 'superadmin') {
+      return sendJson(res, 403, { error: 'Super Admin required to delete backup.' });
+    }
+    const ok = backupManager.deleteBackup(decodeURIComponent(bkDelMatch[1]));
+    if (!ok) return sendJson(res, 404, { error: 'Backup file not found.' });
+    return sendJson(res, 200, { ok: true, message: 'Backup deleted.' });
   }
 
   // ── DOMAIN MAIL & CUSTOM MAILBOX HUB (e.g. info@yourdomain.tech) ──
@@ -4528,6 +4586,7 @@ async function start() {
     console.log(`[server] Mode: ${config.nodeEnv} | Demo OTP: ${config.allowDemoOtp}`);
     setTimeout(runFestivalReminderCheck, 15_000).unref();
     setInterval(runFestivalReminderCheck, 12 * 60 * 60 * 1000).unref();
+    backupManager.startScheduler();
   });
 }
 

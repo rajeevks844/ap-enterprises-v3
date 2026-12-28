@@ -42,6 +42,29 @@
 
     <div id="dbApp" style="display:none">
       <div class="pg-card" style="margin-bottom:14px">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <div>
+            <h3 style="margin:0">⏰ Automated DB Backup Scheduler (Hot SQLite WAL + Gzip)</h3>
+            <p id="bkSchedMeta" style="margin:3px 0 0;font-size:12px;color:var(--pg-muted)">Loading scheduler status…</p>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+            <label style="font-size:12px;display:flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="bkEnabledChk" checked> Auto</label>
+            <select id="bkIntervalSel" class="pg-input" style="max-width:130px;padding:6px 8px">
+              <option value="1">Every 1 hr</option>
+              <option value="6" selected>Every 6 hrs</option>
+              <option value="12">Every 12 hrs</option>
+              <option value="24">Every 24 hrs</option>
+            </select>
+            <input type="number" id="bkKeepInp" min="3" max="100" value="20" class="pg-input" style="max-width:90px;padding:6px 8px" title="Keep latest N backups">
+            <button type="button" class="pg-btn pg-btn-ghost" id="bkSaveCfgBtn">Save Schedule</button>
+            <button type="button" class="pg-btn pg-btn-primary" id="bkRunNowBtn">💾 Backup Now</button>
+          </div>
+        </div>
+        <div id="bkMsg" style="font-size:12px;font-weight:700;margin-bottom:8px"></div>
+        <div class="db-wrap" style="max-height:220px"><table class="db-table" id="bkListTbl"></table></div>
+      </div>
+
+      <div class="pg-card" style="margin-bottom:14px">
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;flex-wrap:wrap;gap:8px">
           <h3 style="margin:0">📊 Database Tables (<span id="dbTotalRows">0</span> total rows)</h3>
           <span style="font-size:12px;color:#22c55e;font-weight:800">🔒 Read-only safe inspector • All reads logged</span>
@@ -53,15 +76,62 @@
     </div>
   </main>
 
-  <script src="./auth.js?v=20261227v25" defer></script>
-  <script src="./quick-nav.js?v=20261227v25" defer></script>
+  <script src="./auth.js?v=20261228v26" defer></script>
+  <script src="./quick-nav.js?v=20261228v26" defer></script>
   <script src="./tech-fx.js?v=20261226v19" defer></script>
-  <script src="./page-common.js?v=20261227v25" defer></script>
+  <script src="./page-common.js?v=20261228v26" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
     P.renderNav('db-console.html');
     const esc = P.esc;
+
+    async function loadBackups() {
+      const r = await fetch(`${P.baseUrl()}/api/admin/db/backups`, { credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) return;
+      const cfg = d.config || {};
+      document.getElementById('bkEnabledChk').checked = cfg.enabled !== false;
+      document.getElementById('bkIntervalSel').value = String(cfg.intervalHours || 6);
+      document.getElementById('bkKeepInp').value = cfg.retentionCount || 20;
+      document.getElementById('bkSchedMeta').textContent = `${cfg.enabled ? `Active • Every ${cfg.intervalHours}h • Keeps latest ${cfg.retentionCount}` : 'Paused'} | Last Backup: ${d.lastRunAt ? new Date(d.lastRunAt).toLocaleString() : 'Pending'} | Stored: ${(d.backups || []).length} snapshot(s)`;
+      const tbl = document.getElementById('bkListTbl');
+      tbl.innerHTML = '<thead><tr><th>Snapshot File</th><th>Size</th><th>Created</th><th>Actions</th></tr></thead><tbody>' +
+        ((d.backups || []).map((b) => `<tr><td>${esc(b.filename)}</td><td>${b.sizeKb} KB</td><td>${esc(b.createdAt.replace('T', ' ').slice(0, 19))}</td>
+          <td><button type="button" class="pg-btn pg-btn-ghost" data-bk-dl="${esc(b.filename)}" style="padding:3px 8px;font-size:11px">⬇️ Download</button>
+          <button type="button" class="pg-btn pg-btn-danger" data-bk-del="${esc(b.filename)}" style="padding:3px 8px;font-size:11px">🗑️</button></td></tr>`).join('') || '<tr><td colspan="4">No scheduled backups yet — click Backup Now!</td></tr>') + '</tbody>';
+      tbl.querySelectorAll('[data-bk-dl]').forEach((btn) => btn.onclick = async () => {
+        const res = await fetch(`${P.baseUrl()}/api/admin/db/backups/${encodeURIComponent(btn.dataset.bkDl)}/download`, { credentials: 'include', headers: P.headers() });
+        if (!res.ok) return alert('Download failed');
+        const blob = await res.blob();
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob); a.download = btn.dataset.bkDl; a.click();
+      });
+      tbl.querySelectorAll('[data-bk-del]').forEach((btn) => btn.onclick = async () => {
+        if (!confirm('Delete backup ' + btn.dataset.bkDel + '?')) return;
+        await fetch(`${P.baseUrl()}/api/admin/db/backups/${encodeURIComponent(btn.dataset.bkDel)}`, { method: 'DELETE', credentials: 'include', headers: P.headers() });
+        loadBackups();
+      });
+    }
+
+    document.getElementById('bkSaveCfgBtn').onclick = async () => {
+      const r = await fetch(`${P.baseUrl()}/api/admin/db/backups/config`, {
+        method: 'PUT', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ enabled: bkEnabledChk.checked, intervalHours: Number(bkIntervalSel.value), retentionCount: Number(bkKeepInp.value) })
+      });
+      const d = await r.json().catch(() => ({}));
+      bkMsg.style.color = r.ok ? '#4ade80' : '#ef4444';
+      bkMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Error');
+      loadBackups();
+    };
+    document.getElementById('bkRunNowBtn').onclick = async () => {
+      bkMsg.style.color = '#38bdf8'; bkMsg.textContent = 'Creating hot SQLite snapshot…';
+      const r = await fetch(`${P.baseUrl()}/api/admin/db/backups/run`, { method: 'POST', credentials: 'include', headers: P.headers() });
+      const d = await r.json().catch(() => ({}));
+      bkMsg.style.color = r.ok ? '#4ade80' : '#ef4444';
+      bkMsg.textContent = r.ok ? '✅ ' + d.message : '❌ ' + (d.error || 'Failed');
+      loadBackups();
+    };
 
     async function loadTable(name) {
       document.querySelectorAll('.db-pill').forEach((b) => b.classList.toggle('active', b.dataset.tbl === name));
@@ -92,6 +162,7 @@
       ).join('');
       document.querySelectorAll('.db-pill').forEach((b) => b.onclick = () => loadTable(b.dataset.tbl));
       if (d.tables[0]) loadTable(d.tables[0].name);
+      loadBackups();
     }
 
     document.getElementById('dbBackupBtn').addEventListener('click', async () => {
