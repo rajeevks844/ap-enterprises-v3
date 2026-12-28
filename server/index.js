@@ -1655,13 +1655,49 @@ async function handleApi(req, res, urlObj) {
     }
   }
 
+  if (m === 'GET' && (p === '/api/admin/network/bridge/ap-lan-scanner.js' || p === '/api/admin/network/bridge/start-ap-scanner.bat')) {
+    const file = path.basename(p);
+    const fullPath = path.join(config.rootDir, 'downloads', file);
+    if (!fs.existsSync(fullPath)) return sendJson(res, 404, { error: 'Bridge file not found.' });
+    const data = fs.readFileSync(fullPath);
+    res.writeHead(200, {
+      'Content-Type': file.endsWith('.js') ? 'application/javascript; charset=utf-8' : 'application/octet-stream',
+      'Content-Disposition': `attachment; filename="${file}"`,
+      'Cache-Control': 'no-store'
+    });
+    res.end(data);
+    return;
+  }
+
   if (m === 'POST' && p === '/api/admin/network/onvif-discover') {
     const auth = getAuthPayload(req);
     if (!auth || auth.type !== 'admin' || !hasAdminPerm(auth, 'ip_scanner')) {
       return sendJson(res, 403, { error: 'Admin-only ONVIF discovery permission required.' });
     }
-    const devices = await netTools.discoverOnvif(2200);
-    return sendJson(res, 200, { ok: true, devices, note: devices.length ? `Found ${devices.length} ONVIF device(s) on server LAN.` : 'No ONVIF cameras responded on the server multicast LAN. If your camera is on a different Wi-Fi/office LAN, use the IP/DDNS Scanner or connect via VPN/port-forward.' });
+    const [sadp, cp, onvif] = await Promise.all([
+      netTools.discoverHikvisionSadp(2400),
+      netTools.discoverDahuaCpPlus(2400),
+      netTools.discoverOnvif(2400)
+    ]);
+    const byIp = new Map();
+    for (const d of [...sadp, ...cp, ...onvif]) {
+      const cur = byIp.get(d.ip);
+      if (!cur) byIp.set(d.ip, { ...d, protocols: [d.protocol] });
+      else {
+        if (!cur.protocols.includes(d.protocol)) cur.protocols.push(d.protocol);
+        if (!cur.mac && d.mac) cur.mac = d.mac;
+        if (!cur.serial && d.serial) cur.serial = d.serial;
+        if ((!cur.model || cur.model === 'ONVIF Camera') && d.model) cur.model = d.model;
+      }
+    }
+    const devices = Array.from(byIp.values());
+    return sendJson(res, 200, {
+      ok: true,
+      devices,
+      note: devices.length
+        ? `Found ${devices.length} camera(s) on server LAN (SADP + CP Plus + ONVIF).`
+        : 'No cameras responded on the Azure cloud server LAN. Run the Local LAN Scanner Bridge (ap-lan-scanner.js) on your office PC to discover Hikvision SADP, CP Plus, ONVIF & Wi-Fi devices on your 192.168.x.x network!'
+    });
   }
 
   if (m === 'POST' && p === '/api/admin/network/probe') {

@@ -8,8 +8,8 @@
   <link rel="icon" type="image/png" href="./icons/icon-192.png">
   <title>Admin IP Scanner, ONVIF &amp; NVR/DVR Console | A.P. Enterprises</title>
   <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@600;700&family=Nunito:wght@600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="./admin-pages.css?v=20261228v31">
-  <link rel="stylesheet" href="./glass-ui.css?v=20261228v31">
+  <link rel="stylesheet" href="./admin-pages.css?v=20261228v32">
+  <link rel="stylesheet" href="./glass-ui.css?v=20261228v32">
   <style>
     .ip-tabs { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
     .ip-tab { padding: 9px 14px; border-radius: 10px; border: 1px solid var(--pg-border); background: var(--pg-panel); color: var(--pg-text); font-weight: 800; font-size: 12.5px; cursor: pointer; font-family: inherit; }
@@ -59,29 +59,54 @@
         <div class="ip-grid" id="ipDevGrid"></div>
       </section>
 
-      <!-- TAB 2: SUBNET IP & ONVIF SCANNER -->
+      <!-- TAB 2: SUBNET IP, SADP, CP PLUS, ONVIF & WI-FI SCANNER -->
       <section class="ip-pane pg-card" id="ipPaneScan">
-        <h3 style="margin:0 0 6px">🔍 Subnet / IP Series Scanner &amp; ONVIF Auto-Discovery</h3>
-        <p style="font-size:12.5px;color:var(--pg-muted);margin:0 0 10px;line-height:1.5">Auto-fills your connected Wi-Fi/LAN series (<code>.1</code> to <code>.254</code>) and scans CCTV/ONVIF/NVR/DVR/Router ports (<code>80, 443, 554, 8000, 8080, 8899, 37777, 34567, 22</code>).</p>
-        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
-          <button type="button" class="pg-btn pg-btn-ghost" id="ipAutoDetectBtn" style="padding:6px 11px;font-size:11.5px">📡 Auto-Detect My Series</button>
-          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.0.1-254" style="padding:6px 11px;font-size:11.5px">192.168.0.1-254</button>
-          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.1.1-254" style="padding:6px 11px;font-size:11.5px">192.168.1.1-254</button>
-          <button type="button" class="pg-btn pg-btn-ghost" data-series="10.0.0.1-254" style="padding:6px 11px;font-size:11.5px">10.0.0.1-254</button>
+        <h3 style="margin:0 0 6px">🔍 LAN Camera &amp; Wi-Fi Scanner (Hikvision SADP • CP Plus • ONVIF • Phones/PCs)</h3>
+        <div id="ipBridgeBanner" style="padding:12px 14px;border-radius:12px;border:1px solid rgba(245,158,11,.4);background:rgba(245,158,11,.09);font-size:12.5px;line-height:1.55;margin-bottom:12px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+            <strong id="ipBridgeStatus">🟡 Checking Local LAN Bridge (127.0.0.1:8787)…</strong>
+            <div style="display:flex;gap:6px;flex-wrap:wrap">
+              <a class="pg-btn pg-btn-primary" href="./api/admin/network/bridge/ap-lan-scanner.js" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">⬇️ ap-lan-scanner.js</a>
+              <a class="pg-btn pg-btn-ghost" href="./api/admin/network/bridge/start-ap-scanner.bat" download style="padding:5px 10px;font-size:11.5px;text-decoration:none">⬇️ start-ap-scanner.bat</a>
+              <button type="button" class="pg-btn pg-btn-ghost" id="ipCheckBridgeBtn" style="padding:5px 10px;font-size:11.5px">↻ Re-check</button>
+            </div>
+          </div>
+          <div id="ipBridgeHelp" style="margin-top:6px;font-size:11.5px;color:var(--pg-muted)">
+            <strong>Why SADP / CP Plus Tool sees cameras but cloud website alone cannot:</strong> This site runs on Azure Cloud (<code>20.120.217.221</code>), while your cameras are on your office Wi-Fi/LAN (<code>192.168.x.x</code>). Download both files into one folder on your office PC and double-click <code>start-ap-scanner.bat</code> (needs Node.js LTS) — this page automatically detects your real <strong>ipconfig</strong> IP and scans <strong>Hikvision SADP, CP Plus/Dahua, ONVIF, Phones, PCs &amp; Routers</strong>!
+          </div>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-          <input id="ipScanTarget" class="pg-input" placeholder="e.g. 192.168.0.1-254 or 192.168.1.0/24 or DDNS IP" style="flex:1;min-width:220px">
-          <button type="button" class="pg-btn pg-btn-primary" id="ipRunScanBtn">🔍 Scan Full Series</button>
-          <button type="button" class="pg-btn pg-btn-ghost" id="ipRunOnvifBtn">📡 ONVIF Discover (LAN)</button>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">
+          <label style="font-size:12px;font-weight:700;color:var(--pg-muted)">Adapter (ipconfig):</label>
+          <select id="ipAdapterSel" class="pg-input" style="max-width:300px;padding:6px 10px;font-size:12px"><option value="">Auto-detecting…</option></select>
+          <button type="button" class="pg-btn pg-btn-ghost" id="ipAutoDetectBtn" style="padding:6px 11px;font-size:11.5px">📡 Auto-Detect My IP Series</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.0.1-254" style="padding:6px 10px;font-size:11px">192.168.0.x</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="192.168.1.1-254" style="padding:6px 10px;font-size:11px">192.168.1.x</button>
+          <button type="button" class="pg-btn pg-btn-ghost" data-series="10.0.0.1-254" style="padding:6px 10px;font-size:11px">10.0.0.x</button>
         </div>
+
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+          <input id="ipScanTarget" class="pg-input" placeholder="e.g. 192.168.1.1-254 or 192.168.0.0/24" style="flex:1;min-width:220px">
+          <button type="button" class="pg-btn pg-btn-primary" id="ipRunScanBtn">📡 Scan All (Cameras + Wi-Fi)</button>
+          <button type="button" class="pg-btn pg-btn-ghost" id="ipRunOnvifBtn">🎥 Cameras Only (SADP/CP+/ONVIF)</button>
+          <button type="button" class="pg-btn pg-btn-ghost" id="ipRunWifiBtn">📱 Wi-Fi Devices (All)</button>
+        </div>
+
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px" id="ipFilterRow">
+          <button type="button" class="ip-tab active" data-dev-filter="all" style="padding:5px 11px;font-size:11.5px">All (<span id="fcAll">0</span>)</button>
+          <button type="button" class="ip-tab" data-dev-filter="cctv" style="padding:5px 11px;font-size:11.5px">🎥 Cameras / NVR / DVR (<span id="fcCctv">0</span>)</button>
+          <button type="button" class="ip-tab" data-dev-filter="wifi" style="padding:5px 11px;font-size:11.5px">📱 Phones / PCs / Routers (<span id="fcWifi">0</span>)</button>
+        </div>
+
         <div id="ipScanMsg" style="font-size:12.5px;font-weight:700;margin-bottom:10px"></div>
         <div class="ip-grid" id="ipScanResults"></div>
+
         <div style="margin-top:14px;padding:12px;border-radius:12px;border:1px solid rgba(56,189,248,.3);background:rgba(2,132,199,.08);font-size:12px;line-height:1.55">
           <strong>📺 How ONVIF Live Preview &amp; Resolution Works:</strong>
           <ul style="margin:4px 0 0 18px">
             <li><strong>Browser Preview:</strong> Tap <code>🖼️ Preview</code> on any camera with an HTTP Snapshot URL (auto-refreshes every 3s!). Raw <code>rtsp://</code> cannot play directly inside Chrome/Safari without a gateway.</li>
             <li><strong>Resolution, Codec &amp; FPS:</strong> Tap <code>🧪 Check Working</code> (runs TCP + RTSP handshake + <code>ffprobe</code> on server to show <code>1920x1080 / h264 / 25fps</code>).</li>
-            <li><strong>Full Live Video Tools (Free):</strong> For same-Wi-Fi/LAN ONVIF live video &amp; PTZ, use <strong>ONVIF Device Manager (Windows)</strong>, <strong>TinyCam Pro / Hik-Connect / gDMSS (Phone)</strong>, <strong>VLC Media Player</strong> (paste RTSP URL), or install <strong>go2rtc / MediaMTX</strong> on your server for WebRTC live video in browser!</li>
+            <li><strong>Full Live Video Tools (Free):</strong> Use <strong>ONVIF Device Manager (Windows)</strong>, <strong>TinyCam Pro / Hik-Connect / gDMSS (Phone)</strong>, <strong>VLC Media Player</strong> (RTSP URL), or install <strong>go2rtc / MediaMTX</strong> for WebRTC live video.</li>
           </ul>
         </div>
       </section>
@@ -149,9 +174,9 @@
     </div>
   </div>
 
-  <script src="./auth.js?v=20261228v31" defer></script>
-  <script src="./quick-nav.js?v=20261228v31" defer></script>
-  <script src="./page-common.js?v=20261228v31" defer></script>
+  <script src="./auth.js?v=20261228v32" defer></script>
+  <script src="./quick-nav.js?v=20261228v32" defer></script>
+  <script src="./page-common.js?v=20261228v32" defer></script>
   <script>
   document.addEventListener('DOMContentLoaded', () => {
     const P = window.APPage;
@@ -331,87 +356,220 @@
       };
     });
 
+    const BRIDGE_URL = 'http://127.0.0.1:8787';
+    let bridgeAlive = false;
+    let bridgeAdapters = [];
+    let lastScanDevices = [];
+    let activeDevFilter = 'all';
+
+    function isCctvDevice(d) {
+      const t = String(d?.deviceType || '').toLowerCase();
+      if (['camera', 'nvr', 'dvr'].includes(t)) return true;
+      const protos = Array.isArray(d?.protocols) ? d.protocols.join(' ') : (d?.protocol || '');
+      if (/SADP|CP\+|DHIP|ONVIF/i.test(protos)) return true;
+      const ports = Array.isArray(d?.openPorts) ? d.openPorts : [];
+      return ports.some((pt) => [554, 8000, 8899, 37777, 34567].includes(Number(pt)));
+    }
+
+    function devIcon(d) {
+      const t = String(d?.deviceType || '').toLowerCase();
+      return { camera: '📹', nvr: '🗄️', dvr: '📼', phone: '📱', pc: '💻', router: '🌐', printer: '🖨️', iot: '📡', wifi: '📶' }[t] || '🔌';
+    }
+
+    function renderScanResults() {
+      const box = document.getElementById('ipScanResults');
+      const cctvCount = lastScanDevices.filter(isCctvDevice).length;
+      const wifiCount = lastScanDevices.length - cctvCount;
+      document.getElementById('fcAll').textContent = lastScanDevices.length;
+      document.getElementById('fcCctv').textContent = cctvCount;
+      document.getElementById('fcWifi').textContent = wifiCount;
+
+      const list = lastScanDevices.filter((d) => activeDevFilter === 'all' ? true : activeDevFilter === 'cctv' ? isCctvDevice(d) : !isCctvDevice(d));
+      if (!list.length) {
+        box.innerHTML = `<div style="color:var(--pg-muted);font-size:13px">No devices in this category yet.</div>`;
+        return;
+      }
+      box.innerHTML = list.map((h) => {
+        const protos = Array.isArray(h.protocols) && h.protocols.length ? h.protocols : (h.protocol ? [h.protocol] : []);
+        const displayName = h.name || h.model || h.vendor || h.ip;
+        const portsStr = Array.isArray(h.openPorts) && h.openPorts.length ? h.openPorts.join(', ') : '— (ARP / ICMP)';
+        return `
+        <div class="ip-card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+            <strong>${devIcon(h)} ${esc(displayName)}</strong>
+            <div style="display:flex;gap:4px;flex-wrap:wrap">
+              ${protos.map((pr) => `<span class="ip-badge online">${esc(pr)}</span>`).join('')}
+              ${h.latencyMs ? `<span class="ip-badge unknown">${h.latencyMs}ms</span>` : ''}
+            </div>
+          </div>
+          <div class="ip-mono" style="color:#38bdf8;font-weight:700">IP: ${esc(h.ip)}${h.mac ? ` • MAC: ${esc(h.mac)}` : ''}</div>
+          <div style="font-size:12px;color:var(--pg-muted)">
+            <strong>Make:</strong> ${esc(h.vendor || 'Unknown')}
+            ${h.model ? ` • <strong>Model:</strong> ${esc(h.model)}` : ''}
+            ${h.serial ? ` • <strong>SN:</strong> ${esc(h.serial)}` : ''}
+          </div>
+          <div class="ip-mono">Ports: ${esc(portsStr)} • Type: ${esc((h.deviceType || 'other').toUpperCase())}</div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="pg-btn pg-btn-primary" data-quick-add='${esc(JSON.stringify(h))}' style="padding:5px 10px;font-size:11.5px">+ Add Device</button>
+            ${h.webUrl ? `<a class="pg-btn pg-btn-ghost" href="${esc(h.webUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:11.5px">🔗 Open UI</a>` : ''}
+            ${h.rtspUrl ? `<button type="button" class="pg-btn pg-btn-ghost" data-copy-rtsp="${esc(h.rtspUrl)}" style="padding:5px 10px;font-size:11.5px">📋 RTSP</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+
+      box.querySelectorAll('[data-quick-add]').forEach((b) => b.onclick = () => {
+        const h = JSON.parse(b.dataset.quickAdd);
+        ndName.value = h.name || h.model || `${h.vendor || 'Device'} (${h.ip})`;
+        ndType.value = ['camera', 'nvr', 'dvr', 'router', 'wifi', 'other'].includes(h.deviceType) ? h.deviceType : 'other';
+        ndIp.value = h.ip;
+        ndVendor.value = h.vendor || '';
+        ndRtspUrl.value = h.rtspUrl || `rtsp://${h.ip}:554/stream1`;
+        ndSnapUrl.value = h.snapshotUrl || '';
+        document.querySelector('[data-ip-tab="add"]').click();
+      });
+      box.querySelectorAll('[data-copy-rtsp]').forEach((b) => b.onclick = () => {
+        navigator.clipboard?.writeText(b.dataset.copyRtsp);
+        b.textContent = '✓';
+        setTimeout(() => { b.textContent = '📋 RTSP'; }, 900);
+      });
+    }
+
+    document.querySelectorAll('[data-dev-filter]').forEach((btn) => {
+      btn.onclick = () => {
+        activeDevFilter = btn.dataset.devFilter;
+        document.querySelectorAll('[data-dev-filter]').forEach((x) => x.classList.toggle('active', x === btn));
+        renderScanResults();
+      };
+    });
+
+    async function checkLocalBridge(autoFill = false) {
+      const banner = document.getElementById('ipBridgeBanner');
+      const statusEl = document.getElementById('ipBridgeStatus');
+      const sel = document.getElementById('ipAdapterSel');
+      const targetInp = document.getElementById('ipScanTarget');
+      try {
+        const ctrl = new AbortController();
+        const t = setTimeout(() => ctrl.abort(), 1400);
+        const r = await fetch(`${BRIDGE_URL}/health`, { signal: ctrl.signal, cache: 'no-store' });
+        clearTimeout(t);
+        if (!r.ok) throw new Error('offline');
+        const d = await r.json();
+        bridgeAlive = true;
+        bridgeAdapters = Array.isArray(d.adapters) ? d.adapters : [];
+        banner.style.borderColor = 'rgba(34,197,94,.55)';
+        banner.style.background = 'rgba(34,197,94,.11)';
+        statusEl.innerHTML = `🟢 Local LAN Bridge Connected (${esc(d.host || 'Office PC')}) — Real SADP + CP Plus + ONVIF + Wi-Fi Active!`;
+        if (bridgeAdapters.length) {
+          sel.innerHTML = bridgeAdapters.map((a) => `<option value="${esc(a.ip)}" data-range="${esc(a.rangeFull)}">${esc(a.iface)}: ${esc(a.ip)} (${esc(a.rangeFull)})${a.virtual ? ' [virtual]' : ''}</option>`).join('');
+          if (autoFill || !targetInp.value.trim()) {
+            targetInp.value = bridgeAdapters[0].rangeFull;
+          }
+        }
+        return true;
+      } catch {
+        bridgeAlive = false;
+        banner.style.borderColor = 'rgba(245,158,11,.45)';
+        banner.style.background = 'rgba(245,158,11,.09)';
+        statusEl.textContent = '🟡 Local LAN Bridge Not Running on This PC — Download & Double-Click start-ap-scanner.bat for SADP / CP Plus / Wi-Fi Scan!';
+        return false;
+      }
+    }
+
+    document.getElementById('ipAdapterSel').onchange = (e) => {
+      const opt = e.target.selectedOptions?.[0];
+      if (opt?.dataset?.range) document.getElementById('ipScanTarget').value = opt.dataset.range;
+    };
+    document.getElementById('ipCheckBridgeBtn').onclick = () => checkLocalBridge(true);
+
     document.getElementById('ipAutoDetectBtn').onclick = async () => {
       const msg = document.getElementById('ipScanMsg');
       const input = document.getElementById('ipScanTarget');
       msg.style.color = '#38bdf8';
-      msg.textContent = 'Detecting your Wi-Fi / LAN IP series…';
-      let picked = '';
+      msg.textContent = 'Detecting your exact ipconfig Wi-Fi / LAN IP…';
+      if (await checkLocalBridge(true)) {
+        const ad = bridgeAdapters[0];
+        if (ad) {
+          msg.style.color = '#22c55e';
+          msg.textContent = `✅ Picked your exact ipconfig adapter (${ad.iface}: ${ad.ip}) → Range ${ad.rangeFull}`;
+          return;
+        }
+      }
       try {
         const lanPrefix = await detectBrowserLanPrefix();
         if (lanPrefix) {
-          picked = `${lanPrefix}.1-254`;
-          input.value = picked;
+          input.value = `${lanPrefix}.1-254`;
           msg.style.color = '#22c55e';
-          msg.textContent = `✅ Detected your browser Wi-Fi/LAN series: ${picked} (click "Scan Full Series")`;
-          return;
-        }
-      } catch {}
-      try {
-        const r = await fetch(`${P.baseUrl()}/api/admin/network/local-subnets`, { credentials: 'include', headers: P.headers() });
-        const d = await r.json().catch(() => ({}));
-        const subnets = Array.isArray(d.subnets) ? d.subnets : [];
-        const preferred = subnets.find((s) => /^(192\.168|10\.|172\.(1[6-9]|2\d|3[01]))\./.test(s.ip)) || subnets[0];
-        if (preferred?.rangeFull) {
-          input.value = preferred.rangeFull;
-          msg.style.color = '#22c55e';
-          msg.textContent = `✅ Detected server subnet (${preferred.iface}: ${preferred.ip}) → ${preferred.rangeFull}. Note: if your cameras are on home Wi-Fi rather than this cloud VM, pick a quick series chip (e.g. 192.168.0.1-254) or use VPN/port-forwarding.`;
+          msg.textContent = `✅ Browser LAN prefix: ${lanPrefix}.1-254. For Hikvision SADP / CP Plus / Wi-Fi MAC & device names, start ap-lan-scanner.js on this PC.`;
           return;
         }
       } catch {}
       msg.style.color = '#f59e0b';
-      msg.textContent = '⚠️ Browser hid local Wi-Fi IP for privacy — click a quick chip (192.168.0.1-254 / 192.168.1.1-254 / 10.0.0.1-254) above.';
+      msg.textContent = '⚠️ Cloud server (Azure 172.16.0.4) cannot see your local Wi-Fi ipconfig! Run start-ap-scanner.bat on your office PC so Auto-Detect picks your exact 192.168.x.x IP.';
     };
 
-    document.getElementById('ipRunScanBtn').onclick = async () => {
+    async function runScanMode(mode) {
       const msg = document.getElementById('ipScanMsg');
-      const box = document.getElementById('ipScanResults');
       const target = document.getElementById('ipScanTarget').value.trim();
-      if (!target) { msg.style.color = '#f59e0b'; msg.textContent = 'Enter an IP series or click Auto-Detect / a quick chip first.'; return; }
+      const bindIp = document.getElementById('ipAdapterSel').value || '';
+      const bridgeOk = await checkLocalBridge(false);
+
+      if (bridgeOk) {
+        const ep = mode === 'cameras' ? '/cameras' : mode === 'wifi' ? '/wifi' : '/scan-all';
+        msg.style.color = '#38bdf8';
+        msg.textContent = `📡 Running ${mode.toUpperCase()} scan via Local LAN Bridge (${bindIp || 'auto'}) on ${target || 'LAN'}… (SADP + CP Plus + ONVIF + ARP)`;
+        try {
+          const r = await fetch(`${BRIDGE_URL}${ep}`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ target, bindIp })
+          });
+          const d = await r.json().catch(() => ({}));
+          if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Bridge scan failed'); return; }
+          lastScanDevices = d.found || [];
+          const cctvN = lastScanDevices.filter(isCctvDevice).length;
+          msg.style.color = '#22c55e';
+          msg.textContent = `✅ Local LAN Scan Complete: ${lastScanDevices.length} device(s) found (${cctvN} camera/NVR/DVR, ${lastScanDevices.length - cctvN} Wi-Fi devices)!`;
+          renderScanResults();
+          return;
+        } catch (err) {
+          msg.style.color = '#ef4444';
+          msg.textContent = '❌ Bridge error: ' + err.message;
+          return;
+        }
+      }
+
+      // Fallback: server-side API (only works for public/DDNS/VPN-routed IPs, not private home Wi-Fi behind NAT)
+      if (mode === 'cameras') {
+        msg.style.color = '#38bdf8';
+        msg.textContent = 'Running cloud server SADP + CP Plus + ONVIF probe…';
+        const r = await fetch(`${P.baseUrl()}/api/admin/network/onvif-discover`, { method: 'POST', credentials: 'include', headers: P.headers() });
+        const d = await r.json().catch(() => ({}));
+        lastScanDevices = d.devices || [];
+        msg.style.color = lastScanDevices.length ? '#22c55e' : '#f59e0b';
+        msg.textContent = d.note || 'Done.';
+        renderScanResults();
+        return;
+      }
+      if (!target) { msg.style.color = '#f59e0b'; msg.textContent = '⚠️ Start start-ap-scanner.bat for local Wi-Fi scan, or enter a reachable IP / DDNS range.'; return; }
       msg.style.color = '#38bdf8';
-      msg.textContent = `Scanning ${target} (up to 254 hosts — please wait a few seconds)…`;
-      box.innerHTML = '';
+      msg.textContent = `Scanning ${target} via server (note: Azure VM cannot reach private 192.168.x.x Wi-Fi without VPN or Local Bridge)…`;
       const r = await fetch(`${P.baseUrl()}/api/admin/network/scan`, {
         method: 'POST', credentials: 'include', headers: P.headers({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ target })
       });
       const d = await r.json().catch(() => ({}));
       if (!r.ok) { msg.style.color = '#ef4444'; msg.textContent = '❌ ' + (d.error || 'Scan failed'); return; }
-      msg.style.color = '#22c55e';
-      msg.textContent = `✅ Scanned ${d.scannedHosts} host(s) — found ${d.found.length} online device(s).`;
-      box.innerHTML = d.found.map((h) => `
-        <div class="ip-card">
-          <div style="display:flex;justify-content:space-between"><strong>${esc(h.ip)}</strong><span class="ip-badge online">${h.latencyMs}ms</span></div>
-          <div style="font-size:12px;color:var(--pg-muted)">${esc(h.vendor)} (${esc(h.deviceType.toUpperCase())})</div>
-          <div class="ip-mono">Open Ports: ${esc(h.openPorts.join(', '))}</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="pg-btn pg-btn-primary" data-quick-add='${esc(JSON.stringify(h))}' style="padding:5px 10px;font-size:11.5px">+ Add Device</button>
-            <a class="pg-btn pg-btn-ghost" href="${esc(h.webUrl)}" target="_blank" rel="noopener noreferrer" style="padding:5px 10px;font-size:11.5px">🔗 Open UI</a>
-          </div>
-        </div>`).join('');
-      box.querySelectorAll('[data-quick-add]').forEach((b) => b.onclick = () => {
-        const h = JSON.parse(b.dataset.quickAdd);
-        ndName.value = `${h.vendor} (${h.ip})`;
-        ndType.value = h.deviceType;
-        ndIp.value = h.ip;
-        ndVendor.value = h.vendor;
-        ndRtspUrl.value = h.rtspUrl || `rtsp://${h.ip}:554/stream1`;
-        document.querySelector('[data-ip-tab="add"]').click();
-      });
-    };
+      lastScanDevices = d.found || [];
+      msg.style.color = lastScanDevices.length ? '#22c55e' : '#f59e0b';
+      msg.textContent = lastScanDevices.length
+        ? `✅ Scanned ${d.scannedHosts} host(s) — found ${lastScanDevices.length} device(s).`
+        : `⚠️ 0 devices reachable from Azure Cloud (${target}). Run start-ap-scanner.bat on your office PC to find Hikvision SADP, CP Plus, ONVIF & Wi-Fi devices!`;
+      renderScanResults();
+    }
 
-    document.getElementById('ipRunOnvifBtn').onclick = async () => {
-      const msg = document.getElementById('ipScanMsg');
-      msg.textContent = 'Sending ONVIF WS-Discovery multicast probe…';
-      const r = await fetch(`${P.baseUrl()}/api/admin/network/onvif-discover`, { method: 'POST', credentials: 'include', headers: P.headers() });
-      const d = await r.json().catch(() => ({}));
-      msg.style.color = '#38bdf8';
-      msg.textContent = d.note || 'Done.';
-      if (d.devices?.length) {
-        document.getElementById('ipScanResults').innerHTML = d.devices.map((c) => `
-          <div class="ip-card"><strong>📡 ${esc(c.name)} (${esc(c.ip)})</strong><div class="ip-mono">${esc(c.xaddr)}</div><div>${esc(c.model || c.vendor)}</div></div>`).join('');
-      }
-    };
+    document.getElementById('ipRunScanBtn').onclick = () => runScanMode('all');
+    document.getElementById('ipRunOnvifBtn').onclick = () => runScanMode('cameras');
+    document.getElementById('ipRunWifiBtn').onclick = () => runScanMode('wifi');
+    checkLocalBridge(true);
 
     document.getElementById('ipRunProbeBtn').onclick = async () => {
       const out = document.getElementById('ipProbeOut');

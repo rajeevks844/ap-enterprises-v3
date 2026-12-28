@@ -38,39 +38,6 @@
         box-shadow: 0 0 10px rgba(225, 29, 72, 0.65);
       }
 
-      /* Zero-Lag 120fps Precision IT Tool Cursor (No Circle, No Square, Direct GPU translate3d!) */
-      @media (pointer: fine) and (hover: hover) {
-        body.ap-custom-cursor,
-        body.ap-custom-cursor a,
-        body.ap-custom-cursor button,
-        body.ap-custom-cursor input,
-        body.ap-custom-cursor select,
-        body.ap-custom-cursor textarea,
-        body.ap-custom-cursor label,
-        body.ap-custom-cursor [role="button"] { cursor: none; }
-      }
-      #apToolCursor {
-        position: fixed; top: 0; left: 0; width: 32px; height: 32px;
-        pointer-events: none; z-index: 99999;
-        opacity: 0;
-        transform: translate3d(-100px, -100px, 0);
-        transform-origin: 2px 2px;
-        will-change: transform;
-        filter: drop-shadow(0 3px 6px rgba(0, 0, 0, 0.55));
-      }
-      #apToolCursor svg {
-        display: block; width: 100%; height: 100%;
-        transform-origin: 2px 2px;
-        transition: transform 0.12s cubic-bezier(.22,1,.36,1), filter 0.12s ease;
-      }
-      #apToolCursor.is-hover svg {
-        transform: rotate(-16deg) scale(1.12);
-        filter: drop-shadow(0 0 6px rgba(225, 29, 72, 0.65));
-      }
-      #apToolCursor.is-down svg {
-        transform: rotate(10deg) scale(0.92);
-      }
-
       /* Hover tooltip badge */
       .ap-hover-tip {
         position: fixed; z-index: 4200; max-width: 260px; pointer-events: none;
@@ -85,8 +52,6 @@
 
       @media (prefers-reduced-motion: reduce) {
         .ap-sr-init { opacity: 1 !important; transform: none !important; transition: none !important; }
-        #apToolCursor { display: none !important; }
-        body.ap-custom-cursor, body.ap-custom-cursor * { cursor: auto !important; }
       }
     `;
     document.head.appendChild(st);
@@ -391,45 +356,7 @@
     update();
   }
 
-  /* ── 9. Zero-Lag 120fps Precision IT Tool Cursor (No Circle, No Square, Direct GPU translate3d!) ── */
-  function setupCustomCursor() {
-    if (reducedMotion() || !window.matchMedia('(pointer: fine) and (hover: hover)').matches) return;
-    if (document.getElementById('apToolCursor')) return;
-
-    const cur = document.createElement('div');
-    cur.id = 'apToolCursor';
-    cur.setAttribute('aria-hidden', 'true');
-    // Sleek precision screwdriver / IT hardware tool angled directly at (2, 2) hotspot — NO circle, NO square!
-    cur.innerHTML = `<svg viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <path d="M2 2L6.2 4.1L7.8 6.3L6.3 7.8L4.1 6.2L2 2Z" fill="#38bdf8" stroke="#0f172a" stroke-width="0.9" stroke-linejoin="round"/>
-      <path d="M6.8 6.8L16.2 16.2" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/>
-      <path d="M6.8 6.8L16.2 16.2" stroke="#0f172a" stroke-width="1" stroke-linecap="round" opacity="0.45"/>
-      <path d="M14.5 14.5L17.4 17.4" stroke="#94a3b8" stroke-width="4.4" stroke-linecap="round"/>
-      <path d="M16.8 16.8L27.5 27.5" stroke="#e11d48" stroke-width="7.2" stroke-linecap="round"/>
-      <path d="M18.2 18.2L26.3 26.3" stroke="#fb7185" stroke-width="2" stroke-linecap="round" opacity="0.7"/>
-      <path d="M20.5 20.5L21.8 21.8M23.5 23.5L24.8 24.8" stroke="#0f172a" stroke-width="1.2" stroke-linecap="round" opacity="0.65"/>
-    </svg>`;
-    document.body.appendChild(cur);
-    document.body.classList.add('ap-custom-cursor');
-
-    let visible = false;
-    const hide = () => { visible = false; cur.style.opacity = '0'; };
-
-    document.addEventListener('pointermove', (e) => {
-      // Direct 1:1 GPU transform — zero rAF lerp delay = true 120Hz/144Hz/240Hz instant response!
-      cur.style.transform = `translate3d(${e.clientX - 2}px, ${e.clientY - 2}px, 0)`;
-      if (!visible) { visible = true; cur.style.opacity = '1'; }
-      const interactive = e.target.closest('a, button, input, select, textarea, label, [role="button"], .service-card, .client-card, .brand-card, .vm-card, .faq-q');
-      cur.classList.toggle('is-hover', Boolean(interactive));
-    }, { passive: true });
-    document.addEventListener('pointerdown', () => cur.classList.add('is-down'), { passive: true });
-    document.addEventListener('pointerup', () => cur.classList.remove('is-down'), { passive: true });
-    document.addEventListener('mouseleave', hide);
-    window.addEventListener('blur', hide);
-    document.addEventListener('visibilitychange', () => { if (document.hidden) hide(); });
-  }
-
-  /* ── 10. Clean Hover Detail Tooltips ── */
+  /* ── 9. Clean Hover Detail Tooltips ── */
   function setupHoverTooltips() {
     if (window.matchMedia('(hover: none)').matches) return;
     let tip = document.getElementById('apHoverTip');
@@ -459,7 +386,7 @@
     });
   }
 
-  /* ── 11. Card Scroll Reveal Observer ── */
+  /* ── 10. Card Scroll Reveal Observer ── */
   function applyScrollObserver() {
     injectStyles();
     document.documentElement.setAttribute('data-scroll-anim', currentStyle);
@@ -509,7 +436,6 @@
     setupPosterBand();
     setupMagneticButtons();
     setupTelemetryChip();
-    setupCustomCursor();
     setupHoverTooltips();
   }
 
