@@ -207,15 +207,21 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
     return sendJson(res, 200, { ok: true, employees: rows });
   }
 
-  // ── 4. Employee Login (by EMP-ID or Email) ──
+  // ── 4. Employee Login (by EMP-ID / EMP105 / Email — ignores hyphen & spaces) ──
   if (m === 'POST' && p === '/api/employees/login') {
     const body = await readJsonBody(req);
     const identifier = String(body.email || body.empCode || body.identifier || '').trim().toLowerCase();
-    const password = String(body.password || '');
+    const idNorm = identifier.replace(/[\s\-_]+/g, '');
+    const password = String(body.password || '').trim();
     if (!identifier || !password) return sendJson(res, 400, { error: 'Employee ID / Email and password are required.' });
-    const emp = db.prepare('SELECT * FROM employees WHERE lower(email) = ? OR lower(emp_code) = ?').get(identifier, identifier);
-    if (!emp || !emp.active || !verifyPassword(password, emp.password_hash)) {
-      return sendJson(res, 401, { error: 'Invalid Employee ID/Email or password.' });
+    const emp = db.prepare(
+      "SELECT * FROM employees WHERE lower(trim(email)) = ? OR lower(trim(emp_code)) = ? OR replace(replace(replace(lower(emp_code), '-', ''), ' ', ''), '_', '') = ?"
+    ).get(identifier, identifier, idNorm);
+    if (!emp || !emp.active) {
+      return sendJson(res, 401, { error: `Employee account "${identifier}" not found or inactive.` });
+    }
+    if (!verifyPassword(password, emp.password_hash) && !verifyPassword(String(body.password || ''), emp.password_hash)) {
+      return sendJson(res, 401, { error: 'Wrong password for this Employee ID. Check spelling/caps or ask Super Admin to reset password.' });
     }
     const token = signJwt({
       sub: `emp:${emp.id}`,
@@ -226,7 +232,7 @@ async function handleHrAccountsRoutes({ req, res, m, p, url, db, config, sendJso
       email: emp.email,
       roleTitle: emp.role_title
     }, config.jwtSecret, 60 * 60 * 12);
-    return sendJson(res, 200, { ok: true, token, employee: sanitizeEmployee(emp, true) });
+    return sendJson(res, 200, { ok: true, token, isEmployee: true, employee: sanitizeEmployee(emp, true) });
   }
 
   // ── 5. Employee Self-Service ──

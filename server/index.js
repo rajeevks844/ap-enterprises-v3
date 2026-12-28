@@ -3006,11 +3006,54 @@ async function handleApi(req, res, urlObj) {
       'SELECT * FROM users WHERE email = ? OR UPPER(user_id) = ?'
     ).get(lower, upper);
 
-    if (!user || !verifyPassword(pw, user.password_hash)) {
-      const lk = recordLoginFailure(db, lockKey);
-      if (user) {
-        logSecurityEvent(db, { event: 'login_failed', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
+    if (!user) {
+      // Also support Employee ID (e.g. EMP105 / EMP-105) or employee email in the main Login modal!
+      const idNorm = lower.replace(/[\s\-_]+/g, '');
+      const emp = db.prepare(
+        "SELECT * FROM employees WHERE lower(trim(email)) = ? OR lower(trim(emp_code)) = ? OR replace(replace(replace(lower(emp_code), '-', ''), ' ', ''), '_', '') = ?"
+      ).get(lower, lower, idNorm);
+      if (emp && emp.active && (verifyPassword(pw, emp.password_hash) || verifyPassword(pw.trim(), emp.password_hash))) {
+        clearLoginFailures(db, lockKey);
+        const empToken = signJwt({
+          sub: `emp:${emp.id}`,
+          type: 'employee',
+          employeeId: emp.id,
+          empCode: emp.emp_code,
+          name: emp.name,
+          email: emp.email,
+          roleTitle: emp.role_title
+        }, config.jwtSecret, 60 * 60 * 12);
+        logSecurityEvent(db, { event: 'employee_login_success', actorId: emp.emp_code, actorType: 'employee', ip, userAgent: uaOf(req), detail: 'Unified login modal' });
+        return sendJson(res, 200, {
+          ok: true,
+          isAdmin: false,
+          isEmployee: true,
+          token: empToken,
+          employeeToken: empToken,
+          redirectUrl: './employees.html',
+          user: {
+            userId: emp.emp_code,
+            employeeId: emp.id,
+            empCode: emp.emp_code,
+            name: emp.name,
+            email: emp.email,
+            phone: emp.phone,
+            role: 'employee',
+            isEmployee: true,
+            isAdmin: false,
+            roleTitle: emp.role_title
+          }
+        });
       }
+      const lk = recordLoginFailure(db, lockKey);
+      return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
+        error: lk.waitSec > 0 ? `Too many failed attempts. Locked for ${lk.waitSec}s.` : 'Invalid email/ID or password.'
+      });
+    }
+
+    if (!verifyPassword(pw, user.password_hash)) {
+      const lk = recordLoginFailure(db, lockKey);
+      logSecurityEvent(db, { event: 'login_failed', actorId: user.user_id, actorType: 'user', ip, userAgent: uaOf(req), detail: `Attempt ${lk.fails}/5` });
       return sendJson(res, lk.waitSec > 0 ? 429 : 401, {
         error: lk.waitSec > 0 ? `Too many failed attempts. Locked for ${lk.waitSec}s.` : 'Invalid email/ID or password.'
       });

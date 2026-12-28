@@ -118,6 +118,10 @@
     ensureMobileBottomNav();
   }
 
+  function hasEmployeeSession() {
+    try { return Boolean(localStorage.getItem('ap_emp_token_v1')); } catch { return false; }
+  }
+
   function ensureMobileBottomNav() {
     if (currentFile() === 'reels.html' || currentFile() === 'mail-hub.html') return;
     let nav = document.getElementById('apIgBottomNav');
@@ -131,11 +135,13 @@
     }
     const cur = currentFile();
     const h = location.hash;
+    const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
+    const showStaff = Boolean((sess && sess.isAdmin) || (sess && sess.isEmployee) || hasEmployeeSession());
     const showReels = uiPrefs.reelsEnabled !== false;
     nav.innerHTML = `
       <a href="./index.html#home" class="${cur === 'index.html' ? 'active' : ''}"><span>🏠</span>Home</a>
       ${showReels ? `<a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>` : ''}
-      <a href="./employees.html" class="${cur === 'employees.html' ? 'active' : ''}"><span>👷</span>Staff</a>
+      ${showStaff ? `<a href="./employees.html" class="${cur === 'employees.html' ? 'active' : ''}"><span>👷</span>Staff</a>` : ''}
       <a href="./rma.html#register" class="${cur === 'rma.html' && h === '#register' ? 'active' : ''}"><span>➕</span>New RMA</a>
       <a href="./rma.html#track" class="${cur === 'rma.html' && h === '#track' ? 'active' : ''}"><span>🔍</span>Track</a>
       <a href="./profile.html" class="${cur === 'profile.html' ? 'active' : ''}"><span>👤</span>Profile</a>
@@ -146,9 +152,10 @@
     injectStyles();
     ensureMobileBottomNav();
     const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
+    const empTok = hasEmployeeSession();
     let bar = document.getElementById('apRoleQuickBar');
 
-    if (!sess) {
+    if (!sess && !empTok) {
       if (bar) bar.remove();
       document.body.classList.remove('ap-has-qbar');
       return;
@@ -166,7 +173,7 @@
     const cur = currentFile();
     const isAct = (f) => (cur === f ? ' active' : '');
 
-    if (sess.isAdmin) {
+    if (sess && sess.isAdmin) {
       const isSuper = sess.role === 'superadmin';
       const isSub = sess.role === 'subadmin';
       const can = (p) => isSuper || (window.APAuth && window.APAuth.hasPerm ? window.APAuth.hasPerm(p) : true);
@@ -192,6 +199,20 @@
         <a class="ap-qb-btn${isAct('architecture-docs.html')}" href="./architecture-docs.html">📘 Docs</a>
         <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>
       `;
+    } else if ((sess && sess.isEmployee) || empTok) {
+      const first = esc(((sess && sess.name) || 'Staff').split(' ')[0]);
+      bar.innerHTML = `
+        <span class="ap-qb-pill subadmin">👷 ${first}</span>
+        <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
+        <a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">📍 Attendance &amp; Logs</a>
+        <a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#track">🔍 Track RMA</a>
+        <button type="button" class="ap-qb-btn danger" id="apEmpQbLogout">🚪 Logout</button>
+      `;
+      document.getElementById('apEmpQbLogout')?.addEventListener('click', () => {
+        try { localStorage.removeItem('ap_emp_token_v1'); } catch {}
+        if (window.APAuth && window.APAuth.logout) window.APAuth.logout();
+        else location.href = './employees.html';
+      });
     } else {
       const first = esc((sess.name || 'User').split(' ')[0]);
       bar.innerHTML = `
@@ -200,7 +221,6 @@
         <a class="ap-qb-btn${isAct('rma.html') && location.hash !== '#register' && location.hash !== '#track' ? ' active' : ''}" href="./rma.html#account">📦 My RMAs</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#register' ? ' active' : ''}" href="./rma.html#register">➕ New RMA</a>
         <a class="ap-qb-btn${cur === 'rma.html' && location.hash === '#track' ? ' active' : ''}" href="./rma.html#track">🔍 Track</a>
-        <a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">👷 Staff</a>
         <a class="ap-qb-btn${isAct('profile.html')}" href="./profile.html">✏️ Profile</a>
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
         <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>

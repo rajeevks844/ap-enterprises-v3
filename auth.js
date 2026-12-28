@@ -212,6 +212,7 @@
     inMemoryAccessToken = '';
     safeStorageRemove(localStorage, SESSION_KEY);
     safeStorageRemove(sessionStorage, SESSION_KEY);
+    safeStorageRemove(localStorage, 'ap_emp_token_v1');
     try { document.cookie = 'ap_csrf=; Path=/; Max-Age=0; SameSite=Lax'; } catch {}
     if (!skipRemoteLogout && (hadSession || hadCsrf) && hasLiveBackend()) {
       try {
@@ -607,6 +608,12 @@
         recordAttempt('user', true);
         if (data.mfaRequired && data.mfaToken) {
           return { ok: true, mfaRequired: true, mfaToken: data.mfaToken, isAdmin: Boolean(data.isAdmin), label: data.label || rawId, message: data.message };
+        }
+        if (data.isEmployee && (data.employeeToken || data.token)) {
+          safeStorageSet(localStorage, 'ap_emp_token_v1', data.employeeToken || data.token);
+          const session = setSession(data.user, data.token);
+          setTimeout(() => { if (!location.pathname.endsWith('employees.html')) location.href = data.redirectUrl || './employees.html'; }, 350);
+          return { ok: true, user: session, isAdmin: false, isEmployee: true };
         }
         const session = setSession(data.user, data.token);
         return { ok: true, user: session, isAdmin: Boolean(data.isAdmin) };
