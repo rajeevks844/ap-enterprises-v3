@@ -4,14 +4,23 @@ contextBridge.exposeInMainWorld('APTool', {
   getInfo: () => ipcRenderer.invoke('tool:info'),
   getBrands: () => ipcRenderer.invoke('tool:brands'),
   scan: (opts) => ipcRenderer.invoke('tool:scan', opts),
+  onScanProgress: (cb) => {
+    const fn = (_ev, data) => cb(data);
+    ipcRenderer.on('tool:scan-progress', fn);
+    return () => ipcRenderer.removeListener('tool:scan-progress', fn);
+  },
   getDevices: () => ipcRenderer.invoke('tool:get-devices'),
   saveDevice: (dev) => ipcRenderer.invoke('tool:save-device', dev),
   deleteDevice: (id) => ipcRenderer.invoke('tool:delete-device', id),
+  getP2p: () => ipcRenderer.invoke('tool:get-p2p'),
+  saveP2p: (dev) => ipcRenderer.invoke('tool:save-p2p', dev),
+  deleteP2p: (id) => ipcRenderer.invoke('tool:delete-p2p', id),
   exportCsv: () => ipcRenderer.invoke('tool:export-csv'),
   testRtsp: (opts) => ipcRenderer.invoke('tool:test-rtsp', opts),
   testOnvif: (opts) => ipcRenderer.invoke('tool:test-onvif', opts),
   detectChannels: (opts) => ipcRenderer.invoke('tool:detect-channels', opts),
   fetchSnapshot: (opts) => ipcRenderer.invoke('tool:snapshot', opts),
+  saveSnapshot: (opts) => ipcRenderer.invoke('tool:save-snapshot', opts),
   getStreamEngines: () => ipcRenderer.invoke('tool:stream-engines'),
   startStream: (opts) => ipcRenderer.invoke('tool:stream-start', opts),
   stopStream: (streamId) => ipcRenderer.invoke('tool:stream-stop', streamId),
@@ -29,6 +38,6 @@ contextBridge.exposeInMainWorld('APTool', {
   recOpenFile: (fp) => ipcRenderer.invoke('tool:rec-open-file', fp),
   launchPlayer: (opts) => ipcRenderer.invoke('tool:launch-player', opts),
   checkUpdate: () => ipcRenderer.invoke('tool:check-update'),
-  downloadUpdate: (url) => ipcRenderer.invoke('tool:download-update', url),
+  downloadUpdate: (opts) => ipcRenderer.invoke('tool:download-update', opts),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });

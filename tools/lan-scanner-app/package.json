@@ -1,7 +1,7 @@
 {
   "name": "ap-enterprises-ip-tool",
-  "version": "3.3.0",
-  "description": "A.P. Enterprises — Offline IP Camera/DVR/NVR (400+ Brands incl. Royal Shield), Local NVR Recorder, Bulk RTSP/Ping/FFprobe, Excel Import & SHA-256 Verified",
+  "version": "3.4.0",
+  "description": "A.P. Enterprises — IP, NVR & CCTV Tool (388+ Brands incl. Royal Shield), Instant Online P2P, Local Background NVR Recorder, Auto-Install Updates & SHA-256 Verified",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
   "homepage": "https://apenterprises.store",
   "license": "MIT",
@@ -44,19 +44,19 @@
         { "target": "portable", "arch": ["x64"] }
       ],
       "icon": "assets/icon.ico",
-      "artifactName": "AP-Enterprises-IP-Tool-Windows.exe"
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows.exe"
     },
     "linux": {
       "target": ["AppImage", "deb"],
       "category": "Utility",
       "icon": "assets/icon.png",
-      "artifactName": "AP-Enterprises-IP-Tool-Linux.${ext}"
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Linux.${ext}"
     },
     "mac": {
       "target": ["dmg", "zip"],
       "category": "public.app-category.utilities",
       "icon": "assets/icon.png",
-      "artifactName": "AP-Enterprises-IP-Tool-macOS.${ext}"
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-macOS.${ext}"
     }
   }
 }

@@ -83,7 +83,7 @@ jobs:
             gh release create "$TAG" release-assets/* \
               --repo "$GH_REPO" \
               --target "${{ github.sha }}" \
-              --title "A.P. Enterprises — IP, NVR & CCTV Tool v3.3.0 (Windows / Linux / macOS)" \
-              --notes "v3.3.0: Actual A.P. Enterprises logo, SHA-256 integrity verification (integrity.json + SHA256SUMS.txt), Local NVR Multi-Channel MP4 Recorder, Bulk RTSP/Ping/FFprobe Tester with Excel (.xlsx/.csv) import, Auto/HD/SD quality selector, Royal Shield + 380+ camera brands, and reliable Check-for-Update with direct installer download." \
+              --title "A.P. Enterprises IP Tool v3.4.0 (Windows / Linux / macOS)" \
+              --notes "v3.4.0: Versioned installers, click-anywhere card select, scan progress bar + ETA + range preview, honest ONVIF working check + collapsible debug output, Save Snapshot, Refresh/Reset everywhere, inline Record toggle + double-click fullscreen 2x2 grid with live MM:SS timer, background NVR recording in System Tray, Instant Online P2P cloud vault, auto-install updater (Ubuntu pkexec dpkg -i / AppImage / Windows / macOS), actual AP logo & SHA256SUMS.txt." \
               --latest=false
           done

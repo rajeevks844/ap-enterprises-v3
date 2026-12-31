@@ -444,12 +444,20 @@ function mergeDevice(map, dev) {
   cur.hasOnvif = cur.openPorts?.includes(8899) || cur.hasOnvif || dev.hasOnvif;
 }
 
-async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries = true } = {}) {
+async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries = true, onProgress = null } = {}) {
+  const t0 = Date.now();
   const bindIps = allSeries ? getAllBindIps(bindIp) : (bindIp ? [bindIp] : getAllBindIps(''));
   const byIp = new Map();
-
-  // Always run Layer-2 multicast across ALL adapters first (finds 192.168.0.x, 192.168.1.x, 10.x, 172.16.x without changing PC IP!)
   const hosts = expandMultiTargets(target);
+  const ranges = [...new Set(hosts.map((h) => h.split('.').slice(0, 3).join('.') + '.1-254'))];
+  const emit = (pct, stage, scanned = 0) => {
+    if (typeof onProgress !== 'function') return;
+    const elapsedMs = Date.now() - t0;
+    const etaMs = pct > 5 && pct < 100 ? Math.max(0, Math.round((elapsedMs / pct) * (100 - pct))) : 0;
+    try { onProgress({ pct: Math.min(100, Math.round(pct)), stage, scanned, total: hosts.length, elapsedMs, etaMs, ranges }); } catch {}
+  };
+
+  emit(5, `Broadcasting L2 discovery (SADP/CP+/ONVIF/mDNS) on ${ranges.join(', ') || 'LAN'}…`, 0);
   const wakePromise = (mode === 'all' || mode === 'wifi') ? activeArpWakeSweep(hosts) : Promise.resolve();
   const tasks = [];
   if (mode === 'all' || mode === 'cameras') {
@@ -463,6 +471,7 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
     resLists.flat().forEach((d) => mergeDevice(byIp, d));
   }
   await wakePromise;
+  emit(25, `Multicast complete (${byIp.size} found). Sweeping ${hosts.length} IPs across ${ranges.join(', ')}…`, 0);
 
   // TCP sweep on selected subnet(s)
   const ports = mode === 'cameras'
@@ -485,11 +494,12 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
         : openPorts.includes(80) ? 80 : openPorts.includes(8080) ? 8080 : openPorts[0];
       return {
         ip, openPorts, latencyMs: Math.min(...open.map((c) => c.latencyMs)),
-        vendor: openPorts.includes(8000) ? 'Hikvision / Compatible'
-          : openPorts.includes(37777) ? 'Dahua / CP Plus'
-          : openPorts.includes(34567) ? 'Xiongmai (XM) / DVR'
+        vendor: openPorts.includes(37777) ? 'CP Plus / Dahua'
+          : openPorts.includes(8000) ? 'Hikvision'
+          : openPorts.includes(34567) ? 'Xiongmai (XM)'
           : openPorts.includes(2020) ? 'TP-Link Tapo / VIGI'
           : openPorts.includes(7447) ? 'Ubiquiti UniFi'
+          : openPorts.includes(9008) ? 'TVT Digital'
           : openPorts.includes(554) ? 'ONVIF / RTSP Camera' : '',
         deviceType: dt, protocol: 'TCP',
         webUrl: httpPort === 443 ? `https://${ip}` : `http://${ip}${httpPort === 80 ? '' : ':' + httpPort}`,
@@ -497,9 +507,11 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
       };
     }));
     out.filter(Boolean).forEach((d) => mergeDevice(byIp, d));
+    const scanned = Math.min(hosts.length, i + batch.length);
+    emit(25 + (scanned / Math.max(1, hosts.length)) * 55, `Scanned ${scanned}/${hosts.length} hosts (${byIp.size} found)…`, scanned);
   }
 
-  // Merge ALL ARP entries (even devices on other subnets discovered via L2!)
+  emit(84, 'Reading ARP / neighbor table for phones & Wi-Fi devices…', hosts.length);
   const arpRows = await readArp();
   for (const row of arpRows) {
     const oui = lookupOui(row.mac);
@@ -511,24 +523,31 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
     b.ip.split('.').map(Number).reduce((x, y, i) => x + y * (256 ** (3 - i)), 0)
   );
 
+  emit(92, `Identifying camera brands & hostnames (${found.length} devices)…`, hosts.length);
   await Promise.all(found.slice(0, 60).map(async (d) => {
     if (!d.name) {
       const hn = await resolveName(d.ip);
       if (hn) d.name = hn;
     }
-    if (d.openPorts?.includes(80) && (!d.vendor || /ONVIF|Compatible|Connected|Web-Managed/i.test(d.vendor))) {
-      const hb = await probeHttpBrand(d.ip, 80);
-      if (hb.brand) {
-        d.vendor = hb.brand;
-        const prof = getProfile(hb.brand);
-        if (d.hasRtsp && (!d.rtspUrl || d.rtspUrl.endsWith('/stream1'))) d.rtspUrl = `rtsp://${d.ip}:554${prof.rtsp}`;
-        if (!d.snapshotUrl && prof.snap) d.snapshotUrl = `http://${d.ip}${prof.snap}`;
+    const probePorts = [80, 81, 8080].filter((p) => d.openPorts?.includes(p));
+    if (probePorts.length && (!d.vendor || /ONVIF|Compatible|Connected|Web-Managed|UPnP/i.test(d.vendor))) {
+      for (const pp of probePorts) {
+        const hb = await probeHttpBrand(d.ip, pp);
+        if (hb.brand) {
+          d.vendor = hb.brand;
+          const prof = getProfile(hb.brand);
+          if (d.hasRtsp && (!d.rtspUrl || d.rtspUrl.endsWith('/stream1'))) d.rtspUrl = `rtsp://${d.ip}:554${prof.rtsp}`;
+          if (!d.snapshotUrl && prof.snap) d.snapshotUrl = `http://${d.ip}${prof.snap}`;
+          if (!d.name && hb.title) d.name = hb.title;
+          break;
+        }
+        if (!d.name && hb.title) d.name = hb.title;
       }
-      if (!d.name && hb.title) d.name = hb.title;
     }
   }));
 
-  return { ok: true, mode, adaptersScanned: bindIps, target, scannedHosts: hosts.length, found, brandCount: BRANDS.length };
+  emit(100, `Done — found ${found.length} device(s) in ${((Date.now() - t0) / 1000).toFixed(1)}s`, hosts.length);
+  return { ok: true, mode, adaptersScanned: bindIps, rangesScanned: ranges, target, scannedHosts: hosts.length, elapsedMs: Date.now() - t0, found, brandCount: BRANDS.length };
 }
 
 // ── Two-Way RTSP Handshake (OPTIONS + DESCRIBE) ──
@@ -688,9 +707,10 @@ async function onvifTest({ ip, port = 8899, username = 'admin', password = '', u
   ]);
 
   let rtspUri = tag(streamRes.body || '', 'Uri');
+  const rtspReturnedByOnvif = Boolean(rtspUri);
   const snapshotUri = tag(snapUriRes.body || '', 'Uri');
 
-  // Match camera brand from ONVIF response or user-selected brand (all 350 brands supported!)
+  // Match camera brand from ONVIF response or user-selected brand (all 388+ brands supported!)
   const brandMatch = matchBrandName(`${info.manufacturer} ${info.model} ${brand}`) || brand || 'Generic';
   const prof = getProfile(brandMatch);
   const authPrefix = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password || '')}@` : '';
@@ -717,12 +737,13 @@ async function onvifTest({ ip, port = 8899, username = 'admin', password = '', u
   }
 
   return {
-    ok: Boolean(devRes.ok || profRes.ok || snapshot.ok || rtspUri),
+    ok: Boolean(devRes.ok || profRes.ok || snapshot.ok),
     onvifHandshakeOk: Boolean(devRes.ok || profRes.ok),
+    rtspReturnedByOnvif,
     twoWayStatus: devRes.status || profRes.status || 0,
     brandMatch,
     info,
-    profiles: profiles.length ? profiles : [token],
+    profiles: profiles.length ? profiles : [],
     profileToken: token,
     resolution: width && height ? `${width}x${height}` : '',
     encoding,

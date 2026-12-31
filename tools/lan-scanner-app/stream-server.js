@@ -381,7 +381,7 @@ function getDefaultRecDir() {
   return dir;
 }
 
-function startRecording({ rtspUrl, channel = 1, label = '', outDir = '' } = {}) {
+function startRecording({ rtspUrl, channel = 1, label = '', outDir = '', quality = 'auto' } = {}) {
   const cleanUrl = validateRtspUrl(rtspUrl);
   const eng = detectEngines();
   if (!eng.ffmpeg) return { ok: false, error: 'FFmpeg binary not available for recording.' };
@@ -392,23 +392,31 @@ function startRecording({ rtspUrl, channel = 1, label = '', outDir = '' } = {}) 
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const safeCh = String(channel || 1).replace(/[^0-9]/g, '') || '1';
   const safeLbl = String(label || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
-  const fileName = `AP-CH${safeCh}${safeLbl ? '-' + safeLbl : ''}-${stamp}.mp4`;
+  const q = String(quality || 'auto').toLowerCase();
+  const fileName = `AP-CH${safeCh}${safeLbl ? '-' + safeLbl : ''}${q !== 'auto' ? '-' + q.toUpperCase() : ''}-${stamp}.mp4`;
   const filePath = path.join(dir, fileName);
   const id = crypto.randomBytes(6).toString('hex');
+
+  const encodeArgs = q === 'sd'
+    ? ['-vf', 'scale=640:-2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '28']
+    : q === 'hd'
+      ? ['-vf', 'scale=1280:-2', '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '23']
+      : ['-c:v', 'copy'];
 
   const proc = spawn(eng.ffmpeg, [
     '-hide_banner',
     '-loglevel', 'error',
     '-rtsp_transport', 'tcp',
     '-i', cleanUrl,
-    '-c:v', 'copy',
+    ...encodeArgs,
     '-an',
     '-movflags', '+frag_keyframe+empty_moov+default_base_moof',
     '-y',
     filePath
   ], { stdio: ['ignore', 'ignore', 'pipe'] });
 
-  const rec = { id, proc, filePath, fileName, channel: Number(safeCh), label: safeLbl || `CH ${safeCh}`, startedAt: new Date().toISOString() };
+  const startedAtMs = Date.now();
+  const rec = { id, proc, filePath, fileName, channel: Number(safeCh), label: safeLbl || `CH ${safeCh}`, quality: q, startedAt: new Date(startedAtMs).toISOString(), startedAtMs };
   recordings.set(id, rec);
   let lastErr = '';
   proc.stderr.on('data', (c) => { lastErr = (lastErr + c.toString('utf8')).slice(-400); });
@@ -416,7 +424,7 @@ function startRecording({ rtspUrl, channel = 1, label = '', outDir = '' } = {}) 
     recordings.delete(id);
   });
 
-  return { ok: true, id, filePath, fileName, dir, startedAt: rec.startedAt, channel: rec.channel, label: rec.label, lastErr };
+  return { ok: true, id, filePath, fileName, dir, quality: q, startedAt: rec.startedAt, startedAtMs, channel: rec.channel, label: rec.label, lastErr };
 }
 
 function stopRecording(id) {
@@ -424,7 +432,7 @@ function stopRecording(id) {
   if (!rec) return { ok: false, error: 'Recording not found' };
   recordings.delete(id);
   try { rec.proc.kill('SIGTERM'); } catch {}
-  return { ok: true, id, filePath: rec.filePath };
+  return { ok: true, id, filePath: rec.filePath, durationSec: Math.max(0, Math.round((Date.now() - rec.startedAtMs) / 1000)) };
 }
 
 function stopAllRecordings() {
@@ -435,7 +443,13 @@ function listActiveRecordings() {
   return [...recordings.values()].map((r) => {
     let bytes = 0;
     try { bytes = fs.statSync(r.filePath).size; } catch {}
-    return { id: r.id, fileName: r.fileName, filePath: r.filePath, channel: r.channel, label: r.label, startedAt: r.startedAt, bytes };
+    return {
+      id: r.id, fileName: r.fileName, filePath: r.filePath,
+      channel: r.channel, label: r.label, quality: r.quality || 'auto',
+      startedAt: r.startedAt, startedAtMs: r.startedAtMs,
+      durationSec: Math.max(0, Math.round((Date.now() - r.startedAtMs) / 1000)),
+      bytes
+    };
   });
 }
 

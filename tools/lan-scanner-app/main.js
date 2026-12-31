@@ -1,18 +1,19 @@
-/* A.P. Enterprises — IP & CCTV Tool Desktop App v3.3.0
+/* A.P. Enterprises — IP, NVR & CCTV Tool Desktop App v3.4.0
  * Features:
- *  • AES-256-GCM Encrypted Local Vault
+ *  • AES-256-GCM Encrypted Local Vault (LAN Devices + Instant Online / P2P Cloud Serials)
  *  • SHA-256 Integrity Verification (anti-tamper check against integrity.json)
- *  • Local NVR Multi-Channel Recorder (MP4 on laptop)
- *  • Built-in FFmpeg/GStreamer Live RTSP Stream + Auto/HD/SD Quality + FFprobe Resolution
- *  • Ping Tool, Multi-Select Bulk Tester & Excel (.xlsx / .csv) Import/Export
- *  • Reliable Check-for-Update + Direct OS Installer Download
+ *  • System Tray background NVR recording (keeps recording when window is closed!)
+ *  • Live Scan Progress & ETA event streaming
+ *  • Auto-Install Updater (Ubuntu pkexec dpkg -i / AppImage relaunch / Windows .exe / macOS .dmg)
+ *  • Save Snapshot to disk, Bulk RTSP/Ping/FFprobe + Excel import/export
  */
-const { app, BrowserWindow, ipcMain, shell, dialog, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, shell, dialog, Menu, Tray, nativeImage } = require('electron');
 const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
 const https = require('node:https');
+const { spawn } = require('node:child_process');
 const engine = require('./scanner-engine');
 const streamServer = require('./stream-server');
 const xlsxLite = require('./xlsx-lite');
@@ -20,7 +21,11 @@ const xlsxLite = require('./xlsx-lite');
 const DATA_FILE = () => path.join(app.getPath('userData'), 'ap-scanner-vault.enc');
 const KEY_FILE = () => path.join(app.getPath('userData'), '.ap-vault-key');
 
-// ── SHA-256 Integrity Check (anti-tamper / SHU verification) ──
+let isQuitting = false;
+let tray = null;
+let mainWin = null;
+
+// ── SHA-256 Integrity Check ──
 function verifyIntegrity() {
   try {
     const mf = path.join(__dirname, 'integrity.json');
@@ -34,12 +39,7 @@ function verifyIntegrity() {
       const actual = crypto.createHash('sha256').update(fs.readFileSync(fp)).digest('hex');
       if (actual !== expectedHash) mismatched.push(rel);
     }
-    return {
-      verified: mismatched.length === 0,
-      version: manifest.version || '',
-      checked: Object.keys(files).length,
-      mismatched
-    };
+    return { verified: mismatched.length === 0, version: manifest.version || '', checked: Object.keys(files).length, mismatched };
   } catch (e) {
     return { verified: false, reason: e.message };
   }
@@ -62,24 +62,16 @@ function encryptJson(obj) {
   const key = getVaultKey();
   const iv = crypto.randomBytes(12);
   const cipher = crypto.createCipheriv('aes-256-gcm', key, iv);
-  const pt = Buffer.from(JSON.stringify(obj), 'utf8');
-  const ct = Buffer.concat([cipher.update(pt), cipher.final()]);
-  const tag = cipher.getAuthTag();
-  return Buffer.concat([Buffer.from('APV3'), iv, tag, ct]).toString('base64');
+  const ct = Buffer.concat([cipher.update(Buffer.from(JSON.stringify(obj), 'utf8')), cipher.final()]);
+  return Buffer.concat([Buffer.from('APV3'), iv, cipher.getAuthTag(), ct]).toString('base64');
 }
 
 function decryptJson(b64) {
   const buf = Buffer.from(String(b64 || ''), 'base64');
-  if (buf.length < 32 || buf.subarray(0, 4).toString('ascii') !== 'APV3') {
-    throw new Error('Invalid vault header');
-  }
-  const key = getVaultKey();
-  const iv = buf.subarray(4, 16);
-  const tag = buf.subarray(16, 32);
-  const ct = buf.subarray(32);
-  const dec = crypto.createDecipheriv('aes-256-gcm', key, iv);
-  dec.setAuthTag(tag);
-  return JSON.parse(Buffer.concat([dec.update(ct), dec.final()]).toString('utf8'));
+  if (buf.length < 32 || buf.subarray(0, 4).toString('ascii') !== 'APV3') throw new Error('Invalid vault header');
+  const dec = crypto.createDecipheriv('aes-256-gcm', getVaultKey(), buf.subarray(4, 16));
+  dec.setAuthTag(buf.subarray(16, 32));
+  return JSON.parse(Buffer.concat([dec.update(buf.subarray(32)), dec.final()]).toString('utf8'));
 }
 
 function loadDb() {
@@ -89,12 +81,13 @@ function loadDb() {
       const p = decryptJson(fs.readFileSync(f, 'utf8'));
       return {
         savedDevices: Array.isArray(p.savedDevices) ? p.savedDevices : [],
+        p2pDevices: Array.isArray(p.p2pDevices) ? p.p2pDevices : [],
         lastScan: Array.isArray(p.lastScan) ? p.lastScan : [],
         lastScanAt: p.lastScanAt || ''
       };
     }
   } catch {}
-  return { savedDevices: [], lastScan: [], lastScanAt: '' };
+  return { savedDevices: [], p2pDevices: [], lastScan: [], lastScanAt: '' };
 }
 
 function saveDb(db) {
@@ -123,7 +116,7 @@ function csvSafe(val) {
 function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
   return new Promise((resolve, reject) => {
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.3.0'), Accept: '*/*' },
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.4.0'), Accept: '*/*' },
       timeout: timeoutMs
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
@@ -132,7 +125,7 @@ function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
       }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
       let body = '';
-      res.on('data', (c) => { if (body.length < 256 * 1024) body += c.toString('utf8'); });
+      res.on('data', (c) => { if (body.length < 512 * 1024) body += c.toString('utf8'); });
       res.on('end', () => resolve(body));
     });
     req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
@@ -143,8 +136,8 @@ function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
 function downloadFileWithRedirect(urlStr, destPath, redirects = 5) {
   return new Promise((resolve, reject) => {
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/3.3.0' },
-      timeout: 30000
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/3.4.0' },
+      timeout: 45000
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
@@ -153,7 +146,7 @@ function downloadFileWithRedirect(urlStr, destPath, redirects = 5) {
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
       const out = fs.createWriteStream(destPath);
       res.pipe(out);
-      out.on('finish', () => { out.close(() => resolve(destPath)); });
+      out.on('finish', () => out.close(() => resolve(destPath)));
       out.on('error', (e) => { try { fs.unlinkSync(destPath); } catch {} reject(e); });
     });
     req.on('timeout', () => { req.destroy(); reject(new Error('Download timeout')); });
@@ -161,15 +154,31 @@ function downloadFileWithRedirect(urlStr, destPath, redirects = 5) {
   });
 }
 
-let mainWin = null;
+function createTray() {
+  if (tray) return;
+  try {
+    const iconPath = path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png');
+    const img = nativeImage.createFromPath(iconPath);
+    tray = new Tray(img.resize({ width: 20, height: 20 }));
+    tray.setToolTip('A.P. Enterprises — IP & NVR Tool');
+    tray.setContextMenu(Menu.buildFromTemplate([
+      { label: 'Show A.P. Enterprises IP Tool', click: () => { if (mainWin) { mainWin.show(); mainWin.focus(); } } },
+      { type: 'separator' },
+      { label: 'Stop All Recordings & Quit', click: () => { isQuitting = true; streamServer.stopAllStreams(); streamServer.stopAllRecordings(); app.quit(); } },
+      { label: 'Quit', click: () => { isQuitting = true; app.quit(); } }
+    ]));
+    tray.on('click', () => { if (mainWin) { mainWin.show(); mainWin.focus(); } });
+  } catch {}
+}
+
 function createWindow() {
   Menu.setApplicationMenu(null);
   mainWin = new BrowserWindow({
-    width: 1320,
-    height: 820,
-    minWidth: 900,
+    width: 1340,
+    height: 830,
+    minWidth: 920,
     minHeight: 620,
-    title: 'A.P. Enterprises — IP & CCTV Tool',
+    title: 'A.P. Enterprises — IP, NVR & CCTV Tool',
     backgroundColor: '#05070c',
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
@@ -184,6 +193,15 @@ function createWindow() {
   mainWin.webContents.on('will-navigate', (ev, url) => {
     if (!url.startsWith('file://')) ev.preventDefault();
   });
+  // Keep NVR recordings running in background when user closes window!
+  mainWin.on('close', (ev) => {
+    const activeCount = streamServer.listActiveRecordings().length;
+    if (!isQuitting && activeCount > 0) {
+      ev.preventDefault();
+      createTray();
+      mainWin.hide();
+    }
+  });
   mainWin.loadFile(path.join(__dirname, 'index.html'));
   mainWin.on('closed', () => { mainWin = null; });
 }
@@ -191,7 +209,7 @@ function createWindow() {
 ipcMain.handle('tool:info', () => ({
   host: os.hostname(),
   platform: process.platform,
-  version: app.getVersion() || '3.3.0',
+  version: app.getVersion() || '3.4.0',
   encrypted: true,
   integrity: verifyIntegrity(),
   brandCount: engine.BRANDS.length,
@@ -207,7 +225,12 @@ ipcMain.handle('tool:scan', async (_ev, opts = {}) => {
   if (!allowCall('scan', 12)) return { ok: false, error: 'Rate limit reached — wait a few seconds before scanning again.', found: [] };
   scanInFlight = true;
   try {
-    const res = await engine.runFullScan(opts);
+    const res = await engine.runFullScan({
+      ...opts,
+      onProgress: (p) => {
+        if (mainWin && !mainWin.isDestroyed()) mainWin.webContents.send('tool:scan-progress', p);
+      }
+    });
     const db = loadDb();
     db.lastScan = res.found;
     db.lastScanAt = new Date().toISOString();
@@ -219,25 +242,53 @@ ipcMain.handle('tool:scan', async (_ev, opts = {}) => {
 });
 
 ipcMain.handle('tool:get-devices', () => loadDb());
-
 ipcMain.handle('tool:save-device', (_ev, dev) => {
   if (!allowCall('save', 80)) return { ok: false, error: 'Too many save requests.' };
   const db = loadDb();
   const id = String(dev.id || dev.ip || Date.now()).slice(0, 64);
   const next = { ...dev, id, savedAt: new Date().toISOString() };
   const idx = db.savedDevices.findIndex((x) => x.id === id || x.ip === dev.ip);
-  if (idx >= 0) db.savedDevices[idx] = next;
-  else db.savedDevices.unshift(next);
+  if (idx >= 0) db.savedDevices[idx] = next; else db.savedDevices.unshift(next);
   if (db.savedDevices.length > 500) db.savedDevices.length = 500;
   saveDb(db);
   return { ok: true, savedDevices: db.savedDevices };
 });
-
 ipcMain.handle('tool:delete-device', (_ev, id) => {
   const db = loadDb();
   db.savedDevices = db.savedDevices.filter((x) => x.id !== id && x.ip !== id);
   saveDb(db);
   return { ok: true, savedDevices: db.savedDevices };
+});
+
+// ── Instant Online / P2P Cloud Serial Devices (CP Plus InstOn, Hik-Connect, Dahua DMSS, etc.) ──
+ipcMain.handle('tool:get-p2p', () => ({ ok: true, p2pDevices: loadDb().p2pDevices || [] }));
+ipcMain.handle('tool:save-p2p', (_ev, dev = {}) => {
+  const db = loadDb();
+  const serial = String(dev.serial || '').trim().slice(0, 96);
+  if (!serial) return { ok: false, error: 'Cloud Serial / P2P UID is required.' };
+  const id = String(dev.id || serial).slice(0, 96);
+  const next = {
+    id,
+    name: String(dev.name || serial).slice(0, 80),
+    brand: String(dev.brand || 'CP Plus').slice(0, 60),
+    serial,
+    username: String(dev.username || 'admin').slice(0, 60),
+    password: String(dev.password || '').slice(0, 120),
+    cloudUrl: /^https?:\/\//i.test(String(dev.cloudUrl || '')) ? String(dev.cloudUrl) : '',
+    notes: String(dev.notes || '').slice(0, 200),
+    savedAt: new Date().toISOString()
+  };
+  const idx = db.p2pDevices.findIndex((x) => x.id === id || x.serial === serial);
+  if (idx >= 0) db.p2pDevices[idx] = next; else db.p2pDevices.unshift(next);
+  if (db.p2pDevices.length > 300) db.p2pDevices.length = 300;
+  saveDb(db);
+  return { ok: true, p2pDevices: db.p2pDevices };
+});
+ipcMain.handle('tool:delete-p2p', (_ev, id) => {
+  const db = loadDb();
+  db.p2pDevices = (db.p2pDevices || []).filter((x) => x.id !== id && x.serial !== id);
+  saveDb(db);
+  return { ok: true, p2pDevices: db.p2pDevices };
 });
 
 ipcMain.handle('tool:export-csv', async () => {
@@ -277,6 +328,25 @@ ipcMain.handle('tool:snapshot', async (_ev, { url, username, password }) => {
   return engine.fetchSnapshotDataUrl(url, username, password);
 });
 
+ipcMain.handle('tool:save-snapshot', async (_ev, { dataUrl, label = 'camera' } = {}) => {
+  try {
+    const m = String(dataUrl || '').match(/^data:image\/(jpeg|jpg|png);base64,(.+)$/i);
+    if (!m) return { ok: false, error: 'No snapshot image available to save.' };
+    const ext = m[1].toLowerCase() === 'png' ? 'png' : 'jpg';
+    const safeLbl = String(label || 'camera').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24) || 'camera';
+    const defaultName = `AP-Snapshot-${safeLbl}-${new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19)}.${ext}`;
+    const out = await dialog.showSaveDialog(mainWin, {
+      defaultPath: path.join(app.getPath('pictures'), defaultName),
+      filters: [{ name: 'Image', extensions: [ext] }]
+    });
+    if (out.canceled || !out.filePath) return { ok: false };
+    fs.writeFileSync(out.filePath, Buffer.from(m[2], 'base64'));
+    return { ok: true, path: out.filePath };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
 ipcMain.handle('tool:stream-engines', () => streamServer.detectEngines());
 ipcMain.handle('tool:stream-start', async (_ev, opts = {}) => {
   if (!allowCall('stream', 30)) return { ok: false, error: 'Stream rate limit reached.' };
@@ -289,7 +359,6 @@ ipcMain.handle('tool:ping', async (_ev, host) => {
   return streamServer.pingHost(host, 4);
 });
 
-// ── Bulk RTSP / Ping / FFprobe Tester (with batch concurrency cap) ──
 ipcMain.handle('tool:bulk-test', async (_ev, items = []) => {
   const list = (Array.isArray(items) ? items : []).slice(0, 60);
   const results = [];
@@ -298,29 +367,20 @@ ipcMain.handle('tool:bulk-test', async (_ev, items = []) => {
     const out = await Promise.all(batch.map(async (it) => {
       const rtspUrl = String(it.rtspUrl || '').trim();
       let host = String(it.ip || '').trim();
-      if (!host && rtspUrl) {
-        try { host = new URL(rtspUrl).hostname; } catch {}
-      }
+      if (!host && rtspUrl) { try { host = new URL(rtspUrl).hostname; } catch {} }
       const ping = host ? await streamServer.pingHost(host, 2) : { alive: false, avgMs: null, lossPct: 100 };
-      let rtsp = null;
-      let probe = null;
+      let rtsp = null, probe = null;
       if (rtspUrl) {
         rtsp = await engine.rtspTest(rtspUrl, 2500);
         if (rtsp.ok) probe = await streamServer.probeStream(rtspUrl, 5000);
       }
       return {
-        label: it.label || host || rtspUrl.slice(0, 32),
-        host,
-        rtspMasked: rtspUrl ? engine.maskUrlCreds(rtspUrl) : '',
-        rtspUrl,
-        pingAlive: Boolean(ping.alive),
-        pingMs: ping.avgMs,
-        lossPct: ping.lossPct,
+        label: it.label || host || rtspUrl.slice(0, 32), host,
+        rtspMasked: rtspUrl ? engine.maskUrlCreds(rtspUrl) : '', rtspUrl,
+        pingAlive: Boolean(ping.alive), pingMs: ping.avgMs, lossPct: ping.lossPct,
         rtspOk: Boolean(rtsp && rtsp.ok),
         rtspStatus: rtsp ? (rtsp.status || (rtsp.ok ? 'OK' : rtsp.detail || 'FAIL')) : '—',
-        codec: probe?.codec || '',
-        resolution: probe?.resolution || '',
-        fps: probe?.fps || '',
+        codec: probe?.codec || '', resolution: probe?.resolution || '', fps: probe?.fps || '',
         error: (!ping.alive ? 'Ping Fail ' : '') + (probe?.error || '')
       };
     }));
@@ -329,7 +389,6 @@ ipcMain.handle('tool:bulk-test', async (_ev, items = []) => {
   return { ok: true, count: results.length, results };
 });
 
-// ── Excel (.xlsx / .csv / .tsv) Import & Export ──
 ipcMain.handle('tool:import-excel', async () => {
   const picked = await dialog.showOpenDialog(mainWin, {
     title: 'Import Excel (.xlsx) or CSV with RTSP / IP list',
@@ -372,7 +431,6 @@ ipcMain.handle('tool:export-bulk-csv', async (_ev, rows = []) => {
   return { ok: true, path: out.filePath };
 });
 
-// ── Local NVR Recording IPCs ──
 ipcMain.handle('tool:rec-start', (_ev, opts = {}) => streamServer.startRecording(opts));
 ipcMain.handle('tool:rec-stop', (_ev, id) => streamServer.stopRecording(id));
 ipcMain.handle('tool:rec-list', (_ev, dir) => streamServer.listRecordings(dir));
@@ -397,7 +455,7 @@ ipcMain.handle('tool:launch-player', (_ev, opts = {}) => {
   try { return streamServer.launchExternalPlayer(opts); } catch (e) { return { ok: false, error: e.message }; }
 });
 
-// ── Reliable Check for Update (GitHub Releases + Raw package.json Fallback) ──
+// ── Auto-Install Update Check (picks exact versioned asset for Ubuntu .deb / AppImage / Win .exe / macOS .dmg) ──
 function cmpVer(a, b) {
   const pa = String(a || '0').split('.').map((x) => parseInt(x, 10) || 0);
   const pb = String(b || '0').split('.').map((x) => parseInt(x, 10) || 0);
@@ -407,24 +465,26 @@ function cmpVer(a, b) {
   return 0;
 }
 
-function getPlatformAssetName() {
-  if (process.platform === 'win32') return 'AP-Enterprises-IP-Tool-Windows.exe';
-  if (process.platform === 'darwin') return 'AP-Enterprises-IP-Tool-macOS.dmg';
-  return 'AP-Enterprises-IP-Tool-Linux.AppImage';
+function pickBestAsset(assets = []) {
+  const names = assets.map((a) => ({ name: String(a.name || ''), url: String(a.browser_download_url || '') }));
+  if (process.platform === 'win32') return names.find((a) => /\.exe$/i.test(a.name));
+  if (process.platform === 'darwin') return names.find((a) => /\.dmg$/i.test(a.name)) || names.find((a) => /\.zip$/i.test(a.name));
+  // Prefer .deb on Ubuntu/Debian for clean in-place upgrade via pkexec dpkg -i
+  const isDebSys = fs.existsSync('/usr/bin/dpkg');
+  if (isDebSys) return names.find((a) => /\.deb$/i.test(a.name)) || names.find((a) => /\.AppImage$/i.test(a.name));
+  return names.find((a) => /\.AppImage$/i.test(a.name)) || names.find((a) => /\.deb$/i.test(a.name));
 }
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.3.0';
-  const assetName = getPlatformAssetName();
-  const directUrl = `https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/${assetName}`;
+  const currentVersion = app.getVersion() || '3.4.0';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
-  let latestVersion = '';
-  let source = '';
+  let latestVersion = '', source = '', picked = null;
   try {
     const raw = await httpsGetText('https://api.github.com/repos/rajeevks844/ap-enterprises-v3/releases/tags/ap-ip-tool-latest', 5000);
     const j = JSON.parse(raw);
     const m = String(j.name || '').match(/v?(\d+\.\d+\.\d+)/);
     if (m) { latestVersion = m[1]; source = 'github-release'; }
+    picked = pickBestAsset(j.assets || []);
   } catch {}
   if (!latestVersion) {
     try {
@@ -433,30 +493,43 @@ ipcMain.handle('tool:check-update', async () => {
       if (pkg.version) { latestVersion = pkg.version; source = 'github-raw'; }
     } catch {}
   }
-  if (!latestVersion) {
-    return { ok: false, currentVersion, error: 'Could not reach GitHub — check internet connection.' };
-  }
+  if (!latestVersion) return { ok: false, currentVersion, error: 'Could not reach GitHub — check internet connection.' };
   return {
-    ok: true,
-    source,
-    currentVersion,
-    latestVersion,
+    ok: true, source, currentVersion, latestVersion,
     updateAvailable: cmpVer(latestVersion, currentVersion) > 0,
-    assetName,
-    directUrl,
+    assetName: picked?.name || `AP-Enterprises-IP-Tool-v${latestVersion}`,
+    directUrl: picked?.url || releasePage,
     releaseUrl: releasePage
   };
 });
 
-ipcMain.handle('tool:download-update', async (_ev, url) => {
-  const safeUrl = /^https:\/\/github\.com\/rajeevks844\/ap-enterprises-v3\/releases\//i.test(String(url || ''))
-    ? String(url)
-    : `https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/${getPlatformAssetName()}`;
-  const dest = path.join(app.getPath('downloads'), getPlatformAssetName());
+ipcMain.handle('tool:download-update', async (_ev, opts = {}) => {
+  const url = String(opts.url || opts || '');
+  const assetName = path.basename(String(opts.assetName || '') || (process.platform === 'win32' ? 'AP-Enterprises-IP-Tool-Update.exe' : process.platform === 'darwin' ? 'AP-Enterprises-IP-Tool-Update.dmg' : 'AP-Enterprises-IP-Tool-Update.deb'));
+  if (!/^https:\/\/github\.com\/rajeevks844\/ap-enterprises-v3\/releases\//i.test(url)) {
+    return { ok: false, error: 'Blocked untrusted update URL.' };
+  }
+  const dest = path.join(app.getPath('downloads'), assetName);
   try {
-    await downloadFileWithRedirect(safeUrl, dest);
-    shell.showItemInFolder(dest);
-    return { ok: true, path: dest };
+    await downloadFileWithRedirect(url, dest);
+    if (process.platform === 'linux' && /\.deb$/i.test(dest)) {
+      // Auto-upgrade in-place on Ubuntu/Debian (prompts sudo password once — no manual uninstall!)
+      spawn('pkexec', ['dpkg', '-i', dest], { detached: true, stdio: 'ignore' }).unref();
+      return { ok: true, path: dest, autoInstall: 'dpkg', message: 'Ubuntu installer launched — enter your password to finish upgrading in-place!' };
+    }
+    if (process.platform === 'linux' && /\.AppImage$/i.test(dest)) {
+      fs.chmodSync(dest, 0o755);
+      spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
+      return { ok: true, path: dest, autoInstall: 'appimage', message: 'New AppImage launched — closing old version…' };
+    }
+    if (process.platform === 'win32' && /\.exe$/i.test(dest)) {
+      spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
+      return { ok: true, path: dest, autoInstall: 'exe', message: 'New Windows installer launched — closing old version…' };
+    }
+    shell.openPath(dest);
+    return { ok: true, path: dest, autoInstall: 'open', message: 'Installer opened — drag to Applications to complete update.' };
   } catch (e) {
     return { ok: false, error: e.message };
   }
@@ -467,10 +540,11 @@ ipcMain.handle('tool:open-external', (_ev, url) => {
 });
 
 app.whenReady().then(createWindow);
-app.on('before-quit', () => { streamServer.stopAllStreams(); streamServer.stopAllRecordings(); });
+app.on('before-quit', () => { isQuitting = true; streamServer.stopAllStreams(); streamServer.stopAllRecordings(); });
 app.on('window-all-closed', () => {
+  if (streamServer.listActiveRecordings().length > 0 && !isQuitting) return;
   streamServer.stopAllStreams();
   streamServer.stopAllRecordings();
   if (process.platform !== 'darwin') app.quit();
 });
-app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
+app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); else if (mainWin) mainWin.show(); });
