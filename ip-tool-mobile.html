@@ -11,9 +11,11 @@
   <style>
     *{box-sizing:border-box;margin:0;padding:0}
     body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;padding-bottom:76px}
-    header{display:flex;align-items:center;gap:11px;padding:12px 14px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.45);position:sticky;top:0;z-index:20}
-    header img{width:40px;height:40px;border-radius:10px;border:1px solid rgba(56,189,248,.45)}
-    header h1{font-size:16px;line-height:1.15}header small{font-size:10.5px;color:#94a3b8;display:block}
+    header{display:flex;align-items:center;gap:13px;padding:14px 16px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.45);position:sticky;top:0;z-index:20}
+    header img{width:52px;height:52px;border-radius:14px;border:1.5px solid rgba(56,189,248,.65);box-shadow:0 6px 20px rgba(14,165,233,.28);object-fit:contain;background:#020617;padding:2px}
+    header h1{font-size:17px;line-height:1.15}header small{font-size:10.5px;color:#94a3b8;display:block}
+    .logo-hero{display:flex;flex-direction:column;align-items:center;text-align:center;gap:8px;padding:18px 14px;background:linear-gradient(145deg,#081224,#170912);border:1px solid rgba(56,189,248,.35);border-radius:16px}
+    .logo-hero img{width:88px;height:88px;border-radius:22px;border:2px solid rgba(56,189,248,.65);box-shadow:0 12px 32px rgba(225,29,72,.28),0 0 24px rgba(14,165,233,.22);background:#020617;padding:4px}
     main{padding:12px;max-width:760px;margin:0 auto;display:grid;gap:12px}
     .pane{display:none;gap:12px}.pane.active{display:grid}
     .card{background:#0b101b;border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:14px;display:grid;gap:9px}
@@ -47,8 +49,30 @@
 </header>
 
 <main>
-  <!-- TAB 1: AUTO RTSP / HTTPS 443 / STREAM -->
-  <section class="pane active" id="mStream">
+  <!-- TAB 1 (FIRST): ALL PLATFORM DOWNLOADS + PROMINENT LOGO -->
+  <section class="pane active" id="mDownloads">
+    <div class="logo-hero">
+      <img src="./assets/lan-tool-logo.png" alt="A.P. Enterprises IP Tool Logo">
+      <h2 style="font-size:19px">A.P. Enterprises <span style="color:#e11d48">IP &amp; CCTV Tool</span></h2>
+      <p class="muted" style="max-width:440px">Download the offline app for <strong>Windows, Linux, macOS &amp; Android</strong> — zero cloud load, 350+ camera brands, multi-series auto-discovery &amp; AES-256-GCM encrypted vault.</p>
+    </div>
+    <div class="card">
+      <h2>⬇️ Download A.P. Enterprises IP Tool (All OS)</h2>
+      <p class="muted">100% Free &amp; Open Source — Runs completely offline on your own device (zero cloud server load).</p>
+      <div class="dl-grid">
+        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Windows.exe" target="_blank" rel="noopener noreferrer">🪟 Windows (.exe)</a>
+        <a class="btn btn-b" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.AppImage" target="_blank" rel="noopener noreferrer">🐧 Ubuntu/Linux (.AppImage)</a>
+        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.deb" target="_blank" rel="noopener noreferrer">🐧 Ubuntu (.deb)</a>
+        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-macOS.dmg" target="_blank" rel="noopener noreferrer">🍎 macOS (.dmg)</a>
+        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-mobile-latest/AP-Enterprises-IP-Tool-Android.apk" target="_blank" rel="noopener noreferrer">🤖 Android (.apk)</a>
+        <a class="btn" href="./app.html">📲 iOS / PWA Install</a>
+      </div>
+      <div class="muted" style="margin-top:4px">All releases: <a href="https://github.com/rajeevks844/ap-enterprises-v3/releases" target="_blank" rel="noopener noreferrer" style="color:#38bdf8">GitHub Releases ↗</a></div>
+    </div>
+  </section>
+
+  <!-- TAB 2: AUTO RTSP / HTTPS 443 / STREAM -->
+  <section class="pane" id="mStream">
     <div class="card">
       <h2>🎥 Auto RTSP / HTTPS 443 &amp; Live Stream</h2>
       <div class="grid2">
@@ -123,30 +147,13 @@
       <div id="mVaultList" style="display:grid;gap:8px"></div>
     </div>
   </section>
-
-  <!-- TAB 4: ALL PLATFORM DOWNLOADS -->
-  <section class="pane" id="mDownloads">
-    <div class="card">
-      <h2>⬇️ Download A.P. Enterprises IP Tool (All OS)</h2>
-      <p class="muted">100% Free &amp; Open Source — Runs completely offline on your own device (zero cloud server load).</p>
-      <div class="dl-grid">
-        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Windows.exe" target="_blank" rel="noopener noreferrer">🪟 Windows (.exe)</a>
-        <a class="btn btn-b" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.AppImage" target="_blank" rel="noopener noreferrer">🐧 Ubuntu/Linux (.AppImage)</a>
-        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.deb" target="_blank" rel="noopener noreferrer">🐧 Ubuntu (.deb)</a>
-        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-macOS.dmg" target="_blank" rel="noopener noreferrer">🍎 macOS (.dmg)</a>
-        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-mobile-latest/AP-Enterprises-IP-Tool-Android.apk" target="_blank" rel="noopener noreferrer">🤖 Android (.apk)</a>
-        <a class="btn" href="./app.html">📲 iOS / PWA Install</a>
-      </div>
-      <div class="muted" style="margin-top:4px">All releases: <a href="https://github.com/rajeevks844/ap-enterprises-v3/releases" target="_blank" rel="noopener noreferrer" style="color:#38bdf8">GitHub Releases ↗</a></div>
-    </div>
-  </section>
 </main>
 
 <nav class="bnav">
-  <button class="active" data-mt="mStream"><span>🎥</span>Stream</button>
+  <button class="active" data-mt="mDownloads"><span>⬇️</span>Downloads</button>
   <button data-mt="mScan"><span>📡</span>Scan</button>
+  <button data-mt="mStream"><span>🎥</span>Stream</button>
   <button data-mt="mVault"><span>🔒</span>Vault</button>
-  <button data-mt="mDownloads"><span>⬇️</span>Downloads</button>
 </nav>
 
 <script>

@@ -3,6 +3,7 @@
   "version": "3.0.0",
   "description": "A.P. Enterprises — Offline Multi-Series IP Camera (350+ Brands), ONVIF Tester, Live Snapshot Stream & Wi-Fi Scanner",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
+  "homepage": "https://apenterprises.store",
   "license": "MIT",
   "main": "main.js",
   "scripts": {
