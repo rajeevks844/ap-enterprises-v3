@@ -40,6 +40,12 @@
         <button type="button" class="pg-card" style="text-align:left;cursor:pointer;margin:0" onclick="window.APAuth && window.APAuth.openAdminManagerModal ? window.APAuth.openAdminManagerModal() : (window.APSite && window.APSite.openCMS('admins'))">
           <h3>👥 Admin Accounts</h3><p class="pg-sub" style="margin:0">Manage Super Admin, Sub-Admin &amp; Viewer team accounts.</p>
         </button>
+        <a href="./employees.html" class="pg-card" style="text-decoration:none;color:inherit;margin:0">
+          <h3>👷 Employees + Role Access</h3><p class="pg-sub" style="margin:0">Add staff &amp; set Employee + Sub-Admin / Viewer / Super Admin access.</p>
+        </a>
+        <button type="button" class="pg-card" style="text-align:left;cursor:pointer;margin:0" id="stToggleBuilderBtn" onclick="const h=localStorage.getItem('ap_hide_builder')==='1'; if(h) localStorage.removeItem('ap_hide_builder'); else localStorage.setItem('ap_hide_builder','1'); location.reload();">
+          <h3>🧩 Page Builder Visibility</h3><p class="pg-sub" style="margin:0" id="stBuilderState">Toggle whether Builder appears in navbar.</p>
+        </button>
         <a href="./setup.html" class="pg-card" style="text-decoration:none;color:inherit;margin:0">
           <h3>🩺 Setup &amp; Health Center</h3><p class="pg-sub" style="margin:0">Live system health, pending queue &amp; safe data cleanup.</p>
         </a>
