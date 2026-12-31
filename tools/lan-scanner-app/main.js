@@ -1,4 +1,4 @@
-/* A.P. Enterprises — IP, NVR & CCTV Tool Desktop App v3.4.0
+/* A.P. Enterprises — IP, NVR & CCTV Tool Desktop App v3.5.1
  * Features:
  *  • AES-256-GCM Encrypted Local Vault (LAN Devices + Instant Online / P2P Cloud Serials)
  *  • SHA-256 Integrity Verification (anti-tamper check against integrity.json)
@@ -116,7 +116,7 @@ function csvSafe(val) {
 function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
   return new Promise((resolve, reject) => {
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.4.0'), Accept: '*/*' },
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.5.1'), Accept: '*/*' },
       timeout: timeoutMs
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
@@ -136,7 +136,7 @@ function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
 function downloadFileWithRedirect(urlStr, destPath, redirects = 5) {
   return new Promise((resolve, reject) => {
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/3.4.0' },
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/3.5.1' },
       timeout: 45000
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
@@ -209,7 +209,7 @@ function createWindow() {
 ipcMain.handle('tool:info', () => ({
   host: os.hostname(),
   platform: process.platform,
-  version: app.getVersion() || '3.4.0',
+  version: app.getVersion() || '3.5.1',
   encrypted: true,
   integrity: verifyIntegrity(),
   brandCount: engine.BRANDS.length,
@@ -445,7 +445,7 @@ function pickBestAsset(assets = []) {
 }
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.4.0';
+  const currentVersion = app.getVersion() || '3.5.1';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
