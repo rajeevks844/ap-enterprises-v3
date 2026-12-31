@@ -270,8 +270,10 @@ ipcMain.handle('tool:save-p2p', (_ev, dev = {}) => {
   const next = {
     id,
     name: String(dev.name || serial).slice(0, 80),
-    brand: String(dev.brand || 'CP Plus').slice(0, 60),
+    brand: String(dev.brand || 'CP Plus (InstOn)').slice(0, 60),
     serial,
+    lanIp: String(dev.lanIp || '').trim().slice(0, 80),
+    rtspUrl: /^rtsps?:\/\//i.test(String(dev.rtspUrl || '').trim()) ? String(dev.rtspUrl).trim().slice(0, 260) : '',
     username: String(dev.username || 'admin').slice(0, 60),
     password: String(dev.password || '').slice(0, 120),
     cloudUrl: /^https?:\/\//i.test(String(dev.cloudUrl || '')) ? String(dev.cloudUrl) : '',

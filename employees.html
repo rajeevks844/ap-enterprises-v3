@@ -675,12 +675,29 @@
     }
 
     // ── Employee Self-Service ──
-    async function loadEmployeeSelf() {
+    async function loadEmployeeSelf(retried = false) {
       const tok = getUnifiedEmpToken();
-      if (!tok) return false;
       const m = document.getElementById('empMyMonth').value || curMonth;
-      const r = await fetch(`${P.baseUrl()}/api/employees/me?month=${encodeURIComponent(m)}`, { headers: empHeaders() });
-      if (!r.ok) { localStorage.removeItem(EMP_TOK_KEY); return false; }
+      const r = await fetch(`${P.baseUrl()}/api/employees/me?month=${encodeURIComponent(m)}`, {
+        credentials: 'include',
+        headers: empHeaders()
+      });
+      if (r.status === 401 && !retried) {
+        try {
+          const rf = await fetch(`${P.baseUrl()}/api/auth/refresh`, { method: 'POST', credentials: 'include' });
+          if (rf.ok) {
+            const rd = await rf.json();
+            const newTok = rd.employeeToken || rd.accessToken || rd.token || '';
+            if (newTok) localStorage.setItem(EMP_TOK_KEY, newTok);
+            return loadEmployeeSelf(true);
+          }
+        } catch {}
+      }
+      if (!r.ok) {
+        if (r.status === 401 && !tok) return false;
+        if (r.status === 401) localStorage.removeItem(EMP_TOK_KEY);
+        return false;
+      }
       const d = await r.json();
       document.getElementById('empLoginBox').style.display = 'none';
       document.getElementById('empSelfApp').style.display = 'block';

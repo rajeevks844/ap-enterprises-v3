@@ -460,7 +460,8 @@ const CSRF_EXEMPT_PATHS = new Set([
   '/api/rma/admin/first-login-complete',
   '/api/rma/admin/reset-password',
   '/api/contact',
-  '/api/ai/chat'
+  '/api/ai/chat',
+  '/api/public/track-download'
 ]);
 
 function requireCsrfIfCookieAuth(req, pathname) {
@@ -716,6 +717,56 @@ async function handleApi(req, res, urlObj) {
         createdAt: u.created_at
       }))
     });
+  }
+
+  // ── IP Tool Download & Usage Analytics (live dashboard) ──
+  if (m === 'POST' && p === '/api/public/track-download') {
+    if (!rateLimit(`dl:${getClientIp(req)}`, 40, 60_000)) return sendJson(res, 429, { error: 'Rate limit' });
+    const body = await readJsonBody(req, 16 * 1024);
+    const platform = String(body.platform || 'unknown').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 32) || 'unknown';
+    const version = String(body.version || '3.5.0').replace(/[^0-9.v-]/gi, '').slice(0, 20) || '3.5.0';
+    const eventType = body.eventType === 'open' ? 'open' : 'download';
+    const ua = String(req.headers['user-agent'] || '').slice(0, 160);
+    const ref = String(req.headers.referer || '').slice(0, 160);
+    const ipHash = sha256(getClientIp(req) + ':apdl').slice(0, 16);
+    db.exec(`CREATE TABLE IF NOT EXISTS ip_tool_analytics (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      version TEXT,
+      referrer TEXT,
+      user_agent TEXT,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL
+    )`);
+    db.prepare(`INSERT INTO ip_tool_analytics (event_type, platform, version, referrer, user_agent, ip_hash, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)`)
+      .run(eventType, platform, version, ref, ua, ipHash, new Date().toISOString());
+    return sendJson(res, 200, { ok: true });
+  }
+
+  if (m === 'GET' && p === '/api/admin/download-analytics') {
+    const auth = getAuthPayload(req);
+    if (!auth || auth.type !== 'admin') return sendJson(res, 403, { error: 'Admin access required.' });
+    db.exec(`CREATE TABLE IF NOT EXISTS ip_tool_analytics (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      event_type TEXT NOT NULL,
+      platform TEXT NOT NULL,
+      version TEXT,
+      referrer TEXT,
+      user_agent TEXT,
+      ip_hash TEXT,
+      created_at TEXT NOT NULL
+    )`);
+    const total = (db.prepare("SELECT COUNT(*) c FROM ip_tool_analytics WHERE event_type='download'").get() || {}).c || 0;
+    const totalOpens = (db.prepare("SELECT COUNT(*) c FROM ip_tool_analytics WHERE event_type='open'").get() || {}).c || 0;
+    const d1 = new Date(Date.now() - 86_400_000).toISOString();
+    const d7 = new Date(Date.now() - 7 * 86_400_000).toISOString();
+    const last24h = (db.prepare("SELECT COUNT(*) c FROM ip_tool_analytics WHERE event_type='download' AND created_at >= ?").get(d1) || {}).c || 0;
+    const last7d = (db.prepare("SELECT COUNT(*) c FROM ip_tool_analytics WHERE event_type='download' AND created_at >= ?").get(d7) || {}).c || 0;
+    const uniqueUsers = (db.prepare("SELECT COUNT(DISTINCT ip_hash) c FROM ip_tool_analytics").get() || {}).c || 0;
+    const byPlatform = db.prepare("SELECT platform, COUNT(*) count FROM ip_tool_analytics WHERE event_type='download' GROUP BY platform ORDER BY count DESC").all();
+    const recent = db.prepare("SELECT event_type, platform, version, created_at FROM ip_tool_analytics ORDER BY id DESC LIMIT 25").all();
+    return sendJson(res, 200, { ok: true, totalDownloads: total, totalOpens, last24h, last7d, uniqueUsers, byPlatform, recent });
   }
 
   if (m === 'GET' && p === '/api/admin/live-dashboard') {

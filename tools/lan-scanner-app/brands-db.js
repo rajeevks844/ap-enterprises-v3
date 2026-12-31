@@ -80,7 +80,8 @@ const RAW_BRANDS = [
   // Z
   'Zavio', 'Zicom', 'ZKTeco', 'Zebronics', 'Zmodo', 'ZOSI', 'ZUMIMALL', 'Zenitel', 'ZUMI',
   // Royal Shield + Popular Indian & Global Series / Models
-  'CP Plus', 'CP Plus Ezykam', 'CP Plus Guard+', 'CP Plus Indigo', 'CP Plus Orange',
+  'CP Plus', 'CP Plus InstOn', 'CP Plus Ezykam', 'CP Plus Ezykam+', 'CP Plus Guard+', 'CP Plus Indigo', 'CP Plus Orange',
+  'EzCam', 'EZCam Pro', 'EzCam Cloud',
   'Royal Shield', 'Royal Shield Pro', 'Royal Shield DVR', 'Royal Shield NVR', 'Royal Enfield (Royal Shield)',
   'Hikvision ColorVu', 'Hikvision AcuSense', 'Dahua WizSense', 'Dahua Cooper',
   'Trueview', 'Prama India', 'Godrej Eve', 'Honeywell Impact', 'Matrix SATATYA',

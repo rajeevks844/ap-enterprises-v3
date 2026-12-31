@@ -63,8 +63,8 @@ const config = {
   nodeEnv: NODE_ENV,
   isProd: IS_PROD,
   jwtSecret: resolveJwtSecret(),
-  accessTokenTtlSec: Number(process.env.ACCESS_TOKEN_TTL_SEC) || 15 * 60,
-  refreshTokenTtlSec: Number(process.env.REFRESH_TOKEN_TTL_SEC) || 7 * 24 * 60 * 60,
+  accessTokenTtlSec: Number(process.env.ACCESS_TOKEN_TTL_SEC) || 12 * 60 * 60,
+  refreshTokenTtlSec: Number(process.env.REFRESH_TOKEN_TTL_SEC) || 30 * 24 * 60 * 60,
   cookieSecure: process.env.COOKIE_SECURE === 'true' || (IS_PROD && process.env.COOKIE_SECURE !== 'false'),
   allowDemoOtp: process.env.ALLOW_DEMO_OTP !== undefined ? process.env.ALLOW_DEMO_OTP === 'true' : !IS_PROD,
   allowedOrigins: String(process.env.ALLOWED_ORIGINS || '')

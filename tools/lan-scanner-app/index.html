@@ -3,8 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-<title>A.P. Enterprises IP Tool v3.4.0</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http://127.0.0.1:*; media-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
+<title>A.P. Enterprises IP Tool v3.5.0</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
@@ -254,23 +254,31 @@
       <strong>🔴 Active Recordings</strong>
       <div id="nvrActiveList" class="muted">No active recordings.</div>
     </div>
+    <div class="card" id="nvrPlayerCard" style="display:none;margin-bottom:12px;border-color:#38bdf8">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong id="nvrPlayerTitle">🎞️ In-App Playback</strong>
+        <button onclick="closeNvrPlayer()">✖ Close Player</button>
+      </div>
+      <video id="nvrVideoEl" controls style="width:100%;max-height:420px;border-radius:10px;background:#000"></video>
+    </div>
     <div class="card">
-      <strong>📼 Saved MP4 Recordings on Laptop</strong>
+      <strong>📼 Saved MP4 Recordings &amp; Playback</strong>
       <div id="nvrFilesList" class="muted">No saved recordings yet.</div>
     </div>
   </section>
 
-  <!-- TAB 4: INSTANT ONLINE / P2P CLOUD DEVICES (CP PLUS INSTON, HIK-CONNECT, DMSS, ANY BRAND) -->
+  <!-- TAB 4: INSTANT ONLINE / P2P CLOUD DEVICES (CP PLUS INSTON, EZCAM, HIK-CONNECT, DMSS, ANY BRAND) -->
   <section class="pane" id="pP2p">
     <div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <strong>☁️ Instant Online / P2P Cloud Devices (CP Plus InstOn, Hik-Connect, DMSS, EZVIZ, Royal Shield…)</strong>
+        <strong>☁️ Instant Online / P2P (CP Plus InstOn, EzCam, Hik-Connect, DMSS, EZVIZ, Royal Shield…)</strong>
         <button onclick="resetP2pForm()">🧹 Reset</button>
       </div>
       <div class="bar" style="margin:4px 0 0">
-        <input id="p2pName" placeholder="Site / Device Name (e.g. Home DVR)" style="width:190px">
-        <select id="p2pBrand" style="min-width:165px">
+        <input id="p2pName" placeholder="Site / Name (e.g. Shop DVR)" style="width:170px">
+        <select id="p2pBrand" style="min-width:170px">
           <option value="CP Plus (InstOn)">CP Plus (InstOn / gCMOB)</option>
+          <option value="EzCam / Ezykam">EzCam / CP Plus Ezykam</option>
           <option value="Hikvision (Hik-Connect)">Hikvision (Hik-Connect)</option>
           <option value="Dahua (DMSS / Easy4IP)">Dahua (DMSS / Easy4IP)</option>
           <option value="Royal Shield P2P">Royal Shield P2P</option>
@@ -281,13 +289,15 @@
           <option value="Xiongmai (XMEye)">Xiongmai (XMEye / ICSee)</option>
           <option value="Other P2P">Other Brand P2P</option>
         </select>
-        <input id="p2pSerial" placeholder="Serial No. / Cloud P2P UID" style="flex:1;min-width:190px">
-        <input id="p2pUser" value="admin" placeholder="Username" style="width:95px">
-        <input id="p2pPass" type="password" placeholder="Password" style="width:115px">
+        <input id="p2pSerial" placeholder="Serial No. / Cloud P2P UID" style="flex:1;min-width:170px">
+        <input id="p2pLanIp" placeholder="Optional LAN IP / DDNS (for Live Stream)" style="width:205px">
+        <input id="p2pRtsp" placeholder="Optional custom rtsp:// URL" style="width:205px">
+        <input id="p2pUser" value="admin" placeholder="Username" style="width:88px">
+        <input id="p2pPass" type="password" placeholder="Password" style="width:105px">
         <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="p2pShowPw"> Show</label>
         <button class="btn-g" onclick="saveP2pDevice()">💾 Save Encrypted</button>
       </div>
-      <div id="p2pMsg" class="muted">Stored with AES-256-GCM encryption on this laptop — never sent to the cloud!</div>
+      <div id="p2pMsg" class="muted"><strong>Note:</strong> Pure cloud P2P UIDs (InstOn / Hik-Connect / EzCam) do not expose raw RTSP publicly — add the <strong>LAN IP / DDNS / RTSP URL</strong> for in-app Live Stream &amp; NVR Recording, or click <strong>🌐 Cloud</strong> to open the brand portal!</div>
     </div>
     <div class="grid" id="p2pGrid"></div>
   </section>
@@ -620,6 +630,7 @@ async function stopActiveStream(){
   if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
   if(activeStreamId){await window.APTool.stopStream(activeStreamId);activeStreamId=null;}
   if(activeQuadIds.length){await Promise.all(activeQuadIds.map(id=>window.APTool.stopStream(id)));activeQuadIds=[];}
+  ovStreamBox.innerHTML='<span class="muted">Stream stopped. Click <strong>▶️ Live Stream</strong> or <strong>⊞ 4-Cam Grid</strong> to start again.</span>';
   ovLiveBtn.textContent='▶️ Live Stream';
 }
 
@@ -738,9 +749,22 @@ async function refreshRecordings(){
   active.forEach(a=>activeRecByCh.set(a.channel, {id:a.id, startedAtMs:a.startedAtMs||Date.now()}));
   nvrActiveList.innerHTML=active.map(a=>`<div class="url-box" style="margin-top:6px"><span>🔴 <strong>CH ${a.channel} (${esc(a.label)})</strong> — <span class="rec-timer" data-ms="${a.startedAtMs||Date.now()}">${fmtDur(a.durationSec)}</span> • ${fmtBytes(a.bytes)} • ${esc(a.fileName)}</span><button class="btn-r" data-stoprec="${esc(a.id)}">⏹ Stop</button></div>`).join('')||'<span class="muted">No active recordings.</span>';
   nvrActiveList.querySelectorAll('[data-stoprec]').forEach(b=>b.onclick=async()=>{const res=await window.APTool.recStop(b.dataset.stoprec); nvrMsg.textContent=`⏹ Stopped (${fmtDur(res?.durationSec||0)} recorded)`; refreshRecordings();});
-  nvrFilesList.innerHTML=(r.files||[]).slice(0,50).map(f=>`<div class="url-box" style="margin-top:6px"><span>🎬 <strong>${esc(f.fileName)}</strong> • ${fmtBytes(f.bytes)}</span><div style="display:flex;gap:6px"><button class="btn-b" data-play="${esc(f.filePath)}">▶️ Play</button><button data-delrec="${esc(f.filePath)}">🗑️</button></div></div>`).join('')||'<span class="muted">No saved recordings yet.</span>';
+  nvrFilesList.innerHTML=(r.files||[]).slice(0,50).map(f=>`<div class="url-box" style="margin-top:6px"><span>🎬 <strong>${esc(f.fileName)}</strong> • ${fmtBytes(f.bytes)}</span><div style="display:flex;gap:6px;flex-wrap:wrap"><button class="btn-g" data-inapp="${esc(f.filePath)}" data-fn="${esc(f.fileName)}">▶️ Play In-App</button><button class="btn-b" data-play="${esc(f.filePath)}">↗ External</button><button data-delrec="${esc(f.filePath)}">🗑️</button></div></div>`).join('')||'<span class="muted">No saved recordings yet.</span>';
+  nvrFilesList.querySelectorAll('[data-inapp]').forEach(b=>b.onclick=()=>playNvrInApp(b.dataset.inapp, b.dataset.fn));
   nvrFilesList.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>window.APTool.recOpenFile(b.dataset.play));
   nvrFilesList.querySelectorAll('[data-delrec]').forEach(b=>b.onclick=async()=>{await window.APTool.recDelete({filePath:b.dataset.delrec,outDir:recDir});refreshRecordings();});
+}
+
+function playNvrInApp(fp, fn){
+  nvrPlayerCard.style.display='grid';
+  nvrPlayerTitle.textContent='🎞️ Playing: '+fn;
+  const norm='file://'+String(fp).replace(/\\/g,'/').replace(/^([A-Za-z]:)/,'/$1');
+  nvrVideoEl.src=encodeURI(norm);
+  nvrVideoEl.play().catch(()=>{});
+}
+function closeNvrPlayer(){
+  nvrVideoEl.pause(); nvrVideoEl.removeAttribute('src'); nvrVideoEl.load();
+  nvrPlayerCard.style.display='none';
 }
 
 // Live MM:SS ticker for active NVR recordings, Grid buttons & Quick Record button
@@ -760,23 +784,66 @@ function startRecTicker(){
   }, 1000);
 }
 
-// ── Instant Online / P2P Devices ──
+// ── Instant Online / P2P Devices (CP Plus InstOn, EzCam, Hik-Connect, DMSS, etc.) ──
+function getP2pRtsp(d){
+  if(d.rtspUrl) return d.rtspUrl;
+  if(d.lanIp) return buildBrandRtsp(d.brand||'CP Plus', d.lanIp, 554, d.username||'admin', d.password||'', 1, 0);
+  return '';
+}
 async function saveP2pDevice(){
-  const r=await window.APTool.saveP2p({name:p2pName.value.trim(),brand:p2pBrand.value,serial:p2pSerial.value.trim(),username:p2pUser.value.trim(),password:p2pPass.value,cloudUrl:CLOUD_PORTALS[p2pBrand.value]||''});
+  const portalMap={...CLOUD_PORTALS, 'EzCam / Ezykam':'https://www.cpplusworld.com/ezykam'};
+  const r=await window.APTool.saveP2p({
+    name:p2pName.value.trim(), brand:p2pBrand.value, serial:p2pSerial.value.trim(),
+    lanIp:p2pLanIp.value.trim(), rtspUrl:p2pRtsp.value.trim(),
+    username:p2pUser.value.trim(), password:p2pPass.value,
+    cloudUrl:portalMap[p2pBrand.value]||''
+  });
   if(!r?.ok){ p2pMsg.textContent='⚠️ '+(r?.error||'Could not save'); return; }
   p2pDevs=r.p2pDevices||[]; p2pMsg.textContent='✅ Saved encrypted in local vault!'; renderP2p();
 }
 function renderP2p(){
-  p2pGrid.innerHTML=p2pDevs.map(d=>`<div class="card">
-    <div style="display:flex;justify-content:space-between"><strong>☁️ ${esc(d.name)}</strong><span class="badge c">${esc(d.brand)}</span></div>
-    <div class="mono">UID / SN: ${esc(d.serial)}</div>
-    <div class="muted">User: ${esc(d.username)} • Pass: ••••••</div>
-    <div class="bar" style="margin:4px 0 0">
-      <button class="btn-b" data-cpuid="${esc(d.serial)}">📋 Copy UID</button>
-      ${d.cloudUrl?`<button data-open="${esc(d.cloudUrl)}">🌐 Cloud</button>`:''}
-      <button data-delp2p="${esc(d.id)}">🗑️</button>
-    </div></div>`).join('')||'<div class="muted">No Instant Online / P2P devices saved yet.</div>';
-  p2pGrid.querySelectorAll('[data-cpuid]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cpuid);b.textContent='✓ Copied';setTimeout(()=>b.textContent='📋 Copy UID',900);});
+  p2pGrid.innerHTML=p2pDevs.map(d=>{
+    const hasStream=Boolean(d.rtspUrl||d.lanIp);
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong>☁️ ${esc(d.name)}</strong><span class="badge c">${esc(d.brand)}</span></div>
+      <div class="mono">UID / SN: ${esc(d.serial)}</div>
+      ${d.lanIp?`<div class="mono" style="color:#4ade80">LAN/DDNS: ${esc(d.lanIp)}</div>`:''}
+      <div class="muted">User: ${esc(d.username)} • Pass: •••••• ${hasStream?'• Live/Rec Ready':'• Cloud UID Only'}</div>
+      <div class="bar" style="margin:4px 0 0">
+        <button class="btn-g" data-p2plive="${esc(d.id)}">▶️ Live</button>
+        <button class="btn-r" data-p2prec="${esc(d.id)}">⏺️ Record</button>
+        <button class="btn-b" data-p2pplay="${esc(d.id)}">🎞️ Playback</button>
+        <button data-cpuid="${esc(d.serial)}">📋 UID</button>
+        ${d.cloudUrl?`<button data-open="${esc(d.cloudUrl)}">🌐 Cloud</button>`:''}
+        <button data-delp2p="${esc(d.id)}">🗑️</button>
+      </div></div>`;
+  }).join('')||'<div class="muted">No Instant Online / P2P devices saved yet.</div>';
+  p2pGrid.querySelectorAll('[data-p2plive]').forEach(b=>b.onclick=()=>{
+    const d=p2pDevs.find(x=>x.id===b.dataset.p2plive); if(!d) return;
+    const rtsp=getP2pRtsp(d);
+    if(rtsp){
+      activeRtspRaw=rtsp;
+      if(d.lanIp) ovIp.value=d.lanIp;
+      ovUser.value=d.username||'admin'; ovPass.value=d.password||'';
+      ovRtspDisplay.textContent='P2P RTSP: '+maskUrl(rtsp);
+      switchTab('onvif'); toggleLiveStream();
+    } else if(d.cloudUrl){
+      p2pMsg.textContent=`ℹ️ ${d.brand} UID-only devices stream through the official cloud portal (opened in browser). Add LAN IP/DDNS/RTSP for in-app streaming!`;
+      window.APTool.openExternal(d.cloudUrl);
+    } else {
+      p2pMsg.textContent='⚠️ Add LAN IP / DDNS or RTSP URL to stream this P2P device inside the app.';
+    }
+  });
+  p2pGrid.querySelectorAll('[data-p2prec]').forEach(b=>b.onclick=async()=>{
+    const d=p2pDevs.find(x=>x.id===b.dataset.p2prec); if(!d) return;
+    const rtsp=getP2pRtsp(d);
+    if(!rtsp){ p2pMsg.textContent='⚠️ Add LAN IP / DDNS or RTSP URL to record this P2P device locally.'; return; }
+    const r=await window.APTool.recStart({rtspUrl:rtsp, channel:1, label:d.name||d.brand, outDir:recDir, quality:'auto'});
+    p2pMsg.textContent=r?.ok?`🔴 Recording ${d.name} -> ${r.fileName}`:`⚠️ ${r?.error}`;
+    refreshRecordings(); switchTab('nvr');
+  });
+  p2pGrid.querySelectorAll('[data-p2pplay]').forEach(b=>b.onclick=()=>{ switchTab('nvr'); refreshRecordings(); });
+  p2pGrid.querySelectorAll('[data-cpuid]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cpuid);b.textContent='✓';setTimeout(()=>b.textContent='📋 UID',900);});
   p2pGrid.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>window.APTool.openExternal(b.dataset.open));
   p2pGrid.querySelectorAll('[data-delp2p]').forEach(b=>b.onclick=async()=>{const r=await window.APTool.deleteP2p(b.dataset.delp2p);p2pDevs=r.p2pDevices||[];renderP2p();});
 }

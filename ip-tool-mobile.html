@@ -61,12 +61,12 @@
       <h2>⬇️ Download A.P. Enterprises IP Tool (All OS)</h2>
       <p class="muted">100% Free &amp; Open Source — Runs completely offline on your own device (zero cloud server load).</p>
       <div class="dl-grid">
-        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.4.0-Windows.exe" target="_blank" rel="noopener noreferrer">🪟 Windows v3.4.0 (.exe)</a>
-        <a class="btn btn-b" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.4.0-Linux.AppImage" target="_blank" rel="noopener noreferrer">🐧 Linux v3.4.0 (.AppImage)</a>
-        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.4.0-Linux.deb" target="_blank" rel="noopener noreferrer">🐧 Ubuntu v3.4.0 (.deb)</a>
-        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.4.0-macOS.dmg" target="_blank" rel="noopener noreferrer">🍎 macOS v3.4.0 (.dmg)</a>
-        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-mobile-latest/AP-Enterprises-IP-Tool-Android.apk" target="_blank" rel="noopener noreferrer">🤖 Android (.apk)</a>
-        <a class="btn" href="./app.html">📲 iOS / PWA Install</a>
+        <a class="btn btn-r" data-track-dl="windows" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.5.0-Windows.exe" target="_blank" rel="noopener noreferrer">🪟 Windows v3.5.0 (.exe)</a>
+        <a class="btn btn-b" data-track-dl="linux-appimage" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.5.0-Linux.AppImage" target="_blank" rel="noopener noreferrer">🐧 Linux v3.5.0 (.AppImage)</a>
+        <a class="btn" data-track-dl="linux-deb" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.5.0-Linux.deb" target="_blank" rel="noopener noreferrer">🐧 Ubuntu v3.5.0 (.deb)</a>
+        <a class="btn" data-track-dl="macos" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-v3.5.0-macOS.dmg" target="_blank" rel="noopener noreferrer">🍎 macOS v3.5.0 (.dmg)</a>
+        <a class="btn btn-r" data-track-dl="android" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-mobile-latest/AP-Enterprises-IP-Tool-Android.apk" target="_blank" rel="noopener noreferrer">🤖 Android (.apk)</a>
+        <a class="btn" data-track-dl="ios-pwa" href="./app.html">📲 iOS / PWA Install</a>
       </div>
       <div class="muted" style="margin-top:4px">All releases: <a href="https://github.com/rajeevks844/ap-enterprises-v3/releases" target="_blank" rel="noopener noreferrer" style="color:#38bdf8">GitHub Releases ↗</a></div>
     </div>
@@ -80,10 +80,12 @@
         <div>
           <label>Camera Brand</label>
           <select id="mBrand">
-            <option value="CP Plus">CP Plus (Dahua/DHIP)</option>
+            <option value="CP Plus">CP Plus / InstOn (Dahua/DHIP)</option>
+            <option value="EzCam">EzCam / CP Plus Ezykam</option>
             <option value="Hikvision">Hikvision / HiLook / Prama</option>
             <option value="Dahua">Dahua / IMOU / Amcrest</option>
             <option value="EZVIZ">EZVIZ</option>
+            <option value="Royal Shield">Royal Shield / Royal Enfield</option>
             <option value="Uniview">Uniview / Uniarch</option>
             <option value="Axis">Axis</option>
             <option value="Tapo">TP-Link Tapo / VIGI</option>
@@ -160,7 +162,9 @@
 <script>
 const PATHS = {
   'CP Plus': { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
+  'EzCam':   { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
   'Dahua':   { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
+  'Royal Shield': { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
   'Hikvision': { main: '/Streaming/Channels/101', sub: '/Streaming/Channels/102', snap: '/ISAPI/Streaming/channels/101/picture' },
   'EZVIZ':   { main: '/h264_stream', sub: '/h264_stream', snap: '/ISAPI/Streaming/channels/101/picture' },
   'Uniview': { main: '/media/video1', sub: '/media/video2', snap: '/LAPI/V1.0/Channels/1/Media/Snapshot' },
@@ -305,6 +309,20 @@ function switchTab(id) {
   if (id === 'mVault') renderVault();
 }
 document.querySelectorAll('.bnav button').forEach(b => b.onclick = () => switchTab(b.dataset.mt));
+function trackToolEvent(eventType, platform) {
+  try {
+    fetch('/api/public/track-download', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      keepalive: true,
+      body: JSON.stringify({ eventType, platform, version: '3.5.0' })
+    }).catch(() => {});
+  } catch {}
+}
+document.querySelectorAll('[data-track-dl]').forEach(a => {
+  a.addEventListener('click', () => trackToolEvent('download', a.dataset.trackDl));
+});
+if (location.protocol.startsWith('http')) trackToolEvent('open', 'web-mobile');
 renderVault();
 </script>
 </body>

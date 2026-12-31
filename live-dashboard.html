@@ -106,6 +106,25 @@
           <div class="ld-list" id="ldEnqClientFeed"></div>
         </section>
       </div>
+
+      <!-- Live IP Tool Download & Usage Analytics -->
+      <section class="pg-card" style="margin:14px 0 0">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+          <h3 style="margin:0">📊 A.P. Enterprises IP Tool — Live Download &amp; Usage Analytics</h3>
+          <a href="./ip-tool" style="font-size:12px;font-weight:800;color:var(--pg-blue);text-decoration:none">Open Download Hub →</a>
+        </div>
+        <div class="ld-kpi-grid" id="ldDlKpiGrid" style="margin-bottom:10px"></div>
+        <div class="ld-two">
+          <div>
+            <strong style="font-size:12.5px">By Platform (Win / Linux / macOS / Android / iOS)</strong>
+            <div class="ld-list" id="ldDlByPlatform" style="margin-top:6px"></div>
+          </div>
+          <div>
+            <strong style="font-size:12.5px">Recent Downloads &amp; Tool Opens</strong>
+            <div class="ld-list" id="ldDlRecent" style="margin-top:6px"></div>
+          </div>
+        </div>
+      </section>
     </div>
   </main>
 
@@ -191,6 +210,23 @@
         const enq = (d.recentEnquiries || []).slice(0, 5).map((e) => `<div class="ld-item">📩 <strong>${P.esc(e.name)}</strong> (${P.esc(e.service)}) <span class="pg-badge warn">${P.esc(e.status)}</span><div style="color:var(--pg-muted);font-size:11.5px">${P.esc(e.phone)} • ${P.esc(e.email || '—')}</div></div>`);
         const cli = (d.recentClients || []).slice(0, 5).map((c) => `<div class="ld-item">👥 <strong>${P.esc(c.name)}</strong> <span class="pg-badge ok">${P.esc(c.source || 'sync')}</span><div style="color:var(--pg-muted);font-size:11.5px">${P.esc(c.email || '—')} • ${P.esc(c.phone || '—')}</div></div>`);
         document.getElementById('ldEnqClientFeed').innerHTML = [...enq, ...cli].join('') || '<div class="ld-item" style="color:var(--pg-muted)">No recent enquiries or clients.</div>';
+
+        // Load IP Tool Download & Usage Analytics
+        const dlRes = await fetch(`${P.baseUrl()}/api/admin/download-analytics`, { credentials: 'include', headers: P.headers() });
+        const dl = await dlRes.json().catch(() => ({}));
+        if (dlRes.ok && dl.ok) {
+          document.getElementById('ldDlKpiGrid').innerHTML = [
+            ['Total Downloads', dl.totalDownloads || 0, 'green'],
+            ['Tool Opens', dl.totalOpens || 0, ''],
+            ['Last 24 Hours', dl.last24h || 0, (dl.last24h || 0) > 0 ? 'green' : ''],
+            ['Last 7 Days', dl.last7d || 0, ''],
+            ['Unique Users', dl.uniqueUsers || 0, '']
+          ].map(([k, v, cls]) => `<div class="ld-kpi ${cls}"><span>${P.esc(k)}</span><strong>${P.esc(v)}</strong></div>`).join('');
+          document.getElementById('ldDlByPlatform').innerHTML = (dl.byPlatform || []).length
+            ? dl.byPlatform.map((x) => `<div class="ld-item"><strong>${P.esc(String(x.platform).toUpperCase())}</strong> <span class="pg-badge ok" style="float:right">${x.count}</span></div>`).join('')
+            : '<div class="ld-item" style="color:var(--pg-muted)">No downloads recorded yet.</div>';
+          document.getElementById('ldDlRecent').innerHTML = (dl.recent || []).slice(0, 8).map((x) => `<div class="ld-item">${x.event_type === 'download' ? '⬇️' : '🟢'} <strong>${P.esc(x.platform)}</strong> <span class="pg-badge">${P.esc(x.version || '')}</span> <span style="float:right;color:var(--pg-muted);font-size:11px">${P.esc(String(x.created_at || '').slice(0, 16).replace('T', ' '))}</span></div>`).join('') || '<div class="ld-item" style="color:var(--pg-muted)">No events yet.</div>';
+        }
       } catch {}
     };
 
