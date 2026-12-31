@@ -83,7 +83,7 @@ jobs:
             gh release create "$TAG" release-assets/* \
               --repo "$GH_REPO" \
               --target "${{ github.sha }}" \
-              --title "A.P. Enterprises IP Tool v3.5.0 (Windows / Linux / macOS)" \
-              --notes "v3.5.0: P2P / Instant Online (CP Plus InstOn, EzCam/Ezykam, Hik-Connect, DMSS, Royal Shield) Live Stream + Record + Playback, In-App MP4 Video Player in NVR tab, Hide 2x2 Grid when stopped, Employee session persistence & Live Download Analytics + SHA256SUMS.txt." \
+              --title "A.P. Enterprises IP Tool v3.5.1 (Windows / Linux / macOS)" \
+              --notes "v3.5.1: In-app update release — RTSPS (TLS port 322) support across desktop & mobile, Instant Online / P2P removed, In-App MP4 Video Playback in NVR tab, Hide 2x2 Grid when stopped, Features PDF guide, copyright footer, 393+ camera brands, Auto-Install Updates & SHA256SUMS.txt." \
               --latest=false
           done
