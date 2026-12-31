@@ -1,0 +1,16 @@
+{
+  "app": "A.P. Enterprises IP, NVR & CCTV Tool",
+  "version": "3.3.0",
+  "algorithm": "SHA-256",
+  "generatedAt": "2026-12-31T15:57:33.482Z",
+  "files": {
+    "main.js": "7f1ba87733b3cd3123a9bd2d9ee86af55cb29ece0e3e3a40262e12b67b45bda0",
+    "preload.js": "fc15d9886a07bceb86db8ecb7d66446cfda7e86e4eada5bb04355045b8f11b02",
+    "scanner-engine.js": "b69625098487e6d7b45a6b2c6d30058760cad18b03e044b99277aed78b47fb9c",
+    "stream-server.js": "2aa438f96eb7f3ac818509c3bd89939007a3e927fbc0962f76c7c654d06586a9",
+    "brands-db.js": "0bb9f667706553f7213e2aa09f77a9fc1537fca4b9f476c3702bd1b88509b9db",
+    "xlsx-lite.js": "59772cdb21dc139844da043f5b8902a04cceb3f8dbbbd4bb38da58abb2956d57",
+    "index.html": "de4fb98c07220643ae708acfadcef66da9d586bd9fc9287ab22d917b9ca5e989",
+    "assets/icon.png": "5e18540d894094be8d2b587ca14e550f90d5fd5ff5a99fd58a3c8647e661ee21"
+  }
+}

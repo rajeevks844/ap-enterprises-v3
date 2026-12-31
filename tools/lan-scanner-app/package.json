@@ -1,7 +1,7 @@
 {
   "name": "ap-enterprises-ip-tool",
-  "version": "3.2.0",
-  "description": "A.P. Enterprises — Offline Multi-Series IP Camera/DVR/NVR (350+ Brands), Auto-Channel Detect (1..32 + 2x2 Grid), ONVIF/ODM, FFmpeg/GStreamer/MPV/VLC Live Stream",
+  "version": "3.3.0",
+  "description": "A.P. Enterprises — Offline IP Camera/DVR/NVR (400+ Brands incl. Royal Shield), Local NVR Recorder, Bulk RTSP/Ping/FFprobe, Excel Import & SHA-256 Verified",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
   "homepage": "https://apenterprises.store",
   "license": "MIT",
@@ -34,6 +34,8 @@
       "scanner-engine.js",
       "stream-server.js",
       "brands-db.js",
+      "xlsx-lite.js",
+      "integrity.json",
       "index.html",
       "assets/**/*"
     ],

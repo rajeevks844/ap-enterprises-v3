@@ -79,8 +79,15 @@ const RAW_BRANDS = [
   'Yale', 'YI', 'Yudor', 'YOOSEE',
   // Z
   'Zavio', 'Zicom', 'ZKTeco', 'Zebronics', 'Zmodo', 'ZOSI', 'ZUMIMALL', 'Zenitel', 'ZUMI',
-  // Popular Indian Market Aliases
-  'CP Plus'
+  // Royal Shield + Popular Indian & Global Series / Models
+  'CP Plus', 'CP Plus Ezykam', 'CP Plus Guard+', 'CP Plus Indigo', 'CP Plus Orange',
+  'Royal Shield', 'Royal Shield Pro', 'Royal Shield DVR', 'Royal Shield NVR', 'Royal Enfield (Royal Shield)',
+  'Hikvision ColorVu', 'Hikvision AcuSense', 'Dahua WizSense', 'Dahua Cooper',
+  'Trueview', 'Prama India', 'Godrej Eve', 'Honeywell Impact', 'Matrix SATATYA',
+  'Sparsh Securitas', 'Vantage Security', 'Adiance', 'eSSL Security',
+  'Qubo Smart Cam', 'Airtel Xstream Cam', 'JioHome Cam', 'Mi Home', 'Realme Smart Cam',
+  'Kent CamEye', 'Wipro Smart Cam', 'Havells Smart Cam', 'Zebronics Smart Cam',
+  'Dericam', 'Sannce', 'Sv3c', 'Sricam', 'Imou Ranger', 'Imou Bullet', 'Uniview ColorHunter'
 ];
 
 // Brand-specific RTSP / Snapshot / Port profiles
@@ -144,6 +151,16 @@ const PROFILES = {
   xiaomi:     { rtsp: '/live/ch00_0', sub: '/live/ch00_1', snap: '', ports: [554, 8554], proto: 'RTSP / ONVIF' },
   zosi:       { rtsp: '/h264Preview_01_main', sub: '/h264Preview_01_sub', snap: '', ports: [80, 554], proto: 'ONVIF / RTSP' },
   provision:  { rtsp: '/profile1', sub: '/profile2', snap: '', ports: [80, 554], proto: 'ONVIF / RTSP' },
+  'royal shield': { rtsp: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1', ports: [80, 554, 8899, 34567, 37777], proto: 'ONVIF / XM / DHIP' },
+  'royal enfield': { rtsp: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1', ports: [80, 554, 8899, 34567, 37777], proto: 'ONVIF / XM / DHIP' },
+  trueview:   { rtsp: '/onvif1', sub: '/onvif2', snap: '', ports: [80, 554, 8899, 34567], proto: 'ONVIF / RTSP' },
+  vantage:    { rtsp: '/Streaming/Channels/101', sub: '/Streaming/Channels/102', snap: '', ports: [80, 554, 8000, 8899], proto: 'ONVIF / RTSP' },
+  essl:       { rtsp: '/ch01/0', sub: '/ch01/1', snap: '', ports: [80, 554, 4370], proto: 'ONVIF / RTSP' },
+  adiance:    { rtsp: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '', ports: [80, 554, 37777], proto: 'ONVIF / RTSP' },
+  sricam:     { rtsp: '/onvif1', sub: '/onvif2', snap: '', ports: [554, 8899], proto: 'ONVIF / RTSP' },
+  dericam:    { rtsp: '/videoMain', sub: '/videoSub', snap: '', ports: [80, 554], proto: 'ONVIF / RTSP' },
+  sannce:     { rtsp: '/Streaming/Channels/101', sub: '/Streaming/Channels/102', snap: '', ports: [80, 554, 8000], proto: 'ONVIF / RTSP' },
+  sv3c:       { rtsp: '/11', sub: '/12', snap: '', ports: [80, 554], proto: 'ONVIF / RTSP' },
   '2n':       { rtsp: '/api/camera/snapshot', sub: '/api/camera/snapshot', snap: '/api/camera/snapshot?width=640&height=480', ports: [80, 443, 554], proto: 'ONVIF / HTTP' }
 };
 

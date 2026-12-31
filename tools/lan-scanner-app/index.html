@@ -4,58 +4,65 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http://127.0.0.1:*; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-<title>A.P. Enterprises — IP &amp; CCTV Tool v3.1</title>
+<title>A.P. Enterprises — IP, NVR &amp; CCTV Tool v3.3</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
   header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.42);flex-wrap:wrap}
   .brand{display:flex;align-items:center;gap:12px}
-  .brand img{width:46px;height:46px;border-radius:12px;border:1.5px solid rgba(56,189,248,.6);box-shadow:0 4px 16px rgba(14,165,233,.25);background:#020617;padding:2px}
+  .brand img{width:48px;height:48px;border-radius:50%;border:2px solid #e11d48;box-shadow:0 4px 16px rgba(225,29,72,.32);background:#fff;padding:2px;object-fit:contain}
   .brand h1{font-size:18px;letter-spacing:.3px}.brand span{font-size:11px;color:#94a3b8;display:block}
-  #updateBar{display:none;background:linear-gradient(90deg,#0369a1,#be123c);padding:8px 18px;font-size:12.5px;align-items:center;justify-content:space-between;gap:10px}
+  #updateBar{display:none;background:linear-gradient(90deg,#0369a1,#be123c);padding:8px 18px;font-size:12.5px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
   nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;background:#070b14;border-bottom:1px solid rgba(255,255,255,.08)}
-  .tab{background:#0f172a;color:#cbd5e1;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+  .tab{background:#0f172a;color:#cbd5e1;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   .tab.active{background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border-color:rgba(255,255,255,.22)}
-  main{flex:1;padding:16px 18px;max-width:1320px;width:100%;margin:0 auto}
+  main{flex:1;padding:14px 18px;max-width:1360px;width:100%;margin:0 auto}
   .pane{display:none}.pane.active{display:block}
   .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-  input,select{background:#0b101b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 11px;font:inherit;font-size:12.5px}
-  button{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 12px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
+  input,select,textarea{background:#0b101b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 11px;font:inherit;font-size:12.5px}
+  textarea{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
+  button{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   button:hover{border-color:#38bdf8}
   .btn-r{background:linear-gradient(135deg,#e11d48,#be123c);border-color:rgba(255,255,255,.2)}
   .btn-b{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8}
   .btn-g{background:linear-gradient(135deg,#15803d,#16a34a);border-color:#4ade80}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(295px,1fr));gap:10px}
-  .card{background:#0b101b;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:13px;display:grid;gap:6px;overflow-wrap:anywhere}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+  .card{background:#0b101b;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere}
   .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.38)}
   .badge.c{background:rgba(56,189,248,.16);color:#38bdf8;border-color:rgba(56,189,248,.38)}
+  .badge.w{background:rgba(245,158,11,.18);color:#fbbf24;border-color:rgba(245,158,11,.4)}
   .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#38bdf8;word-break:break-all}
-  .url-box{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:8px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+  .url-box{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
   .muted{font-size:12px;color:#94a3b8}
   .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
   .bcard{background:#0b101b;border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:10px;cursor:pointer;display:grid;gap:3px}
   .bcard:hover{border-color:#e11d48}
   .stream-box{margin-top:10px;background:#020617;border:1.5px solid rgba(56,189,248,.38);border-radius:12px;padding:10px;min-height:290px;display:grid;place-items:center;text-align:center;overflow:hidden}
-  .stream-box img{max-width:100%;max-height:500px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:#000}
+  .stream-box img{max-width:100%;max-height:500px;border-radius:8px;background:#000}
   .ch-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
   .ch-chip{padding:5px 10px;border-radius:8px;background:#0f172a;border:1px solid rgba(56,189,248,.3);font-size:11.5px;font-weight:700;cursor:pointer;color:#e2e8f0}
   .ch-chip.active{background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border-color:#7dd3fc}
   .quad-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
   .quad-tile{background:#000;border:1px solid rgba(56,189,248,.35);border-radius:8px;overflow:hidden;position:relative;min-height:185px;display:grid;place-items:center}
-  .quad-tile img{width:100%;height:100%;max-height:260px;object-fit:contain;border:none;border-radius:0}
+  .quad-tile img{width:100%;height:100%;max-height:260px;object-fit:contain}
   .quad-label{position:absolute;top:6px;left:6px;background:rgba(2,6,23,.82);color:#38bdf8;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;border:1px solid rgba(56,189,248,.4)}
-  .odm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:8px;margin-top:6px}
+  .odm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:8px;margin-top:6px}
   .odm-kv{background:#05070c;border:1px solid rgba(255,255,255,.09);border-radius:8px;padding:8px 10px}
   .odm-kv small{display:block;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px}
   .odm-kv strong{font-size:12.5px;color:#f8fafc}
+  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
+  th,td{border:1px solid rgba(255,255,255,.1);padding:7px 8px;text-align:left;vertical-align:top}
+  th{background:#0f172a;color:#38bdf8;font-size:11px;text-transform:uppercase}
+  .tbl-wrap{overflow-x:auto}
   pre{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:10px;padding:12px;color:#38bdf8;font-size:11.5px;white-space:pre-wrap;word-break:break-word;margin-top:10px}
 </style>
 </head>
 <body>
 <div id="updateBar">
   <span id="updateText">⬆️ A new version of A.P. Enterprises IP Tool is available!</span>
-  <div style="display:flex;gap:8px">
-    <button class="btn-g" id="updateDlBtn">⬇️ Download Update</button>
+  <div style="display:flex;gap:8px;flex-wrap:wrap">
+    <button class="btn-g" id="updateDlBtn">⬇️ Download Installer Directly</button>
+    <button id="updatePageBtn">🌐 Release Page</button>
     <button onclick="updateBar.style.display='none'">Later</button>
   </div>
 </div>
@@ -64,103 +71,112 @@
   <div class="brand">
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">— IP &amp; CCTV Tool</span></h1>
-      <span id="hostMeta">v3.1.0 • FFmpeg/GStreamer Live Stream • AES-256-GCM Encrypted • Multi-Series Offline App</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">— IP, NVR &amp; CCTV Tool</span></h1>
+      <span id="hostMeta">v3.3.0 • Local NVR Recorder • FFmpeg/GStreamer • SHA-256 Verified</span>
     </div>
   </div>
-  <div style="display:flex;gap:7px;align-items:center;flex-wrap:wrap">
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
     <button onclick="window.APTool.openExternal('https://apenterprises.store/')">🏠 Website Home</button>
     <button onclick="checkUpdates(true)">🔄 Check Update</button>
     <button onclick="exportCsv()">⬇️ Export CSV</button>
-    <span class="badge">🔒 Encrypted</span>
-    <span class="badge c" id="brandBadge">350 Brands</span>
+    <span class="badge" id="integrityBadge">🛡️ Verifying…</span>
+    <span class="badge c" id="brandBadge">Brands</span>
   </div>
 </header>
 
 <nav>
-  <button class="tab active" data-t="scan">📡 Multi-Series Scanner</button>
-  <button class="tab" data-t="onvif">🎯 ONVIF / ODM &amp; Live Stream</button>
-  <button class="tab" data-t="brands">🎥 350 Brands &amp; Auto-RTSP (<span id="bCnt">0</span>)</button>
-  <button class="tab" data-t="rtsp">🧪 2-Way RTSP Tester</button>
-  <button class="tab" data-t="saved">💾 Saved Vault (<span id="sCnt">0</span>)</button>
+  <button class="tab active" data-t="scan">📡 Scanner</button>
+  <button class="tab" data-t="onvif">🎯 ONVIF / Live Stream</button>
+  <button class="tab" data-t="nvr">⏺️ NVR Recorder (<span id="recCnt">0</span>)</button>
+  <button class="tab" data-t="bulk">🧪 Bulk RTSP / Ping / Excel</button>
+  <button class="tab" data-t="brands">🎥 Brands (<span id="bCnt">0</span>)</button>
+  <button class="tab" data-t="saved">💾 Vault (<span id="sCnt">0</span>)</button>
 </nav>
 
 <main>
-  <!-- TAB 1: MULTI-SERIES SCANNER (NOW FINDS PHONES, LAPTOPS & CAMERAS) -->
+  <!-- TAB 1: MULTI-SERIES SCANNER + MULTI-SELECT BULK ACTIONS + PING -->
   <section class="pane active" id="pScan">
     <div class="bar">
       <label class="muted"><strong>ipconfig:</strong></label>
-      <select id="adSel" style="min-width:210px"></select>
-      <input id="targetInp" style="flex:1;min-width:210px" placeholder="192.168.1.1-254, 192.168.0.1-254">
+      <select id="adSel" style="min-width:195px"></select>
+      <input id="targetInp" style="flex:1;min-width:200px" placeholder="192.168.1.1-254, 192.168.0.1-254">
       <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="allSeriesChk" checked> <strong>All IP Series</strong></label>
-      <button class="btn-r" onclick="runScan('all')">📡 Scan All (Cameras + Phones + PCs)</button>
+      <button class="btn-r" onclick="runScan('all')">📡 Scan All</button>
       <button class="btn-b" onclick="runScan('cameras')">🎥 Cameras Only</button>
-      <button onclick="runScan('wifi')">📱 Phones / Wi-Fi</button>
+      <button class="btn-b" onclick="runScan('wifi')">📱 Phones / Wi-Fi</button>
     </div>
     <div class="bar">
       <button class="tab active" data-f="all">All (<span id="fAll">0</span>)</button>
-      <button class="tab" data-f="cctv">🎥 Cameras / NVR / DVR (<span id="fCctv">0</span>)</button>
-      <button class="tab" data-f="wifi">📱 Phones / PCs / Routers (<span id="fWifi">0</span>)</button>
-      <input id="searchScan" placeholder="Filter IP, brand, model, MAC, phone..." style="margin-left:auto;min-width:230px">
+      <button class="tab" data-f="cctv">🎥 Cameras/DVR/NVR (<span id="fCctv">0</span>)</button>
+      <button class="tab" data-f="wifi">📱 Phones/PCs/Routers (<span id="fWifi">0</span>)</button>
+      <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;margin-left:8px"><input type="checkbox" id="selAllChk"> Select All</label>
+      <button onclick="sendSelectedToBulk('ping')">🏓 Bulk Ping (<span id="selCnt">0</span>)</button>
+      <button onclick="sendSelectedToBulk('rtsp')">🧪 Bulk RTSP</button>
+      <button onclick="sendSelectedToBulk('onvif')">🎯 Bulk ONVIF</button>
+      <input id="searchScan" placeholder="Filter IP, brand, model, MAC..." style="margin-left:auto;min-width:190px">
     </div>
-    <div id="msg" class="muted" style="font-weight:700;margin-bottom:10px">Active UDP/ARP wake + mDNS + SADP + CP+ DHIP + ONVIF enabled — discovers cameras on ANY IP series AND connected iPhones/Android phones/PCs!</div>
+    <div id="msg" class="muted" style="font-weight:700;margin-bottom:10px">All-Series Mode ON — discovers cameras/DVRs on any IP series plus connected iPhones, Android phones &amp; PCs.</div>
     <div class="grid" id="scanGrid"></div>
   </section>
 
-  <!-- TAB 2: ONVIF / ODM DEVICE MANAGER & LIVE RTSP STREAMING (FFMPEG + GSTREAMER + VLC) -->
+  <!-- TAB 2: ONVIF / ODM & LIVE STREAMING (CH 1..32, HD/SD/AUTO, FFPROBE, RECORD) -->
   <section class="pane" id="pOnvif">
     <div class="card" style="margin-bottom:12px">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <strong>🎯 ONVIF Device Manager (ODM) &amp; Live RTSP Streamer</strong>
-        <span class="muted" id="engineStatus">Detecting FFmpeg / GStreamer / VLC…</span>
+        <strong>🎯 ONVIF Device Manager (ODM), Live Stream &amp; Quick Record</strong>
+        <span class="muted" id="engineStatus">Detecting engines…</span>
       </div>
       <div class="bar" style="margin:6px 0 0">
-        <input id="ovBrandFilter" placeholder="🔍 Filter 350 brands..." style="width:155px">
-        <select id="ovBrandSel" style="min-width:175px;max-width:210px"></select>
-        <input id="ovIp" placeholder="DVR / Cam IP (192.168.1.64)" style="width:175px">
-        <input id="ovPort" type="number" value="80" title="HTTP / ONVIF Port (80 or 8899)" placeholder="Port" style="width:70px">
-        <input id="ovRtspPort" type="number" value="554" title="RTSP Port" placeholder="RTSP" style="width:68px">
-        <select id="ovChSel" title="DVR / NVR Channel" style="width:92px"></select>
-        <select id="ovSubSel" title="Stream Quality" style="width:105px">
-          <option value="0">Main Stream</option>
-          <option value="1">Sub Stream</option>
+        <input id="ovBrandFilter" placeholder="🔍 Filter brands (Royal Shield, CP Plus…)" style="width:205px">
+        <select id="ovBrandSel" style="min-width:175px;max-width:220px"></select>
+        <input id="ovIp" placeholder="DVR / Cam IP (192.168.1.64)" style="width:168px">
+        <input id="ovPort" type="number" value="80" title="HTTP / ONVIF Port" style="width:68px">
+        <input id="ovRtspPort" type="number" value="554" title="RTSP Port" style="width:66px">
+        <select id="ovChSel" title="DVR / NVR Channel" style="width:86px"></select>
+        <select id="ovSubSel" title="Stream Type" style="width:100px">
+          <option value="0">Main</option>
+          <option value="1">Sub</option>
         </select>
-        <input id="ovUser" value="admin" placeholder="Username" style="width:96px">
-        <input id="ovPass" type="password" placeholder="Password" style="width:120px">
+        <select id="ovQualSel" title="Quality / Resolution" style="width:118px">
+          <option value="auto">Auto Quality</option>
+          <option value="hd">HD (720p)</option>
+          <option value="sd">SD (360p)</option>
+        </select>
+        <input id="ovUser" value="admin" placeholder="User" style="width:88px">
+        <input id="ovPass" type="password" placeholder="Password" style="width:112px">
         <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="ovShowPw"> Show</label>
-        <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="ovHttps"> 443</label>
       </div>
       <div class="bar" style="margin:2px 0 0">
-        <select id="streamEngineSel" title="Live Stream Engine">
+        <select id="streamEngineSel">
           <option value="ffmpeg">🚀 Live: FFmpeg (Built-in)</option>
           <option value="gstreamer">🎬 Live: GStreamer</option>
-          <option value="snapshot">🖼️ Live: HTTP Snapshot</option>
+          <option value="snapshot">🖼️ Live: Snapshot</option>
         </select>
-        <button class="btn-b" onclick="runDetectDvr()">🔍 Detect DVR/NVR &amp; Channels</button>
+        <button class="btn-b" onclick="runDetectDvr()">🔍 Detect DVR/Channels</button>
         <button class="btn-r" onclick="runOnvifTest()">🎯 ONVIF Test</button>
         <button class="btn-g" id="ovLiveBtn" onclick="toggleLiveStream()">▶️ Live Stream</button>
-        <button class="btn-b" onclick="startQuadGrid()">⊞ 4-Cam Grid (2×2)</button>
+        <button class="btn-r" id="ovRecBtn" onclick="quickRecordCurrent()">⏺️ Record (NVR)</button>
+        <button class="btn-b" onclick="startQuadGrid()">⊞ 4-Cam Grid</button>
+        <button onclick="runProbeCurrent()">📐 FFprobe</button>
+        <button onclick="runPingCurrent()">🏓 Ping</button>
         <button onclick="launchExt('vlc')">🟠 VLC</button>
         <button onclick="launchExt('mpv')">🟣 MPV</button>
-        <button onclick="launchExt('ffplay')">⚡ FFplay</button>
         <button onclick="launchExt('gstreamer')">🎬 GStreamer</button>
         <button onclick="launchExt('odm')">🛠️ ODM</button>
       </div>
 
-      <!-- CLICKABLE DVR / NVR CHANNELS (CH 1, CH 2, CH 3, CH 4...) -->
       <div class="ch-bar" id="ovChChips" style="display:none"></div>
 
-      <!-- AUTO-GENERATED RTSP & SNAPSHOT URLS -->
       <div class="url-box">
-        <span class="mono" id="ovRtspDisplay">RTSP: (enter IP, channel &amp; brand — works for DVR, NVR &amp; IP Cameras!)</span>
+        <span class="mono" id="ovRtspDisplay">RTSP: (enter IP, channel &amp; brand)</span>
         <div style="display:flex;gap:6px">
-          <button id="ovCopyRtspBtn" class="btn-b">📋 Copy RTSP (for VLC)</button>
+          <button id="ovCopyRtspBtn" class="btn-b">📋 Copy RTSP (VLC)</button>
           <button id="ovCopySubBtn">📋 Sub-Stream</button>
         </div>
       </div>
       <div class="url-box" id="ovSnapRow">
         <span class="mono" id="ovSnapDisplay">Snapshot: —</span>
-        <button id="ovCopySnapBtn">📋 Copy Snapshot URL</button>
+        <button id="ovCopySnapBtn">📋 Copy Snapshot</button>
       </div>
       <div class="url-box" id="ovCmdRow" style="display:none">
         <span class="mono" id="ovCmdDisplay" style="color:#4ade80;font-size:11px"></span>
@@ -174,22 +190,81 @@
         </div>
       </div>
 
-      <div id="ovMeta" class="muted">Performs real WS-Security PasswordDigest handshake AND auto-generates RTSP URLs for all 350 camera brands. Live streaming uses bundled FFmpeg (no VLC needed!).</div>
+      <div id="ovMeta" class="muted">Select HD / SD / Auto quality above. Click <strong>⏺️ Record (NVR)</strong> to save live MP4 directly to your laptop!</div>
       <div class="odm-grid" id="odmInfoGrid" style="display:none"></div>
     </div>
 
     <div class="stream-box" id="ovStreamBox">
-      <span class="muted">Enter camera IP, username &amp; password above and click <strong>▶️ Start Live Stream</strong> (built-in FFmpeg/GStreamer) or <strong>🎯 Test ONVIF &amp; Generate RTSP</strong>.</span>
+      <span class="muted">Enter IP, username &amp; password and click <strong>▶️ Live Stream</strong> or <strong>⊞ 4-Cam Grid</strong>.</span>
     </div>
     <pre id="ovJson" style="display:none"></pre>
   </section>
 
-  <!-- TAB 3: 350 BRANDS & AUTOMATIC RTSP / HTTPS 443 BUILDER -->
+  <!-- TAB 3: LOCAL NVR RECORDER (MULTI-CHANNEL MP4 RECORDING ON LAPTOP) -->
+  <section class="pane" id="pNvr">
+    <div class="card" style="margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <strong>⏺️ Local NVR Recorder (Saves MP4 Directly on Your Laptop)</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button onclick="nvrChooseDir()">📁 Change Folder</button>
+          <button onclick="window.APTool.recOpenDir(recDir)">📂 Open Folder</button>
+          <button onclick="refreshRecordings()">🔄 Refresh</button>
+        </div>
+      </div>
+      <div class="muted">Recording Folder: <span class="mono" id="nvrDirLbl">—</span></div>
+      <div class="bar" style="margin:4px 0 0">
+        <input id="nvrIp" placeholder="DVR / Cam IP" style="width:160px">
+        <select id="nvrBrand" style="min-width:160px"></select>
+        <select id="nvrCh" style="width:86px"></select>
+        <input id="nvrLabel" placeholder="Label (e.g. Gate, Shop)" style="width:150px">
+        <input id="nvrUser" value="admin" placeholder="User" style="width:85px">
+        <input id="nvrPass" type="password" placeholder="Password" style="width:110px">
+        <button class="btn-r" onclick="nvrStartOne()">⏺️ Start Recording</button>
+        <button class="btn-b" onclick="nvrStartAll4()">⏺️ Record CH 1–4</button>
+      </div>
+      <div id="nvrMsg" class="muted" style="font-weight:700">Records via zero-CPU stream copy (-c:v copy) so your laptop stays fast!</div>
+    </div>
+
+    <div class="card" style="margin-bottom:12px">
+      <strong>🔴 Active Recordings</strong>
+      <div id="nvrActiveList" class="muted">No active recordings.</div>
+    </div>
+
+    <div class="card">
+      <strong>📼 Saved MP4 Recordings on Laptop</strong>
+      <div id="nvrFilesList" class="muted">No saved recordings yet.</div>
+    </div>
+  </section>
+
+  <!-- TAB 4: BULK RTSP / PING / FFPROBE TESTER + EXCEL IMPORT -->
+  <section class="pane" id="pBulk">
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
+        <strong>🧪 Bulk RTSP, Ping &amp; FFprobe Resolution Tester (Excel Import Supported!)</strong>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="btn-b" onclick="bulkImportExcel()">📂 Import Excel (.xlsx / .csv)</button>
+          <button class="btn-g" onclick="runBulkTest()">🚀 Run Bulk Test (Ping + RTSP + FFprobe)</button>
+          <button onclick="bulkExportCsv()">⬇️ Export Report CSV</button>
+        </div>
+      </div>
+      <p class="muted">Paste IPs or RTSP URLs (one per line), import an <code>.xlsx</code>/<code>.csv</code> file (columns: <code>name, ip, rtsp, brand, user, pass, channel</code>), or select devices from the <strong>Scanner</strong> tab!</p>
+      <textarea id="bulkInput" placeholder="192.168.1.1&#10;rtsp://admin:pass@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0&#10;rtsp://admin:pass@192.168.1.64:554/cam/realmonitor?channel=2&subtype=0"></textarea>
+      <div id="bulkStatus" class="muted" style="font-weight:700"></div>
+      <div class="tbl-wrap">
+        <table id="bulkTable" style="display:none">
+          <thead><tr><th>Label / Host</th><th>Ping</th><th>RTSP Status</th><th>Codec</th><th>Resolution</th><th>FPS</th><th>RTSP (Masked)</th><th>Notes</th></tr></thead>
+          <tbody id="bulkTbody"></tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- TAB 5: ALL BRANDS (INCL. ROYAL SHIELD) -->
   <section class="pane" id="pBrands">
     <div class="bar">
-      <input id="brandSearch" placeholder="Search 350 brands (CP Plus, Hikvision, Dahua, Axis, Tapo, Godrej...)" style="flex:1;min-width:240px">
+      <input id="brandSearch" placeholder="Search brands (Royal Shield, CP Plus, Hikvision, Dahua, Trueview, Axis, Tapo…)" style="flex:1;min-width:250px">
       <input id="genIp" placeholder="IP" value="192.168.1.64" style="width:140px">
-      <input id="genPort" type="number" value="554" placeholder="Port" style="width:74px">
+      <input id="genPort" type="number" value="554" style="width:74px">
       <input id="genUser" placeholder="User" value="admin" style="width:90px">
       <input id="genPass" type="password" placeholder="Password" style="width:115px">
       <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="genShowPw"> Show</label>
@@ -198,38 +273,30 @@
     <div class="bgrid" id="brandsGrid"></div>
   </section>
 
-  <!-- TAB 4: TWO-WAY RTSP TESTER -->
-  <section class="pane" id="pRtsp">
-    <div class="bar">
-      <input id="tIp" placeholder="Camera IP" style="width:165px">
-      <input id="tPort" type="number" value="554" style="width:82px">
-      <input id="tRtsp" placeholder="rtsp://user:pass@192.168.1.64:554/Streaming/Channels/101" style="flex:1;min-width:260px">
-      <button class="btn-b" onclick="doRtspTest()">🧪 Run 2-Way Handshake</button>
-      <button class="btn-g" onclick="streamFromRtspTab()">▶️ Live Stream</button>
-    </div>
-    <pre id="tOut" style="display:none"></pre>
-  </section>
-
-  <!-- TAB 5: SAVED ENCRYPTED VAULT -->
+  <!-- TAB 6: SAVED ENCRYPTED VAULT -->
   <section class="pane" id="pSaved">
-    <div class="muted" style="margin-bottom:10px">All saved cameras &amp; scan history are encrypted with <strong>AES-256-GCM</strong> locally on this device (zero cloud load).</div>
+    <div class="muted" style="margin-bottom:10px">Saved cameras &amp; scan history encrypted with <strong>AES-256-GCM</strong> locally on this laptop.</div>
     <div class="grid" id="savedGrid"></div>
   </section>
 </main>
 
 <script>
-let allDevs=[], savedDevs=[], allBrands=[], filter='all';
-let activeStreamId=null, liveTimer=null, activeSnapUrl='', activeRtspRaw='', activeSubRtspRaw='', activeCommands=null, latestReleaseUrl='';
+let allDevs=[], savedDevs=[], allBrands=[], filter='all', selectedIps=new Set();
+let activeStreamId=null, liveTimer=null, activeQuadIds=[], detectedChannels=[];
+let activeSnapUrl='', activeRtspRaw='', activeSubRtspRaw='', activeCommands=null;
+let recDir='', bulkRowsCache=[], updateInfo=null;
 
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const fmtBytes=b=>{b=Number(b)||0;return b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(2)+' MB':b>1e3?(b/1e3).toFixed(1)+' KB':b+' B';};
 const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|ONVIF|SSDP/i.test((d.protocols||[]).join(' '))||(d.openPorts||[]).some(p=>[554,8000,8899,37777,34567,2020,7447,8554,9008,10554].includes(Number(p)));
 const icon=d=>({camera:'📹',nvr:'🗄️',dvr:'📼',phone:'📱',pc:'💻',router:'🌐',printer:'🖨️',iot:'📡'}[d.deviceType]||'🔌');
 const maskUrl=u=>String(u||'').replace(/\/\/([^:@/]+):([^@/]+)@/,'//$1:••••••@');
 
 function switchTab(t){
   document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));
-  const map={scan:'pScan',onvif:'pOnvif',brands:'pBrands',rtsp:'pRtsp',saved:'pSaved'};
+  const map={scan:'pScan',onvif:'pOnvif',nvr:'pNvr',bulk:'pBulk',brands:'pBrands',saved:'pSaved'};
   Object.entries(map).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===t));
+  if(t==='nvr') refreshRecordings();
 }
 document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
@@ -241,23 +308,30 @@ searchScan.oninput=renderScan;
 brandSearch.oninput=renderBrands;
 genShowPw.onchange=()=>{genPass.type=genShowPw.checked?'text':'password';};
 ovShowPw.onchange=()=>{ovPass.type=ovShowPw.checked?'text':'password'; refreshAutoRtsp();};
+selAllChk.onchange=()=>{
+  if(selAllChk.checked) allDevs.forEach(d=>selectedIps.add(d.ip));
+  else selectedIps.clear();
+  renderScan();
+};
 
-function populateOvBrands(q=''){
+function populateBrandSelects(q=''){
   const lq=q.toLowerCase();
   const prev=ovBrandSel.value;
   const list=allBrands.filter(b=>!lq||b.name.toLowerCase().includes(lq)||b.proto.toLowerCase().includes(lq));
   ovBrandSel.innerHTML=list.map(b=>`<option value="${esc(b.name)}">${esc(b.name)} (${esc(b.proto)})</option>`).join('');
   if(prev && list.some(b=>b.name===prev)) ovBrandSel.value=prev;
   else if(list.some(b=>b.name==='CP Plus')) ovBrandSel.value='CP Plus';
+  if(!nvrBrand.options.length){
+    nvrBrand.innerHTML=allBrands.map(b=>`<option value="${esc(b.name)}">${esc(b.name)}</option>`).join('');
+    if(allBrands.some(b=>b.name==='CP Plus')) nvrBrand.value='CP Plus';
+  }
   refreshAutoRtsp();
 }
-ovBrandFilter.oninput=()=>populateOvBrands(ovBrandFilter.value);
-['ovBrandSel','ovIp','ovRtspPort','ovUser','ovPass','ovChSel','ovSubSel'].forEach(id=>{
+ovBrandFilter.oninput=()=>populateBrandSelects(ovBrandFilter.value);
+['ovBrandSel','ovIp','ovRtspPort','ovUser','ovPass','ovChSel','ovSubSel','ovQualSel'].forEach(id=>{
   const el=document.getElementById(id);
   if(el){ el.addEventListener('input', refreshAutoRtsp); el.addEventListener('change', refreshAutoRtsp); }
 });
-
-let detectedChannels=[], activeQuadIds=[];
 
 function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub){
   const bn=String(brandName||'').toLowerCase();
@@ -265,9 +339,9 @@ function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub){
   const s=Number(sub)?1:0;
   const auth=u?`${encodeURIComponent(u)}:${encodeURIComponent(pw||'')}@`:'';
   let pathStr;
-  if(/cp plus|dahua|imou|amcrest|lorex|kbvision|empiretech|intelbras/.test(bn)){
+  if(/cp plus|dahua|imou|amcrest|lorex|kbvision|empiretech|intelbras|royal shield|royal enfield/.test(bn)){
     pathStr=`/cam/realmonitor?channel=${c}&subtype=${s}`;
-  } else if(/hikvision|hilook|prama|ezviz|godrej|hikmicro/.test(bn)){
+  } else if(/hikvision|hilook|prama|ezviz|godrej|hikmicro|vantage|sannce/.test(bn)){
     pathStr=`/Streaming/Channels/${c}0${s?2:1}`;
   } else if(/xiongmai|xm|secureye|besder/.test(bn)){
     pathStr=`/user=${encodeURIComponent(u||'admin')}_password=${encodeURIComponent(pw||'')}_channel=${c}_stream=${s}.sdp`;
@@ -275,10 +349,6 @@ function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub){
     pathStr=s?`/media/video${c*2}`:`/media/video${c*2-1}`;
   } else if(/reolink/.test(bn)){
     pathStr=`/h264Preview_${String(c).padStart(2,'0')}_${s?'sub':'main'}`;
-  } else if(/tvt/.test(bn)){
-    pathStr=`/ch${String(c).padStart(2,'0')}_${s?'sub':'main'}`;
-  } else if(/tiandy/.test(bn)){
-    pathStr=`/video${c}/${s?'sub':'main'}`;
   } else {
     const b=allBrands.find(x=>x.name===brandName)||allBrands[0]||{rtsp:'/stream1',sub:'/stream2'};
     pathStr=s?(b.sub||b.rtsp):b.rtsp;
@@ -294,33 +364,25 @@ function renderChChips(){
   ovChChips.style.display='flex';
   ovChChips.innerHTML='<span class="muted" style="font-weight:700">Channels:</span>'+detectedChannels.map(c=>`<button type="button" class="ch-chip${c.ch===cur?' active':''}" data-ch="${c.ch}">CH ${c.ch}${c.name&&c.name!=='Camera '+c.ch?' • '+esc(c.name):''}</button>`).join('');
   ovChChips.querySelectorAll('[data-ch]').forEach(btn=>btn.onclick=()=>{
-    ovChSel.value=btn.dataset.ch;
-    renderChChips();
-    refreshAutoRtsp();
+    ovChSel.value=btn.dataset.ch; renderChChips(); refreshAutoRtsp();
     if(activeStreamId || liveTimer){ stopActiveStream().then(()=>toggleLiveStream()); }
   });
 }
 
 function refreshAutoRtsp(){
-  const ip=ovIp.value.trim();
-  if(!ip) return;
+  const ip=ovIp.value.trim(); if(!ip) return;
   const b=allBrands.find(x=>x.name===ovBrandSel.value)||allBrands[0]||{name:'CP Plus',rtsp:'/stream1',sub:'/stream2',snap:''};
-  const rp=Number(ovRtspPort.value)||554;
-  const u=ovUser.value.trim(), pw=ovPass.value;
-  const ch=Number(ovChSel.value)||1;
-  const sub=Number(ovSubSel.value)||0;
+  const rp=Number(ovRtspPort.value)||554, u=ovUser.value.trim(), pw=ovPass.value;
+  const ch=Number(ovChSel.value)||1, sub=Number(ovSubSel.value)||0;
   activeRtspRaw=buildBrandRtsp(b.name, ip, rp, u, pw, ch, sub);
   activeSubRtspRaw=buildBrandRtsp(b.name, ip, rp, u, pw, ch, 1);
-  activeSnapUrl=/hikvision|hilook|prama/i.test(b.name)
-    ?`http://${ip}/ISAPI/Streaming/channels/${ch}01/picture`
-    :(b.snap?`http://${ip}${b.snap.replace(/channel=\d+/i,'channel='+ch)}`:`http://${ip}/cgi-bin/snapshot.cgi?channel=${ch}`);
+  activeSnapUrl=/hikvision|hilook|prama/i.test(b.name)?`http://${ip}/ISAPI/Streaming/channels/${ch}01/picture`:`http://${ip}/cgi-bin/snapshot.cgi?channel=${ch}`;
   ovRtspDisplay.textContent=`CH ${ch} (${sub?'Sub':'Main'}): `+(ovShowPw.checked?activeRtspRaw:maskUrl(activeRtspRaw));
   ovSnapDisplay.textContent='Snapshot: '+activeSnapUrl;
   const q=`"${activeRtspRaw}"`;
   activeCommands={
     vlc:`vlc ${q} --rtsp-tcp`,
     mpv:`mpv --rtsp-transport=tcp --profile=low-latency --untimed ${q}`,
-    ffplay:`ffplay -rtsp_transport tcp -fflags nobuffer -flags low_delay ${q}`,
     ffmpeg:`ffmpeg -rtsp_transport tcp -i ${q} -f mjpeg -q:v 5 -r 15 http://127.0.0.1:8090/stream.mjpg`,
     gstreamer:`gst-launch-1.0 rtspsrc location=${q} protocols=tcp latency=100 ! decodebin ! videoconvert ! autovideosink sync=false`,
     hls:`ffmpeg -rtsp_transport tcp -i ${q} -c:v copy -f hls -hls_time 1 -hls_list_size 3 -hls_flags delete_segments live.m3u8`,
@@ -330,35 +392,16 @@ function refreshAutoRtsp(){
   ovCmdDisplay.textContent=`CH ${ch} ready — FFmpeg / GStreamer / MPV / VLC / HLS / go2rtc →`;
 }
 
-ovCopyRtspBtn.onclick=()=>{
-  if(!activeRtspRaw) return;
-  navigator.clipboard?.writeText(activeRtspRaw);
-  ovCopyRtspBtn.textContent='✓ Copied!';
-  setTimeout(()=>ovCopyRtspBtn.textContent='📋 Copy RTSP (for VLC)',1000);
-};
-ovCopySubBtn.onclick=()=>{
-  if(!activeSubRtspRaw) return;
-  navigator.clipboard?.writeText(activeSubRtspRaw);
-  ovCopySubBtn.textContent='✓ Copied!';
-  setTimeout(()=>ovCopySubBtn.textContent='📋 Sub-Stream',1000);
-};
-ovCopySnapBtn.onclick=()=>{
-  if(!activeSnapUrl) return;
-  navigator.clipboard?.writeText(activeSnapUrl);
-  ovCopySnapBtn.textContent='✓ Copied!';
-  setTimeout(()=>ovCopySnapBtn.textContent='📋 Copy Snapshot URL',1000);
-};
-function copyCmd(kind){
-  const cmd=activeCommands?.[kind];
-  if(!cmd) return;
-  navigator.clipboard?.writeText(cmd);
-  ovCmdDisplay.textContent=`✓ Copied ${kind.toUpperCase()} command!`;
-}
+ovCopyRtspBtn.onclick=()=>{if(activeRtspRaw){navigator.clipboard?.writeText(activeRtspRaw);ovCopyRtspBtn.textContent='✓ Copied!';setTimeout(()=>ovCopyRtspBtn.textContent='📋 Copy RTSP (VLC)',1000);}};
+ovCopySubBtn.onclick=()=>{if(activeSubRtspRaw){navigator.clipboard?.writeText(activeSubRtspRaw);ovCopySubBtn.textContent='✓ Copied!';setTimeout(()=>ovCopySubBtn.textContent='📋 Sub-Stream',1000);}};
+ovCopySnapBtn.onclick=()=>{if(activeSnapUrl){navigator.clipboard?.writeText(activeSnapUrl);ovCopySnapBtn.textContent='✓ Copied!';setTimeout(()=>ovCopySnapBtn.textContent='📋 Copy Snapshot',1000);}};
+function copyCmd(k){if(activeCommands?.[k]){navigator.clipboard?.writeText(activeCommands[k]);ovCmdDisplay.textContent=`✓ Copied ${k.toUpperCase()} command!`;}}
 
 function renderScan(){
   const q=(searchScan.value||'').toLowerCase();
   const cc=allDevs.filter(isCctv).length;
   fAll.textContent=allDevs.length; fCctv.textContent=cc; fWifi.textContent=allDevs.length-cc;
+  selCnt.textContent=selectedIps.size;
   const list=allDevs.filter(d=>{
     if(filter==='cctv'&&!isCctv(d))return false;
     if(filter==='wifi'&&isCctv(d))return false;
@@ -366,34 +409,248 @@ function renderScan(){
     return true;
   });
   scanGrid.innerHTML=list.map(d=>`<div class="card">
-    <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong>${icon(d)} ${esc(d.name||d.model||d.vendor||d.ip)}</strong><div style="display:flex;gap:4px;flex-wrap:wrap">${(d.protocols||[]).map(p=>`<span class="badge">${esc(p)}</span>`).join('')}</div></div>
+    <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap;align-items:center">
+      <label style="display:inline-flex;gap:6px;align-items:center;cursor:pointer">
+        <input type="checkbox" class="dev-chk" data-ip="${esc(d.ip)}" ${selectedIps.has(d.ip)?'checked':''}>
+        <strong>${icon(d)} ${esc(d.name||d.model||d.vendor||d.ip)}</strong>
+      </label>
+      <div style="display:flex;gap:4px;flex-wrap:wrap">${(d.protocols||[]).map(p=>`<span class="badge">${esc(p)}</span>`).join('')}</div>
+    </div>
     <div class="mono">IP: ${esc(d.ip)}${d.mac?' • MAC: '+esc(d.mac):''}</div>
-    <div class="muted"><strong>Make:</strong> ${esc(d.vendor||'Unknown')}${d.model?' • <strong>Model:</strong> '+esc(d.model):''}${d.serial?' • <strong>SN:</strong> '+esc(d.serial):''}</div>
-    <div class="mono" style="color:#94a3b8">Ports: ${esc((d.openPorts||[]).join(', ')||'ARP / L2')} • ${esc((d.deviceType||'other').toUpperCase())}</div>
+    <div class="muted"><strong>Make:</strong> ${esc(d.vendor||'Unknown')}${d.model?' • <strong>Model:</strong> '+esc(d.model):''}</div>
+    <div class="mono" style="color:#94a3b8">Ports: ${esc((d.openPorts||[]).join(', ')||'ARP / L2')}</div>
     <div class="bar" style="margin:4px 0 0">
-      <button class="btn-b" data-ov="${esc(d.ip)}">🎯 ONVIF / Stream</button>
+      <button class="btn-b" data-ov="${esc(d.ip)}">🎯 Stream</button>
+      <button data-ping="${esc(d.ip)}">🏓 Ping</button>
       <button data-save="${esc(d.ip)}">💾 Save</button>
       ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 UI</button>`:''}
-      ${d.rtspUrl?`<button data-copy="${esc(d.rtspUrl)}">📋 RTSP</button>`:''}
     </div></div>`).join('')||'<div class="muted">No matching devices yet.</div>';
+  scanGrid.querySelectorAll('.dev-chk').forEach(c=>c.onchange=()=>{
+    if(c.checked) selectedIps.add(c.dataset.ip); else selectedIps.delete(c.dataset.ip);
+    selCnt.textContent=selectedIps.size;
+  });
+  scanGrid.querySelectorAll('[data-ping]').forEach(b=>b.onclick=async()=>{
+    b.textContent='⏳';
+    const r=await window.APTool.pingHost(b.dataset.ping);
+    b.textContent=r.alive?`🟢 ${r.avgMs??'<1'}ms`:'🔴 Down';
+    msg.textContent=r.alive?`🏓 Ping ${r.host}: ALIVE • avg ${r.avgMs??'<1'}ms • loss ${r.lossPct}%`:`🏓 Ping ${r.host}: UNREACHABLE (loss ${r.lossPct}%)`;
+  });
   scanGrid.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{
-    ovIp.value=b.dataset.ov;
+    ovIp.value=b.dataset.ov; nvrIp.value=b.dataset.ov;
     const hit=allDevs.find(x=>x.ip===b.dataset.ov);
-    ovPort.value=(hit?.openPorts||[]).includes(8899)?8899:(hit?.openPorts||[]).includes(443)?443:80;
-    if(hit?.vendor && allBrands.some(x=>x.name.toLowerCase()===hit.vendor.toLowerCase())){
-      ovBrandSel.value=allBrands.find(x=>x.name.toLowerCase()===hit.vendor.toLowerCase()).name;
-    }
-    refreshAutoRtsp();
-    switchTab('onvif');
+    ovPort.value=(hit?.openPorts||[]).includes(8899)?8899:80;
+    refreshAutoRtsp(); switchTab('onvif');
   });
   scanGrid.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
     const hit=allDevs.find(x=>x.ip===b.dataset.save);
     if(hit){ const r=await window.APTool.saveDevice(hit); savedDevs=r.savedDevices||[]; renderSaved(); b.textContent='✓ Saved'; }
   });
   scanGrid.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>window.APTool.openExternal(b.dataset.open));
-  scanGrid.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.copy);b.textContent='✓';setTimeout(()=>b.textContent='📋 RTSP',900);});
 }
 
+function sendSelectedToBulk(mode){
+  const ips=[...selectedIps];
+  if(!ips.length){ msg.textContent='⚠️ Check one or more devices first (or tick Select All).'; return; }
+  if(mode==='onvif'){
+    ovIp.value=ips[0]; refreshAutoRtsp(); switchTab('onvif'); runDetectDvr();
+    return;
+  }
+  const lines=ips.map(ip=>{
+    const hit=allDevs.find(x=>x.ip===ip);
+    if(mode==='rtsp' && hit?.rtspUrl) return hit.rtspUrl;
+    return ip;
+  });
+  bulkInput.value=lines.join('\n');
+  switchTab('bulk');
+  runBulkTest();
+}
+
+async function runScan(mode){
+  msg.textContent='Scanning ALL active adapters, mDNS phones & '+targetInp.value+'…';
+  const r=await window.APTool.scan({mode,target:targetInp.value,bindIp:adSel.value,allSeries:allSeriesChk.checked});
+  if(!r.ok){msg.textContent='⚠️ '+(r.error||'Scan failed');return;}
+  allDevs=r.found||[];
+  msg.textContent=`✅ Found ${allDevs.length} device(s) across ${(r.adaptersScanned||[]).length} adapter(s)!`;
+  renderScan();
+}
+
+async function runDetectDvr(){
+  const ip=ovIp.value.trim(); if(!ip)return;
+  ovMeta.textContent='🔍 Auto-detecting DVR/NVR/IP Camera, brand, model & connected channels…';
+  const r=await window.APTool.detectChannels({ip,port:Number(ovPort.value)||80,rtspPort:Number(ovRtspPort.value)||554,username:ovUser.value.trim(),password:ovPass.value,brand:ovBrandSel.value});
+  if(!r||!r.ok){ ovMeta.textContent='⚠️ '+(r?.error||'Detection failed'); return; }
+  detectedChannels=r.channels||[];
+  if(r.brand && allBrands.some(x=>x.name.toLowerCase()===r.brand.toLowerCase())){
+    ovBrandSel.value=allBrands.find(x=>x.name.toLowerCase()===r.brand.toLowerCase()).name;
+  }
+  nvrIp.value=ip; nvrBrand.value=ovBrandSel.value;
+  renderChChips(); refreshAutoRtsp();
+  odmInfoGrid.style.display='grid';
+  odmInfoGrid.innerHTML=`
+    <div class="odm-kv"><small>Detected Type</small><strong>${esc(r.deviceKind)}</strong></div>
+    <div class="odm-kv"><small>Brand / Method</small><strong>${esc(r.brand)} (${esc(r.method)})</strong></div>
+    <div class="odm-kv"><small>Model</small><strong>${esc(r.model||'—')}</strong></div>
+    <div class="odm-kv"><small>Channels</small><strong>${r.channelCount} Camera(s)</strong></div>
+    <div class="odm-kv"><small>RTSP (554)</small><strong>${r.rtspOpen?'🟢 Open':'🔴 Closed'}</strong></div>`;
+  ovMeta.textContent=`✅ Detected ${r.deviceKind} (${r.brand}) — ${r.channelCount} channel(s)! Click CH 1..${r.channelCount} or ⊞ 4-Cam Grid.`;
+}
+
+async function runOnvifTest(){
+  const ip=ovIp.value.trim(); if(!ip)return;
+  ovMeta.textContent='Running 2-way ONVIF WS-Security SOAP handshake…';
+  const r=await window.APTool.testOnvif({ip,port:Number(ovPort.value)||8899,rtspPort:Number(ovRtspPort.value)||554,username:ovUser.value.trim(),password:ovPass.value,brand:ovBrandSel.value});
+  if(r.rtspUriRaw) activeRtspRaw=r.rtspUriRaw;
+  if(r.subRtspUriRaw) activeSubRtspRaw=r.subRtspUriRaw;
+  if(r.commands) activeCommands=r.commands;
+  ovRtspDisplay.textContent='RTSP: '+(ovShowPw.checked?activeRtspRaw:maskUrl(activeRtspRaw));
+  ovCmdRow.style.display='flex';
+  ovJson.style.display='block';
+  ovJson.textContent=JSON.stringify({...r,snapshotDataUrl:r.snapshotDataUrl?'[IMAGE_LOADED]':''},null,2);
+  if(r.snapshotDataUrl) ovStreamBox.innerHTML=`<img src="${r.snapshotDataUrl}" alt="Snapshot">`;
+  ovMeta.textContent=r.onvifHandshakeOk?`🟢 ONVIF OK • ${r.info?.manufacturer||r.brandMatch} ${r.info?.model||''}`:`🟡 Auto-RTSP ready for ${r.brandMatch||ovBrandSel.value}`;
+}
+
+async function runProbeCurrent(){
+  if(!activeRtspRaw) refreshAutoRtsp();
+  if(!activeRtspRaw) return;
+  ovMeta.textContent='📐 Running FFprobe to detect live resolution, codec & FPS…';
+  const p=await window.APTool.probeStream(activeRtspRaw);
+  ovMeta.textContent=p.ok?`📐 Stream Info: ${p.resolution} • ${p.codec} • ${p.fps} (${p.latencyMs}ms)`:`⚠️ FFprobe: ${p.error}`;
+}
+
+async function runPingCurrent(){
+  const ip=ovIp.value.trim(); if(!ip)return;
+  ovMeta.textContent='🏓 Pinging '+ip+'…';
+  const r=await window.APTool.pingHost(ip);
+  ovMeta.textContent=r.alive?`🏓 ${ip} ALIVE • avg ${r.avgMs??'<1'}ms • loss ${r.lossPct}%`:`🔴 ${ip} unreachable (loss ${r.lossPct}%)`;
+}
+
+async function stopActiveStream(){
+  if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
+  if(activeStreamId){await window.APTool.stopStream(activeStreamId);activeStreamId=null;}
+  if(activeQuadIds.length){await Promise.all(activeQuadIds.map(id=>window.APTool.stopStream(id)));activeQuadIds=[];}
+  ovLiveBtn.textContent='▶️ Live Stream';
+}
+
+async function startQuadGrid(){
+  await stopActiveStream();
+  const ip=ovIp.value.trim(); if(!ip){ ovMeta.textContent='⚠️ Enter DVR / NVR IP first!'; return; }
+  const b=ovBrandSel.value||'CP Plus', rp=Number(ovRtspPort.value)||554, u=ovUser.value.trim(), pw=ovPass.value;
+  const mode=streamEngineSel.value==='gstreamer'?'gstreamer':'ffmpeg';
+  const qual=ovQualSel.value||'auto';
+  const chs=[1,2,3,4];
+  ovStreamBox.innerHTML=`<div class="quad-grid">${chs.map(c=>`<div class="quad-tile" id="qt${c}"><span class="quad-label">CH ${c}</span><span class="muted">Connecting…</span></div>`).join('')}</div>`;
+  ovLiveBtn.textContent='⏹ Stop Grid';
+  const res=await Promise.all(chs.map(async c=>{
+    const url=buildBrandRtsp(b, ip, rp, u, pw, c, qual==='sd'?1:1);
+    const r=await window.APTool.startStream({rtspUrl:url, engine:mode, quality:qual});
+    const tile=document.getElementById('qt'+c);
+    if(r&&r.ok){activeQuadIds.push(r.streamId); if(tile) tile.innerHTML=`<span class="quad-label">CH ${c} • LIVE ${esc(r.resolution||'')}</span><img src="${esc(r.streamUrl)}">`; return true;}
+    if(tile) tile.innerHTML=`<span class="quad-label">CH ${c}</span><span class="muted" style="padding:8px">${esc(r?.error||'No signal')}</span>`;
+    return false;
+  }));
+  ovMeta.textContent=`🟢 ${res.filter(Boolean).length}/4 DVR channels streaming locally (${qual.toUpperCase()})!`;
+}
+
+async function toggleLiveStream(){
+  if(activeStreamId || liveTimer || activeQuadIds.length){ await stopActiveStream(); return; }
+  if(!activeRtspRaw) refreshAutoRtsp();
+  const mode=streamEngineSel.value, qual=ovQualSel.value||'auto';
+  if(mode==='snapshot'){
+    const ip=ovIp.value.trim(); if(!ip)return;
+    const pull=async()=>{const r=await window.APTool.fetchSnapshot({url:activeSnapUrl,username:ovUser.value.trim(),password:ovPass.value}); if(r?.ok&&r.dataUrl) ovStreamBox.innerHTML=`<img src="${r.dataUrl}">`;};
+    pull(); liveTimer=setInterval(pull,1600); ovLiveBtn.textContent='⏹ Stop Stream'; return;
+  }
+  ovStreamBox.innerHTML=`<span class="muted">⏳ Starting ${mode.toUpperCase()} (${qual.toUpperCase()}) live stream…</span>`;
+  const r=await window.APTool.startStream({rtspUrl:activeRtspRaw, engine:mode, quality:qual});
+  if(!r||!r.ok){ ovStreamBox.innerHTML=`<span class="muted">❌ ${esc(r?.error||'Stream failed')}</span>`; ovMeta.textContent='⚠️ Stream failed — check IP/pass/brand.'; return; }
+  activeStreamId=r.streamId;
+  ovStreamBox.innerHTML=`<img src="${esc(r.streamUrl)}" style="width:100%;max-height:500px;object-fit:contain">`;
+  ovMeta.textContent=`🟢 LIVE CH ${ovChSel.value} • ${r.engine.toUpperCase()} • ${qual.toUpperCase()} ${r.resolution?'• Native: '+r.resolution+' '+r.codec:''}`;
+  ovLiveBtn.textContent='⏹ Stop Stream';
+}
+
+async function quickRecordCurrent(){
+  if(!activeRtspRaw) refreshAutoRtsp();
+  if(!activeRtspRaw){ ovMeta.textContent='⚠️ Enter IP first!'; return; }
+  const r=await window.APTool.recStart({rtspUrl:activeRtspRaw, channel:Number(ovChSel.value)||1, label:ovBrandSel.value, outDir:recDir});
+  ovMeta.textContent=r.ok?`🔴 Recording CH ${r.channel} -> ${r.fileName}`:`⚠️ ${r.error}`;
+  refreshRecordings();
+}
+
+async function nvrChooseDir(){
+  const r=await window.APTool.recChooseDir();
+  if(r?.ok){ recDir=r.dir; nvrDirLbl.textContent=recDir; refreshRecordings(); }
+}
+async function nvrStartOne(){
+  const ip=nvrIp.value.trim()||ovIp.value.trim(); if(!ip){ nvrMsg.textContent='⚠️ Enter DVR / Camera IP!'; return; }
+  const ch=Number(nvrCh.value)||1;
+  const url=buildBrandRtsp(nvrBrand.value||'CP Plus', ip, 554, nvrUser.value.trim(), nvrPass.value, ch, 0);
+  const r=await window.APTool.recStart({rtspUrl:url, channel:ch, label:nvrLabel.value.trim(), outDir:recDir});
+  nvrMsg.textContent=r.ok?`🔴 Recording CH ${ch} -> ${r.fileName}`:`⚠️ ${r.error}`;
+  refreshRecordings();
+}
+async function nvrStartAll4(){
+  const ip=nvrIp.value.trim()||ovIp.value.trim(); if(!ip){ nvrMsg.textContent='⚠️ Enter DVR / NVR IP!'; return; }
+  let ok=0;
+  for(const ch of [1,2,3,4]){
+    const url=buildBrandRtsp(nvrBrand.value||'CP Plus', ip, 554, nvrUser.value.trim(), nvrPass.value, ch, 0);
+    const r=await window.APTool.recStart({rtspUrl:url, channel:ch, label:nvrLabel.value.trim()||'DVR', outDir:recDir});
+    if(r?.ok) ok++;
+  }
+  nvrMsg.textContent=`🔴 Started ${ok}/4 simultaneous NVR recordings on your laptop!`;
+  refreshRecordings();
+}
+async function refreshRecordings(){
+  const r=await window.APTool.recList(recDir);
+  if(r.dir){ recDir=r.dir; nvrDirLbl.textContent=recDir; }
+  recCnt.textContent=(r.active||[]).length;
+  nvrActiveList.innerHTML=(r.active||[]).map(a=>`<div class="url-box" style="margin-top:6px"><span>🔴 <strong>CH ${a.channel} (${esc(a.label)})</strong> — ${esc(a.fileName)} • ${fmtBytes(a.bytes)}</span><button class="btn-r" data-stoprec="${esc(a.id)}">⏹ Stop</button></div>`).join('')||'<span class="muted">No active recordings.</span>';
+  nvrActiveList.querySelectorAll('[data-stoprec]').forEach(b=>b.onclick=async()=>{await window.APTool.recStop(b.dataset.stoprec);refreshRecordings();});
+  nvrFilesList.innerHTML=(r.files||[]).slice(0,50).map(f=>`<div class="url-box" style="margin-top:6px"><span>🎬 <strong>${esc(f.fileName)}</strong> • ${fmtBytes(f.bytes)} • ${esc(f.mtime.slice(0,19).replace('T',' '))}</span><div style="display:flex;gap:6px"><button class="btn-b" data-play="${esc(f.filePath)}">▶️ Play</button><button data-delrec="${esc(f.filePath)}">🗑️</button></div></div>`).join('')||'<span class="muted">No saved recordings yet.</span>';
+  nvrFilesList.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>window.APTool.recOpenFile(b.dataset.play));
+  nvrFilesList.querySelectorAll('[data-delrec]').forEach(b=>b.onclick=async()=>{await window.APTool.recDelete({filePath:b.dataset.delrec,outDir:recDir});refreshRecordings();});
+}
+
+async function bulkImportExcel(){
+  const r=await window.APTool.importExcel();
+  if(!r?.ok){ if(r?.error) bulkStatus.textContent='⚠️ '+r.error; return; }
+  bulkInput.value=(r.rows||[]).map(x=>x.rtspUrl||x.ip).join('\n');
+  bulkStatus.textContent=`✅ Imported ${(r.rows||[]).length} rows from ${r.fileName}! Click 🚀 Run Bulk Test.`;
+}
+async function runBulkTest(){
+  const lines=(bulkInput.value||'').split(/\r?\n/).map(s=>s.trim()).filter(Boolean);
+  if(!lines.length){ bulkStatus.textContent='⚠️ Paste IPs/RTSP URLs or import Excel first.'; return; }
+  bulkStatus.textContent=`⏳ Testing ${lines.length} target(s) with Ping + RTSP + FFprobe…`;
+  const items=lines.map(l=>/^rtsps?:\/\//i.test(l)?{rtspUrl:l}:{ip:l});
+  const r=await window.APTool.bulkTest(items);
+  bulkRowsCache=r.results||[];
+  bulkTable.style.display='table';
+  bulkTbody.innerHTML=bulkRowsCache.map(x=>`<tr>
+    <td><strong>${esc(x.label)}</strong><div class="mono">${esc(x.host)}</div></td>
+    <td>${x.pingAlive?`🟢 ${x.pingMs??'<1'}ms`:'🔴 Down'}</td>
+    <td>${x.rtspUrl?(x.rtspOk?`🟢 ${esc(x.rtspStatus)}`:`🔴 ${esc(x.rtspStatus)}`):'—'}</td>
+    <td>${esc(x.codec||'—')}</td>
+    <td><strong>${esc(x.resolution||'—')}</strong></td>
+    <td>${esc(x.fps||'—')}</td>
+    <td class="mono">${esc(x.rtspMasked||'—')}</td>
+    <td class="muted">${esc(x.error||'')}</td>
+  </tr>`).join('');
+  const alive=bulkRowsCache.filter(x=>x.pingAlive).length;
+  const okRtsp=bulkRowsCache.filter(x=>x.rtspOk).length;
+  bulkStatus.textContent=`✅ Tested ${bulkRowsCache.length}: Ping Alive ${alive} • RTSP OK ${okRtsp}`;
+}
+async function bulkExportCsv(){
+  if(!bulkRowsCache.length){ bulkStatus.textContent='Run bulk test first.'; return; }
+  const r=await window.APTool.exportBulkCsv(bulkRowsCache);
+  if(r?.ok) bulkStatus.textContent='✅ Exported report to: '+r.path;
+}
+
+async function launchExt(player){
+  if(player!=='odm' && !activeRtspRaw) refreshAutoRtsp();
+  const r=await window.APTool.launchPlayer({player, rtspUrl:activeRtspRaw});
+  ovMeta.textContent=r?.ok?'🚀 Launched '+player.toUpperCase()+' locally':'⚠️ '+(r?.error||'Not found');
+}
 function renderSaved(){
   sCnt.textContent=savedDevs.length;
   savedGrid.innerHTML=savedDevs.map(d=>`<div class="card">
@@ -403,229 +660,68 @@ function renderSaved(){
       <button class="btn-b" data-ov="${esc(d.ip)}">🎯 Stream</button>
       ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 UI</button>`:''}
       <button data-del="${esc(d.id||d.ip)}">🗑️</button>
-    </div></div>`).join('')||'<div class="muted">No saved cameras yet — encrypted vault is empty.</div>';
+    </div></div>`).join('')||'<div class="muted">No saved cameras yet.</div>';
   savedGrid.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{ovIp.value=b.dataset.ov;refreshAutoRtsp();switchTab('onvif');});
   savedGrid.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>window.APTool.openExternal(b.dataset.open));
   savedGrid.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const r=await window.APTool.deleteDevice(b.dataset.del);savedDevs=r.savedDevices||[];renderSaved();});
 }
-
 function renderBrands(){
   const q=(brandSearch.value||'').toLowerCase();
   const list=allBrands.filter(b=>!q||b.name.toLowerCase().includes(q)||b.proto.toLowerCase().includes(q));
-  brandsGrid.innerHTML=list.map(b=>`<div class="bcard" data-b="${esc(b.name)}"><strong>${esc(b.name)}</strong><span class="muted" style="font-size:11px">${esc(b.proto)} • Ports: ${b.ports.join(', ')}</span><span class="mono" style="font-size:10.5px">${esc(b.rtsp)}</span></div>`).join('');
+  brandsGrid.innerHTML=list.map(b=>`<div class="bcard" data-b="${esc(b.name)}"><strong>${esc(b.name)}</strong><span class="muted" style="font-size:11px">${esc(b.proto)}</span><span class="mono" style="font-size:10.5px">${esc(b.rtsp)}</span></div>`).join('');
   brandsGrid.querySelectorAll('[data-b]').forEach(card=>card.onclick=()=>{
     const b=allBrands.find(x=>x.name===card.dataset.b); if(!b)return;
-    const ip=genIp.value.trim()||'192.168.1.64';
-    const port=Number(genPort.value)||554;
-    const u=genUser.value.trim(), pw=genPass.value;
-    const auth=u?`${encodeURIComponent(u)}:${encodeURIComponent(pw)}@`:'';
-    const main=`rtsp://${auth}${ip}:${port}${b.rtsp}`;
-    const httpsUrl=`https://${ip}:443/`;
-    const disp=genShowPw.checked?main:maskUrl(main);
+    const ip=genIp.value.trim()||'192.168.1.64', port=Number(genPort.value)||554, u=genUser.value.trim(), pw=genPass.value;
+    const main=buildBrandRtsp(b.name, ip, port, u, pw, 1, 0);
     genOut.style.display='grid';
-    genOut.innerHTML=`<strong>🎥 ${esc(b.name)} — ${esc(b.proto)}</strong>
-      <div class="mono">RTSP (${port}): ${esc(disp)}</div>
-      <div class="mono">HTTPS (443): ${esc(httpsUrl)}</div>
-      ${b.snap?`<div class="mono">Snapshot: http://${esc(ip)}${esc(b.snap)}</div>`:''}
-      <div class="bar" style="margin:4px 0 0">
-        <button class="btn-b" id="cpMainBtn">📋 Copy RTSP</button>
-        <button id="sendRtspBtn">🧪 2-Way Test</button>
-        <button class="btn-g" id="sendOvBtn">▶️ Live Stream</button>
-      </div>`;
+    genOut.innerHTML=`<strong>🎥 ${esc(b.name)}</strong><div class="mono">${esc(genShowPw.checked?main:maskUrl(main))}</div>
+      <div class="bar" style="margin:4px 0 0"><button class="btn-b" id="cpMainBtn">📋 Copy RTSP</button><button class="btn-g" id="sendOvBtn">▶️ Live / NVR</button></div>`;
     cpMainBtn.onclick=()=>{navigator.clipboard?.writeText(main);cpMainBtn.textContent='✓ Copied';};
-    sendRtspBtn.onclick=()=>{tIp.value=ip;tPort.value=port;tRtsp.value=main;switchTab('rtsp');};
     sendOvBtn.onclick=()=>{ovBrandSel.value=b.name;ovIp.value=ip;ovRtspPort.value=port;ovUser.value=u||'admin';ovPass.value=pw;refreshAutoRtsp();switchTab('onvif');};
   });
 }
-
-async function runScan(mode){
-  msg.textContent='Scanning ALL active adapters, mDNS/Wi-Fi phones & '+targetInp.value+' ('+mode.toUpperCase()+')…';
-  const r=await window.APTool.scan({mode,target:targetInp.value,bindIp:adSel.value,allSeries:allSeriesChk.checked});
-  if(!r.ok){msg.textContent='⚠️ '+(r.error||'Scan blocked');return;}
-  allDevs=r.found||[];
-  const cc=allDevs.filter(isCctv).length;
-  msg.textContent=`✅ Found ${allDevs.length} device(s) (${cc} CCTV, ${allDevs.length-cc} Phones/PCs/Routers) across ${(r.adaptersScanned||[]).length} adapter(s)!`;
-  renderScan();
-}
-
-async function runOnvifTest(){
-  const ip=ovIp.value.trim(); if(!ip)return;
-  ovMeta.textContent='Running 2-way ONVIF WS-Security SOAP handshake with '+ip+'…';
-  ovStreamBox.innerHTML='<span class="muted">Connecting to ONVIF service & generating RTSP URLs…</span>';
-  const r=await window.APTool.testOnvif({
-    ip, port:Number(ovPort.value)||8899, rtspPort:Number(ovRtspPort.value)||554,
-    username:ovUser.value.trim(), password:ovPass.value, useHttps:ovHttps.checked, brand:ovBrandSel.value
-  });
-  ovJson.style.display='block';
-  ovJson.textContent=JSON.stringify({...r,snapshotDataUrl:r.snapshotDataUrl?'[IMAGE_LOADED]':''},null,2);
-  if(r.rtspUriRaw) activeRtspRaw=r.rtspUriRaw;
-  if(r.subRtspUriRaw) activeSubRtspRaw=r.subRtspUriRaw;
-  if(r.snapshotUri) activeSnapUrl=r.snapshotUri;
-  if(r.commands) activeCommands=r.commands;
-  ovRtspDisplay.textContent='RTSP: '+(ovShowPw.checked?activeRtspRaw:maskUrl(activeRtspRaw));
-  ovSnapDisplay.textContent='Snapshot: '+(activeSnapUrl||'— (use FFmpeg Live Stream)');
-  ovCmdRow.style.display='flex';
-
-  odmInfoGrid.style.display='grid';
-  odmInfoGrid.innerHTML=`
-    <div class="odm-kv"><small>ONVIF Handshake</small><strong>${r.onvifHandshakeOk?'🟢 OK (HTTP '+r.twoWayStatus+')':'🟡 Auto-RTSP Ready'}</strong></div>
-    <div class="odm-kv"><small>Manufacturer / Brand</small><strong>${esc(r.info?.manufacturer||r.brandMatch||'—')}</strong></div>
-    <div class="odm-kv"><small>Model</small><strong>${esc(r.info?.model||'—')}</strong></div>
-    <div class="odm-kv"><small>Firmware / Serial</small><strong>${esc((r.info?.firmware||'—')+' / '+(r.info?.serial||'—'))}</strong></div>
-    <div class="odm-kv"><small>Profiles / Codec</small><strong>${esc((r.profiles||[]).join(', ')||'Profile_1')} ${r.encoding?'('+esc(r.encoding)+')':''}</strong></div>
-    <div class="odm-kv"><small>Resolution</small><strong>${esc(r.resolution||'Auto')}</strong></div>`;
-
-  if(r.snapshotDataUrl){
-    ovStreamBox.innerHTML=`<img src="${r.snapshotDataUrl}" alt="Live Camera Snapshot">`;
-    ovMeta.textContent=`🟢 ONVIF + Snapshot OK! ${r.info?.manufacturer||r.brandMatch||''} ${r.info?.model||''} — click ▶️ Start Live Stream for smooth video.`;
-  } else {
-    ovStreamBox.innerHTML=`<span class="muted">✅ RTSP URL generated for <strong>${esc(r.brandMatch||ovBrandSel.value)}</strong>! Click <strong>▶️ Start Live Stream</strong> above to watch live video via built-in <strong>FFmpeg / GStreamer</strong>, or click <strong>📋 Copy RTSP (for VLC)</strong>.</span>`;
-    ovMeta.textContent=r.onvifHandshakeOk?`🟢 ONVIF Handshake OK — live RTSP ready via FFmpeg/GStreamer!`:`🟡 Auto-RTSP ready for ${r.brandMatch||ovBrandSel.value} — click ▶️ Start Live Stream`;
-  }
-}
-
-async function runDetectDvr(){
-  const ip=ovIp.value.trim(); if(!ip){ ovMeta.textContent='⚠️ Enter DVR / NVR / Camera IP first!'; return; }
-  ovMeta.textContent='🔍 Auto-detecting device type (DVR / NVR / IP Camera), brand, model & connected channels…';
-  const r=await window.APTool.detectChannels({
-    ip, port:Number(ovPort.value)||80, rtspPort:Number(ovRtspPort.value)||554,
-    username:ovUser.value.trim(), password:ovPass.value, brand:ovBrandSel.value
-  });
-  if(!r||!r.ok){ ovMeta.textContent='⚠️ '+(r?.error||'Detection failed'); return; }
-  detectedChannels=r.channels||[];
-  if(r.brand && allBrands.some(x=>x.name.toLowerCase()===r.brand.toLowerCase())){
-    ovBrandSel.value=allBrands.find(x=>x.name.toLowerCase()===r.brand.toLowerCase()).name;
-  }
-  renderChChips();
-  refreshAutoRtsp();
-  odmInfoGrid.style.display='grid';
-  odmInfoGrid.innerHTML=`
-    <div class="odm-kv"><small>Detected Type</small><strong>${esc(r.deviceKind||'IP Camera')}</strong></div>
-    <div class="odm-kv"><small>Brand / Method</small><strong>${esc(r.brand||'—')} (${esc(r.method||'')})</strong></div>
-    <div class="odm-kv"><small>Model</small><strong>${esc(r.model||'—')}</strong></div>
-    <div class="odm-kv"><small>Connected Channels</small><strong>${r.channelCount} Camera(s)</strong></div>
-    <div class="odm-kv"><small>Firmware / Serial</small><strong>${esc((r.firmware||'—')+' / '+(r.serial||'—'))}</strong></div>
-    <div class="odm-kv"><small>RTSP (554)</small><strong>${r.rtspOpen?'🟢 Open':'🔴 Closed'}</strong></div>`;
-  ovMeta.textContent=`✅ Detected ${r.deviceKind} (${r.brand}) — ${r.channelCount} channel(s) ready! Click CH 1..${r.channelCount} chips or ⊞ 4-Cam Grid (2×2).`;
-}
-
-async function stopActiveStream(){
-  if(liveTimer){clearInterval(liveTimer);liveTimer=null;}
-  if(activeStreamId){await window.APTool.stopStream(activeStreamId);activeStreamId=null;}
-  if(activeQuadIds.length){
-    await Promise.all(activeQuadIds.map(id=>window.APTool.stopStream(id)));
-    activeQuadIds=[];
-  }
-  ovLiveBtn.textContent='▶️ Live Stream';
-}
-
-async function startQuadGrid(){
-  await stopActiveStream();
-  const ip=ovIp.value.trim(); if(!ip){ ovMeta.textContent='⚠️ Enter DVR / NVR IP first!'; return; }
-  const b=ovBrandSel.value||'CP Plus';
-  const rp=Number(ovRtspPort.value)||554;
-  const u=ovUser.value.trim(), pw=ovPass.value;
-  const mode=streamEngineSel.value==='gstreamer'?'gstreamer':'ffmpeg';
-  const chs=[1,2,3,4];
-  ovStreamBox.innerHTML=`<div class="quad-grid">${chs.map(c=>`<div class="quad-tile" id="qt${c}"><span class="quad-label">CH ${c} (Sub)</span><span class="muted">Connecting…</span></div>`).join('')}</div>`;
-  ovMeta.textContent=`⏳ Starting 4-Channel DVR Live Grid (${b}) using local ${mode.toUpperCase()}…`;
-  ovLiveBtn.textContent='⏹ Stop Grid';
-  const started=await Promise.all(chs.map(async(c)=>{
-    const url=buildBrandRtsp(b, ip, rp, u, pw, c, 1);
-    const r=await window.APTool.startStream({rtspUrl:url, engine:mode});
-    const tile=document.getElementById('qt'+c);
-    if(r&&r.ok){
-      activeQuadIds.push(r.streamId);
-      if(tile) tile.innerHTML=`<span class="quad-label">CH ${c} • LIVE</span><img src="${esc(r.streamUrl)}" alt="CH ${c}">`;
-      return true;
-    }
-    if(tile) tile.innerHTML=`<span class="quad-label">CH ${c}</span><span class="muted" style="padding:8px">${esc(r?.error||'No signal / check auth')}</span>`;
-    return false;
-  }));
-  const okCnt=started.filter(Boolean).length;
-  ovMeta.textContent=okCnt?`🟢 ${okCnt}/4 DVR channels streaming live locally on your laptop!`:`⚠️ Could not connect to DVR channels — check IP, password, RTSP port (554) & brand (${b}).`;
-}
-
-async function toggleLiveStream(){
-  if(activeStreamId || liveTimer || activeQuadIds.length){ await stopActiveStream(); return; }
-  if(!activeRtspRaw) refreshAutoRtsp();
-  const mode=streamEngineSel.value;
-  if(mode==='snapshot'){
-    const ip=ovIp.value.trim(); if(!ip)return;
-    const pull=async()=>{
-      const url=activeSnapUrl||`http://${ip}/cgi-bin/snapshot.cgi?channel=${Number(ovChSel.value)||1}`;
-      const r=await window.APTool.fetchSnapshot({url,username:ovUser.value.trim(),password:ovPass.value});
-      if(r&&r.ok&&r.dataUrl) ovStreamBox.innerHTML=`<img src="${r.dataUrl}" alt="Live Snapshot">`;
-    };
-    pull(); liveTimer=setInterval(pull,1600);
-    ovLiveBtn.textContent='⏹ Stop Stream';
-    return;
-  }
-  if(!activeRtspRaw){ ovMeta.textContent='⚠️ Enter camera / DVR IP first!'; return; }
-  ovStreamBox.innerHTML=`<span class="muted">⏳ Starting <strong>${esc(mode.toUpperCase())}</strong> live RTSP stream locally on your laptop…</span>`;
-  const r=await window.APTool.startStream({rtspUrl:activeRtspRaw, engine:mode});
-  if(!r||!r.ok){
-    ovStreamBox.innerHTML=`<span class="muted">❌ ${esc(r?.error||'Stream failed to start')}<br><br>Tip: For DVR/NVR click <strong>🔍 Detect DVR/NVR &amp; Channels</strong>, select the right brand (CP Plus / Hikvision / XM) &amp; channel (CH 1–4), or click <strong>🟠 VLC</strong> / <strong>🟣 MPV</strong>.</span>`;
-    ovMeta.textContent='⚠️ Live stream error — see details above.';
-    return;
-  }
-  activeStreamId=r.streamId;
-  activeCommands=r.commands||activeCommands;
-  ovStreamBox.innerHTML=`<img src="${esc(r.streamUrl)}" alt="Live RTSP Stream" style="width:100%;max-height:500px;object-fit:contain">`;
-  ovMeta.textContent=`🟢 LIVE CH ${Number(ovChSel.value)||1} via ${r.engine.toUpperCase()} (${maskUrl(activeRtspRaw)})`;
-  ovLiveBtn.textContent='⏹ Stop Stream';
-}
-
-async function launchExt(player){
-  if(player!=='odm' && !activeRtspRaw) refreshAutoRtsp();
-  const r=await window.APTool.launchPlayer({player, rtspUrl:activeRtspRaw});
-  if(!r||!r.ok) ovMeta.textContent='⚠️ '+(r?.error||'Could not launch '+player);
-  else ovMeta.textContent='🚀 Launched '+player.toUpperCase()+' locally on your laptop';
-}
-
-async function doRtspTest(){
-  tOut.style.display='block'; tOut.textContent='Running 2-way RTSP OPTIONS + DESCRIBE handshake…';
-  const r=await window.APTool.testRtsp({ip:tIp.value.trim(),port:tPort.value,rtspUrl:tRtsp.value.trim()});
-  tOut.textContent=JSON.stringify(r,null,2);
-}
-function streamFromRtspTab(){
-  const u=tRtsp.value.trim(); if(!u)return;
-  activeRtspRaw=u;
-  ovRtspDisplay.textContent='RTSP: '+(ovShowPw.checked?u:maskUrl(u));
-  switchTab('onvif');
-  toggleLiveStream();
-}
-async function exportCsv(){
-  const r=await window.APTool.exportCsv();
-  if(r&&r.ok) msg.textContent='✅ Exported encrypted-masked CSV to: '+r.path;
-}
+async function exportCsv(){ const r=await window.APTool.exportCsv(); if(r?.ok) msg.textContent='✅ Exported CSV: '+r.path; }
 
 async function checkUpdates(manual=false){
   const r=await window.APTool.checkUpdate();
-  if(r && r.updateAvailable){
-    latestReleaseUrl=r.releaseUrl;
-    updateText.textContent=`⬆️ Update available: v${r.latestVersion} (you have v${r.currentVersion})`;
+  if(r && r.ok && r.updateAvailable){
+    updateInfo=r;
+    updateText.textContent=`⬆️ Update available: v${r.latestVersion} (you have v${r.currentVersion}) — click Download Installer Directly!`;
     updateBar.style.display='flex';
   } else if(manual){
-    msg.textContent=r?.ok?`✅ You are on the latest version (v${r.currentVersion}).`:'ℹ️ Offline or GitHub unreachable — update check skipped.';
+    msg.textContent=r?.ok?`✅ Up to date! v${r.currentVersion} (checked via ${r.source})`:`ℹ️ ${r?.error||'Could not check updates.'}`;
   }
 }
-updateDlBtn.onclick=()=>{ if(latestReleaseUrl) window.APTool.openExternal(latestReleaseUrl); };
+updateDlBtn.onclick=async()=>{
+  if(!updateInfo) return;
+  updateDlBtn.textContent='⏳ Downloading…';
+  const r=await window.APTool.downloadUpdate(updateInfo.directUrl);
+  updateDlBtn.textContent=r?.ok?'✓ Saved in Downloads!':'⚠️ Failed';
+  if(r?.ok) msg.textContent='✅ Installer downloaded to: '+r.path;
+};
+updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExternal(updateInfo.releaseUrl); };
 
 (async function boot(){
-  // Populate DVR/NVR Channel dropdown (CH 1..32)
-  ovChSel.innerHTML=Array.from({length:32},(_,i)=>`<option value="${i+1}">CH ${i+1}</option>`).join('');
+  const chOpts=Array.from({length:32},(_,i)=>`<option value="${i+1}">CH ${i+1}</option>`).join('');
+  ovChSel.innerHTML=chOpts; nvrCh.innerHTML=chOpts;
   const info=await window.APTool.getInfo();
-  hostMeta.textContent=`${info.host} • v${info.version} • AES-256-GCM Encrypted • Multi-Series Offline App`;
-  brandBadge.textContent=info.brandCount+' Brands';
-  bCnt.textContent=info.brandCount;
+  recDir=info.defaultRecDir||''; nvrDirLbl.textContent=recDir;
+  hostMeta.textContent=`${info.host} • v${info.version} • AES-256-GCM • Local NVR Recorder`;
+  brandBadge.textContent=info.brandCount+' Brands'; bCnt.textContent=info.brandCount;
+  if(info.integrity?.verified){
+    integrityBadge.textContent='🛡️ SHA-256 Verified';
+    integrityBadge.className='badge';
+  } else {
+    integrityBadge.textContent='⚠️ File Check';
+    integrityBadge.className='badge w';
+  }
   const eng=info.engines||{};
-  engineStatus.textContent=`FFmpeg: ${eng.ffmpeg?'🟢':'⚪'} • GStreamer: ${eng.gstreamer?'🟢':'⚪'} • MPV: ${eng.mpv?'🟢':'⚪'} • VLC: ${eng.vlc?'🟢':'⚪'} • go2rtc: ${eng.go2rtc?'🟢':'⚪'} • ODM: ${eng.odm?'🟢':'⚪'}`;
+  engineStatus.textContent=`FFmpeg: ${eng.ffmpeg?'🟢':'⚪'} • GStreamer: ${eng.gstreamer?'🟢':'⚪'} • MPV: ${eng.mpv?'🟢':'⚪'} • VLC: ${eng.vlc?'🟢':'⚪'} • ODM: ${eng.odm?'🟢':'⚪'}`;
   adSel.innerHTML=(info.adapters||[]).map(a=>`<option value="${esc(a.ip)}" data-r="${esc(a.rangeFull)}">${esc(a.iface)}: ${esc(a.ip)}</option>`).join('');
-  if(info.adapters&&info.adapters[0]) targetInp.value=info.adapters[0].rangeFull;
+  if(info.adapters?.[0]) targetInp.value=info.adapters[0].rangeFull;
   adSel.onchange=()=>{const o=adSel.selectedOptions[0];if(o?.dataset.r)targetInp.value=o.dataset.r;};
   allBrands=await window.APTool.getBrands();
-  populateOvBrands('');
+  populateBrandSelects('');
   renderBrands();
   const db=await window.APTool.getDevices();
   savedDevs=db.savedDevices||[]; allDevs=db.lastScan||[];

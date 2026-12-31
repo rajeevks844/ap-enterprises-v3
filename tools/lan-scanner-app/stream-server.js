@@ -210,7 +210,7 @@ function stopAllStreams() {
   }
 }
 
-async function startStream({ rtspUrl, engine = 'ffmpeg' } = {}) {
+async function startStream({ rtspUrl, engine = 'ffmpeg', quality = 'auto' } = {}) {
   const cleanUrl = validateRtspUrl(rtspUrl);
   const eng = detectEngines();
   const useEngine = (engine === 'gstreamer' && eng.gstreamer)
@@ -236,23 +236,32 @@ async function startStream({ rtspUrl, engine = 'ffmpeg' } = {}) {
   const id = crypto.randomBytes(8).toString('hex');
   const token = crypto.randomBytes(16).toString('hex');
 
+  const q = String(quality || 'auto').toLowerCase();
+  const vf = q === 'sd' ? 'scale=640:-2'
+    : q === 'hd' ? 'scale=1280:-2'
+    : 'scale=min(1280\\,iw):-2';
+  const fps = q === 'sd' ? '10' : q === 'hd' ? '15' : '12';
+  const qv = q === 'sd' ? '8' : '5';
+
   let proc;
   let lastErr = '';
+  let detectedRes = '';
+  let detectedCodec = '';
   if (useEngine === 'ffmpeg') {
     proc = spawn(eng.ffmpeg, [
       '-hide_banner',
-      '-loglevel', 'error',
+      '-loglevel', 'info',
       '-rtsp_transport', 'tcp',
       '-fflags', 'nobuffer',
       '-flags', 'low_delay',
       '-analyzeduration', '1500000',
       '-probesize', '1500000',
       '-i', cleanUrl,
-      '-vf', 'scale=min(1280\\,iw):-2',
+      '-vf', vf,
       '-f', 'image2pipe',
       '-vcodec', 'mjpeg',
-      '-q:v', '6',
-      '-r', '12',
+      '-q:v', qv,
+      '-r', fps,
       'pipe:1'
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
   } else {
@@ -262,13 +271,13 @@ async function startStream({ rtspUrl, engine = 'ffmpeg' } = {}) {
       '!', 'decodebin',
       '!', 'videoconvert',
       '!', 'videorate',
-      '!', 'video/x-raw,framerate=10/1',
+      '!', `video/x-raw,framerate=${fps}/1`,
       '!', 'jpegenc', 'quality=75',
       '!', 'fdsink', 'fd=1'
     ], { stdio: ['ignore', 'pipe', 'pipe'] });
   }
 
-  const entry = { proc, token, resSet: new Set(), engine: useEngine, startedAt: Date.now() };
+  const entry = { proc, token, resSet: new Set(), engine: useEngine, quality: q, startedAt: Date.now() };
   streams.set(id, entry);
 
   // Parse concatenated JPEG stream (SOI 0xFF 0xD8 .. EOI 0xFF 0xD9)
@@ -289,18 +298,20 @@ async function startStream({ rtspUrl, engine = 'ffmpeg' } = {}) {
     }
   });
   proc.stderr.on('data', (c) => {
-    lastErr = (lastErr + c.toString('utf8')).slice(-400);
+    const s = c.toString('utf8');
+    lastErr = (lastErr + s).slice(-1200);
+    const rm = lastErr.match(/Video:\s*([a-z0-9_]+)[^,\n]*,[^,\n]*,\s*(\d{2,5}x\d{2,5})/i);
+    if (rm) { detectedCodec = rm[1].toUpperCase(); detectedRes = rm[2]; }
   });
   proc.on('exit', () => {
     stopStream(id);
   });
 
-  // Brief check so instant connection failures return a useful message
-  await new Promise((r) => setTimeout(r, 350));
+  await new Promise((r) => setTimeout(r, 650));
   if (!streams.has(id)) {
     return {
       ok: false,
-      error: lastErr.trim() || `${useEngine} exited immediately (check RTSP URL, camera IP, username & password).`,
+      error: lastErr.trim().split(/\r?\n/).slice(-3).join(' ') || `${useEngine} exited immediately (check RTSP URL, camera IP, username & password).`,
       engine: useEngine,
       commands: buildCommands(cleanUrl)
     };
@@ -311,9 +322,172 @@ async function startStream({ rtspUrl, engine = 'ffmpeg' } = {}) {
     streamId: id,
     streamUrl: `http://127.0.0.1:${port}/stream?id=${id}&token=${token}`,
     engine: useEngine,
+    quality: q,
+    resolution: detectedRes,
+    codec: detectedCodec,
     binary: eng[useEngine],
     commands: buildCommands(cleanUrl)
   };
+}
+
+// ── FFprobe / FFmpeg Stream Metadata Probe (Resolution, Codec, FPS) ──
+function probeStream(rtspUrl, timeoutMs = 6000) {
+  return new Promise((resolve) => {
+    let cleanUrl;
+    try { cleanUrl = validateRtspUrl(rtspUrl); } catch (e) { return resolve({ ok: false, error: e.message }); }
+    const eng = detectEngines();
+    if (!eng.ffmpeg) return resolve({ ok: false, error: 'FFmpeg binary not available for probe.' });
+    const t0 = Date.now();
+    let stderr = '';
+    const proc = spawn(eng.ffmpeg, [
+      '-hide_banner',
+      '-rtsp_transport', 'tcp',
+      '-analyzeduration', '2500000',
+      '-probesize', '2500000',
+      '-i', cleanUrl,
+      '-t', '1',
+      '-f', 'null',
+      '-'
+    ], { stdio: ['ignore', 'ignore', 'pipe'] });
+    const timer = setTimeout(() => { try { proc.kill('SIGKILL'); } catch {} }, timeoutMs);
+    proc.stderr.on('data', (c) => { stderr = (stderr + c.toString('utf8')).slice(-4000); });
+    proc.on('close', () => {
+      clearTimeout(timer);
+      const vm = stderr.match(/Video:\s*([a-z0-9_]+)([^\n]*)/i);
+      const resM = vm ? vm[2].match(/(\d{3,5}x\d{3,5})/) : null;
+      const fpsM = vm ? vm[2].match(/(\d+(?:\.\d+)?)\s*(?:fps|tbr)/i) : null;
+      const ok = Boolean(vm && resM);
+      resolve({
+        ok,
+        codec: vm ? vm[1].toUpperCase() : '',
+        resolution: resM ? resM[1] : '',
+        fps: fpsM ? `${fpsM[1]} fps` : '',
+        latencyMs: Date.now() - t0,
+        error: ok ? '' : (stderr.trim().split(/\r?\n/).slice(-2).join(' ') || 'No video stream detected')
+      });
+    });
+    proc.on('error', (e) => { clearTimeout(timer); resolve({ ok: false, error: e.message }); });
+  });
+}
+
+// ── Local NVR Recorder (records RTSP channels directly to laptop MP4) ──
+const recordings = new Map(); // id -> { id, proc, filePath, label, rtspUrl, channel, startedAt }
+const MAX_RECORDINGS = 8;
+
+function getDefaultRecDir() {
+  const os = require('node:os');
+  const dir = path.join(os.homedir(), 'Videos', 'AP-NVR-Recordings');
+  try { fs.mkdirSync(dir, { recursive: true }); } catch {}
+  return dir;
+}
+
+function startRecording({ rtspUrl, channel = 1, label = '', outDir = '' } = {}) {
+  const cleanUrl = validateRtspUrl(rtspUrl);
+  const eng = detectEngines();
+  if (!eng.ffmpeg) return { ok: false, error: 'FFmpeg binary not available for recording.' };
+  if (recordings.size >= MAX_RECORDINGS) {
+    return { ok: false, error: `Maximum ${MAX_RECORDINGS} simultaneous NVR recordings reached.` };
+  }
+  const dir = outDir && fs.existsSync(outDir) ? outDir : getDefaultRecDir();
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+  const safeCh = String(channel || 1).replace(/[^0-9]/g, '') || '1';
+  const safeLbl = String(label || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 24);
+  const fileName = `AP-CH${safeCh}${safeLbl ? '-' + safeLbl : ''}-${stamp}.mp4`;
+  const filePath = path.join(dir, fileName);
+  const id = crypto.randomBytes(6).toString('hex');
+
+  const proc = spawn(eng.ffmpeg, [
+    '-hide_banner',
+    '-loglevel', 'error',
+    '-rtsp_transport', 'tcp',
+    '-i', cleanUrl,
+    '-c:v', 'copy',
+    '-an',
+    '-movflags', '+frag_keyframe+empty_moov+default_base_moof',
+    '-y',
+    filePath
+  ], { stdio: ['ignore', 'ignore', 'pipe'] });
+
+  const rec = { id, proc, filePath, fileName, channel: Number(safeCh), label: safeLbl || `CH ${safeCh}`, startedAt: new Date().toISOString() };
+  recordings.set(id, rec);
+  let lastErr = '';
+  proc.stderr.on('data', (c) => { lastErr = (lastErr + c.toString('utf8')).slice(-400); });
+  proc.on('exit', () => {
+    recordings.delete(id);
+  });
+
+  return { ok: true, id, filePath, fileName, dir, startedAt: rec.startedAt, channel: rec.channel, label: rec.label, lastErr };
+}
+
+function stopRecording(id) {
+  const rec = recordings.get(id);
+  if (!rec) return { ok: false, error: 'Recording not found' };
+  recordings.delete(id);
+  try { rec.proc.kill('SIGTERM'); } catch {}
+  return { ok: true, id, filePath: rec.filePath };
+}
+
+function stopAllRecordings() {
+  for (const id of [...recordings.keys()]) stopRecording(id);
+}
+
+function listActiveRecordings() {
+  return [...recordings.values()].map((r) => {
+    let bytes = 0;
+    try { bytes = fs.statSync(r.filePath).size; } catch {}
+    return { id: r.id, fileName: r.fileName, filePath: r.filePath, channel: r.channel, label: r.label, startedAt: r.startedAt, bytes };
+  });
+}
+
+function listRecordings(outDir = '') {
+  const dir = outDir && fs.existsSync(outDir) ? outDir : getDefaultRecDir();
+  try {
+    return {
+      ok: true,
+      dir,
+      active: listActiveRecordings(),
+      files: fs.readdirSync(dir)
+        .filter((f) => /\.(mp4|mkv|ts)$/i.test(f))
+        .map((f) => {
+          const fp = path.join(dir, f);
+          const st = fs.statSync(fp);
+          return { fileName: f, filePath: fp, bytes: st.size, mtime: st.mtime.toISOString() };
+        })
+        .sort((a, b) => b.mtime.localeCompare(a.mtime))
+    };
+  } catch (e) {
+    return { ok: false, dir, active: listActiveRecordings(), files: [], error: e.message };
+  }
+}
+
+function deleteRecordingFile(filePath, outDir = '') {
+  const dir = path.resolve(outDir && fs.existsSync(outDir) ? outDir : getDefaultRecDir());
+  const target = path.resolve(String(filePath || ''));
+  if (!target.startsWith(dir + path.sep)) return { ok: false, error: 'Invalid path' };
+  try { fs.unlinkSync(target); return { ok: true }; } catch (e) { return { ok: false, error: e.message }; }
+}
+
+// ── Cross-Platform Ping Tool ──
+function pingHost(hostRaw, count = 4) {
+  return new Promise((resolve) => {
+    const host = String(hostRaw || '').trim();
+    if (!host || !/^[a-z0-9.\-:]+$/i.test(host) || host.toLowerCase().includes('metadata.google')) {
+      return resolve({ ok: false, host, alive: false, lossPct: 100, avgMs: null, error: 'Invalid host' });
+    }
+    const n = String(Math.max(1, Math.min(8, Number(count) || 4)));
+    const args = process.platform === 'win32' ? ['-n', n, '-w', '1000', host] : ['-c', n, '-W', '1', host];
+    const { execFile } = require('node:child_process');
+    execFile('ping', args, { timeout: 9000 }, (err, stdout, stderr) => {
+      const out = String(stdout || '') + String(stderr || '');
+      const lossM = out.match(/(\d+(?:\.\d+)?)\s*%\s*(?:packet\s*)?loss/i);
+      const lossPct = lossM ? Number(lossM[1]) : (err ? 100 : 0);
+      const avgWin = out.match(/Average\s*=\s*(\d+)\s*ms/i);
+      const avgUnix = out.match(/=\s*[\d.]+\/([\d.]+)\//);
+      const avgMs = avgWin ? Number(avgWin[1]) : (avgUnix ? Number(avgUnix[1]) : null);
+      const alive = !err && lossPct < 100;
+      resolve({ ok: true, host, alive, lossPct, avgMs, output: out.trim().slice(0, 600) });
+    });
+  });
 }
 
 function launchExternalPlayer({ player, rtspUrl } = {}) {
@@ -353,5 +527,14 @@ module.exports = {
   startStream,
   stopStream,
   stopAllStreams,
+  probeStream,
+  getDefaultRecDir,
+  startRecording,
+  stopRecording,
+  stopAllRecordings,
+  listActiveRecordings,
+  listRecordings,
+  deleteRecordingFile,
+  pingHost,
   launchExternalPlayer
 };
