@@ -739,10 +739,11 @@
 
     const openUnifiedBtn = document.getElementById('empOpenUnifiedLoginBtn');
     if (openUnifiedBtn) openUnifiedBtn.onclick = () => { if (window.APAuth && window.APAuth.openAuthModal) window.APAuth.openAuthModal('login'); };
-    document.getElementById('empLogoutBtn').onclick = () => {
+    document.getElementById('empLogoutBtn').onclick = async () => {
       localStorage.removeItem(EMP_TOK_KEY);
-      if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession();
-      setTimeout(() => location.reload(), 120);
+      try { await fetch(`${P.baseUrl()}/api/auth/logout`, { method: 'POST', credentials: 'include' }); } catch {}
+      if (window.APAuth && window.APAuth.clearSession) window.APAuth.clearSession(true);
+      location.replace('./index.html');
     };
     document.getElementById('empMyMonth').onchange = loadEmployeeSelf;
     document.getElementById('empPunchInBtn').onclick = async () => {
@@ -1114,15 +1115,25 @@
         if (!adminPollTimer) adminPollTimer = setInterval(loadAdminOverview, 15000);
         return;
       }
-      if (sess && sess.isEmployee && sess.token) {
+      if (sess && (sess.isEmployee || sess.empCode || sess.employeeId) && sess.token) {
         localStorage.setItem(EMP_TOK_KEY, sess.token);
       }
-      await loadEmployeeSelf();
+      const ok = await loadEmployeeSelf();
+      document.getElementById('empLoginBox').style.display = ok ? 'none' : 'block';
+      if (!ok) {
+        document.getElementById('empSelfApp').style.display = 'none';
+        document.getElementById('empAdminApp').style.display = 'none';
+        document.getElementById('empLogoutBtn').style.display = 'none';
+      }
     }
 
+    // Hide login box initially while checking existing session (eliminates double-login prompt)
+    if (getUnifiedEmpToken() || (window.APAuth && window.APAuth.getSession && window.APAuth.getSession())) {
+      document.getElementById('empLoginBox').style.display = 'none';
+    }
     P.waitForAuth(applySessionView);
     if (window.APAuth && window.APAuth.onAuthChange) {
-      window.APAuth.onAuthChange((sess) => { if (sess) applySessionView(sess); });
+      window.APAuth.onAuthChange((sess) => { applySessionView(sess); });
     }
   });
   </script>

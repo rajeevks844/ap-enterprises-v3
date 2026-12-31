@@ -88,6 +88,7 @@
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
     <button onclick="window.APTool.openExternal('https://apenterprises.store/')">🏠 Website Home</button>
+    <button onclick="window.open('./features-pdf.html','_blank') || switchTab('features')">📄 Features PDF</button>
     <button onclick="checkUpdates(true)">🔄 Check Update</button>
     <button onclick="exportCsv()">⬇️ Export CSV</button>
     <span class="badge" id="integrityBadge">🛡️ Verifying…</span>
@@ -99,10 +100,10 @@
   <button class="tab active" data-t="scan">📡 Scanner</button>
   <button class="tab" data-t="onvif">🎯 ONVIF / Live Stream</button>
   <button class="tab" data-t="nvr">⏺️ NVR Recorder (<span id="recCnt">0</span>)</button>
-  <button class="tab" data-t="p2p">☁️ Instant Online (P2P)</button>
   <button class="tab" data-t="bulk">🧪 Bulk RTSP / Ping / Excel</button>
   <button class="tab" data-t="brands">🎥 Brands (<span id="bCnt">0</span>)</button>
   <button class="tab" data-t="saved">💾 Vault (<span id="sCnt">0</span>)</button>
+  <button class="tab" data-t="features">📄 Features PDF</button>
 </nav>
 
 <main>
