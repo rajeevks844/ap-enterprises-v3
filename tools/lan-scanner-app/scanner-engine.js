@@ -1,20 +1,51 @@
-/* A.P. Enterprises — Multi-Protocol Offline LAN Scanner Engine
- * Supports: Hikvision SADP (37020), CP Plus/Dahua DHIP (37810), ONVIF WS-Discovery (3702),
- *           SSDP/UPnP (1900), 25-Port CCTV Sweep, OS ARP Table, MAC OUI Lookup & 260+ Brand Detection.
+/* A.P. Enterprises — Multi-Series Offline IP & CCTV Discovery Engine v3.0
+ * Features:
+ *  • True Multi-Series Layer-2 Discovery (binds ALL active adapters + 0.0.0.0 multicast!)
+ *    Discovers 192.168.0.x, 192.168.1.x, 10.0.0.x, 172.16.x.x simultaneously — NO manual IP change!
+ *  • Protocols: Hikvision SADP (37020), CP Plus / Dahua DHIP (37810), ONVIF WS-Discovery (3702),
+ *               SSDP/UPnP (1900), 25-Port TCP Sweep, OS ARP Table, MAC OUI Lookup, Reverse DNS
+ *  • Real Two-Way ONVIF SOAP Tester (WS-Security PasswordDigest + Basic fallback):
+ *    GetDeviceInformation, GetProfiles, GetStreamUri, GetSnapshotUri + live JPEG snapshot fetch!
+ *  • Real Two-Way RTSP Handshake (OPTIONS + DESCRIBE) with SSRF/size/timeout protection.
  */
 const net = require('node:net');
 const os = require('node:os');
 const dgram = require('node:dgram');
 const http = require('node:http');
+const https = require('node:https');
 const dns = require('node:dns').promises;
 const { execFile } = require('node:child_process');
 const crypto = require('node:crypto');
 const { BRANDS, OUI_DB, SCAN_PORTS, matchBrandName, getProfile } = require('./brands-db');
 
+const MAX_SNAP_BYTES = 2 * 1024 * 1024; // 2 MB cap prevents memory overload
+const MAX_HTTP_BODY = 64 * 1024; // 64 KB cap for SOAP/HTTP metadata
+
 const normMac = (m) => {
   const h = String(m || '').toUpperCase().replace(/[^0-9A-F]/g, '');
   return h.length === 12 ? h.match(/.{2}/g).join(':') : '';
 };
+
+function isBlockedHost(hostRaw) {
+  const h = String(hostRaw || '').trim().toLowerCase();
+  if (!h) return true;
+  if (h === 'metadata.google.internal' || h === 'metadata' || h.startsWith('169.254.')) return true;
+  if (!/^[a-z0-9.:\-[\]]+$/i.test(h)) return true;
+  return false;
+}
+
+function maskUrlCreds(urlStr) {
+  try {
+    const u = new URL(urlStr);
+    if (u.username || u.password) {
+      u.username = u.username ? u.username : '';
+      u.password = u.password ? '••••••' : '';
+    }
+    return u.toString();
+  } catch {
+    return String(urlStr || '').replace(/\/\/([^:@/]+):([^@/]+)@/, '//$1:••••••@');
+  }
+}
 
 function lookupOui(macRaw) {
   const mac = normMac(macRaw);
@@ -44,7 +75,33 @@ function getAdapters() {
   return out.sort((a, b) => a.priority - b.priority);
 }
 
-function discoverSadp(bindIp, ms = 2600) {
+// Broadcasts on ALL active interfaces simultaneously so cameras on OTHER IP series (192.168.0.x, 192.168.1.x, 10.x, 172.16.x) respond without changing PC IP!
+function sendMultiInterface(sock, buffers, port, destinations, bindIps) {
+  const list = Array.isArray(buffers) ? buffers : [buffers];
+  const addrs = Array.isArray(bindIps) && bindIps.length ? bindIps : [''];
+  for (const dest of destinations) {
+    if (dest.startsWith('239.')) {
+      for (const ip of addrs) {
+        if (!ip) continue;
+        try { sock.addMembership(dest, ip); } catch {}
+        try { sock.setMulticastInterface(ip); } catch {}
+        for (const b of list) { try { sock.send(b, 0, b.length, port, dest); } catch {} }
+      }
+      // Also send once with default route
+      for (const b of list) { try { sock.send(b, 0, b.length, port, dest); } catch {} }
+    } else {
+      for (const b of list) { try { sock.send(b, 0, b.length, port, dest); } catch {} }
+    }
+  }
+}
+
+function getAllBindIps(preferredIp) {
+  const ads = getAdapters().filter((a) => !a.virtual).map((a) => a.ip);
+  if (preferredIp && !ads.includes(preferredIp)) ads.unshift(preferredIp);
+  return [...new Set(ads)];
+}
+
+function discoverSadp(bindIps, ms = 2800) {
   return new Promise((resolve) => {
     const found = new Map();
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
@@ -72,14 +129,14 @@ function discoverSadp(bindIp, ms = 2600) {
     });
     sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
     try {
-      sock.bind(0, bindIp || undefined, () => {
+      sock.bind(0, '0.0.0.0', () => {
         try {
-          sock.setBroadcast(true); sock.setMulticastTTL(2);
-          if (bindIp) { try { sock.setMulticastInterface(bindIp); } catch {} }
+          sock.setBroadcast(true);
+          sock.setMulticastTTL(4);
           const buf = Buffer.from(xmlProbe, 'utf8');
-          sock.send(buf, 0, buf.length, 37020, '239.255.255.250');
-          sock.send(buf, 0, buf.length, 37020, '255.255.255.255');
-          setTimeout(() => { try { sock.send(buf, 0, buf.length, 37020, '239.255.255.250'); } catch {} }, 600);
+          const dests = ['239.255.255.250', '255.255.255.255'];
+          sendMultiInterface(sock, buf, 37020, dests, bindIps);
+          setTimeout(() => sendMultiInterface(sock, buf, 37020, dests, bindIps), 700);
         } catch {}
       });
     } catch { return resolve([]); }
@@ -87,7 +144,7 @@ function discoverSadp(bindIp, ms = 2600) {
   });
 }
 
-function discoverCpPlus(bindIp, ms = 2600) {
+function discoverCpPlus(bindIps, ms = 2800) {
   return new Promise((resolve) => {
     const found = new Map();
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
@@ -119,13 +176,13 @@ function discoverCpPlus(bindIp, ms = 2600) {
     });
     sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
     try {
-      sock.bind(0, bindIp || undefined, () => {
+      sock.bind(0, '0.0.0.0', () => {
         try {
-          sock.setBroadcast(true); sock.setMulticastTTL(2);
-          if (bindIp) { try { sock.setMulticastInterface(bindIp); } catch {} }
-          sock.send(pkt, 0, pkt.length, 37810, '239.255.255.250');
-          sock.send(pkt, 0, pkt.length, 37810, '255.255.255.255');
-          setTimeout(() => { try { sock.send(pkt, 0, pkt.length, 37810, '239.255.255.250'); } catch {} }, 600);
+          sock.setBroadcast(true);
+          sock.setMulticastTTL(4);
+          const dests = ['239.255.255.250', '255.255.255.255'];
+          sendMultiInterface(sock, pkt, 37810, dests, bindIps);
+          setTimeout(() => sendMultiInterface(sock, pkt, 37810, dests, bindIps), 700);
         } catch {}
       });
     } catch { return resolve([]); }
@@ -133,11 +190,13 @@ function discoverCpPlus(bindIp, ms = 2600) {
   });
 }
 
-function discoverOnvif(bindIp, ms = 2600) {
+function discoverOnvif(bindIps, ms = 2800) {
   return new Promise((resolve) => {
     const found = new Map();
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-    const xml = `<?xml version="1.0" encoding="UTF-8"?><e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl"><e:Header><w:MessageID>uuid:${crypto.randomUUID()}</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To><w:Action a:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header><e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>`;
+    const nvtXml = `<?xml version="1.0" encoding="UTF-8"?><e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery" xmlns:dn="http://www.onvif.org/ver10/network/wsdl"><e:Header><w:MessageID>uuid:${crypto.randomUUID()}</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04:discovery</w:To><w:Action a:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header><e:Body><d:Probe><d:Types>dn:NetworkVideoTransmitter</d:Types></d:Probe></e:Body></e:Envelope>`;
+    // Empty probe also catches generic ONVIF NVRs/DVRs/cameras across different vendors
+    const anyXml = `<?xml version="1.0" encoding="UTF-8"?><e:Envelope xmlns:e="http://www.w3.org/2003/05/soap-envelope" xmlns:w="http://schemas.xmlsoap.org/ws/2004/08/addressing" xmlns:d="http://schemas.xmlsoap.org/ws/2005/04/discovery"><e:Header><w:MessageID>uuid:${crypto.randomUUID()}</w:MessageID><w:To e:mustUnderstand="true">urn:schemas-xmlsoap-org:ws:2005:04/discovery</w:To><w:Action a:mustUnderstand="true">http://schemas.xmlsoap.org/ws/2005/04/discovery/Probe</w:Action></e:Header><e:Body><d:Probe/></e:Body></e:Envelope>`;
     sock.on('message', (b, ri) => {
       const s = b.toString('utf8');
       const xaddr = ((s.match(/<[^>]*XAddrs[^>]*>([^<]+)</i) || [])[1] || '').trim().split(/\s+/)[0] || '';
@@ -151,7 +210,7 @@ function discoverOnvif(bindIp, ms = 2600) {
       let onvifPort = 8899;
       try { if (xaddr) onvifPort = Number(new URL(xaddr).port) || 80; } catch {}
       found.set(ri.address, {
-        ip: ri.address, xaddr, name, model, vendor, deviceType: 'camera',
+        ip: ri.address, xaddr, name, model, vendor, deviceType: /nvr|dvr/i.test(`${name} ${model}`) ? 'nvr' : 'camera',
         protocol: 'ONVIF', openPorts: [...new Set([80, 554, onvifPort])],
         hasRtsp: true, hasOnvif: true,
         webUrl: `http://${ri.address}`, rtspUrl: `rtsp://${ri.address}:554${prof.rtsp}`
@@ -159,13 +218,13 @@ function discoverOnvif(bindIp, ms = 2600) {
     });
     sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
     try {
-      sock.bind(0, bindIp || undefined, () => {
+      sock.bind(0, '0.0.0.0', () => {
         try {
-          sock.setBroadcast(true); sock.setMulticastTTL(2);
-          if (bindIp) { try { sock.setMulticastInterface(bindIp); } catch {} }
-          const buf = Buffer.from(xml, 'utf8');
-          sock.send(buf, 0, buf.length, 3702, '239.255.255.250');
-          setTimeout(() => { try { sock.send(buf, 0, buf.length, 3702, '239.255.255.250'); } catch {} }, 600);
+          sock.setBroadcast(true);
+          sock.setMulticastTTL(4);
+          const bufs = [Buffer.from(nvtXml, 'utf8'), Buffer.from(anyXml, 'utf8')];
+          sendMultiInterface(sock, bufs, 3702, ['239.255.255.250'], bindIps);
+          setTimeout(() => sendMultiInterface(sock, bufs, 3702, ['239.255.255.250'], bindIps), 700);
         } catch {}
       });
     } catch { return resolve([]); }
@@ -173,11 +232,11 @@ function discoverOnvif(bindIp, ms = 2600) {
   });
 }
 
-function discoverSsdp(bindIp, ms = 2200) {
+function discoverSsdp(bindIps, ms = 2200) {
   return new Promise((resolve) => {
     const found = new Map();
     const sock = dgram.createSocket({ type: 'udp4', reuseAddr: true });
-    const msg = 'M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n';
+    const msg = Buffer.from('M-SEARCH * HTTP/1.1\r\nHOST: 239.255.255.250:1900\r\nMAN: "ssdp:discover"\r\nMX: 2\r\nST: ssdp:all\r\n\r\n', 'utf8');
     sock.on('message', (b, ri) => {
       const txt = b.toString('utf8');
       const srv = (txt.match(/^SERVER:\s*(.+)$/im) || [])[1] || '';
@@ -196,12 +255,11 @@ function discoverSsdp(bindIp, ms = 2200) {
     });
     sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
     try {
-      sock.bind(0, bindIp || undefined, () => {
+      sock.bind(0, '0.0.0.0', () => {
         try {
-          sock.setBroadcast(true); sock.setMulticastTTL(2);
-          if (bindIp) { try { sock.setMulticastInterface(bindIp); } catch {} }
-          const buf = Buffer.from(msg, 'utf8');
-          sock.send(buf, 0, buf.length, 1900, '239.255.255.250');
+          sock.setBroadcast(true);
+          sock.setMulticastTTL(4);
+          sendMultiInterface(sock, msg, 1900, ['239.255.255.250'], bindIps);
         } catch {}
       });
     } catch { return resolve([]); }
@@ -209,23 +267,25 @@ function discoverSsdp(bindIp, ms = 2200) {
   });
 }
 
-function tcpCheck(host, port, timeoutMs = 210) {
+function tcpCheck(host, port, timeoutMs = 200) {
   return new Promise((resolve) => {
+    if (isBlockedHost(host)) return resolve({ port, open: false, latencyMs: 0 });
     const t0 = Date.now();
     const s = new net.Socket();
     let done = false;
     const fin = (open) => { if (done) return; done = true; try { s.destroy(); } catch {} resolve({ port, open, latencyMs: Date.now() - t0 }); };
     s.setTimeout(timeoutMs); s.once('connect', () => fin(true)); s.once('timeout', () => fin(false)); s.once('error', () => fin(false));
-    try { s.connect(port, host); } catch { fin(false); }
+    try { s.connect(Number(port), host); } catch { fin(false); }
   });
 }
 
 function probeHttpBrand(ip, port = 80) {
   return new Promise((resolve) => {
+    if (isBlockedHost(ip)) return resolve({ brand: '', title: '', server: '' });
     const req = http.request({ host: ip, port, path: '/', method: 'GET', timeout: 650 }, (res) => {
       const hdrStr = `${res.headers.server || ''} ${res.headers['www-authenticate'] || ''}`;
       let body = '';
-      res.on('data', (c) => { if (body.length < 1500) body += c.toString('utf8'); });
+      res.on('data', (c) => { if (body.length < 2048) body += c.toString('utf8'); });
       res.on('end', () => {
         const title = (body.match(/<title[^>]*>([^<]{1,60})<\/title>/i) || [])[1] || '';
         const brand = matchBrandName(`${hdrStr} ${title}`);
@@ -262,17 +322,30 @@ async function resolveName(ip) {
   } catch { return ''; }
 }
 
-function expandRange(target) {
-  const m = String(target || '').trim().match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)(\d{1,3})-(\d{1,3})$/);
-  if (m) {
-    const list = [];
-    for (let i = Math.max(1, Number(m[2])); i <= Math.min(254, Number(m[3])); i++) list.push(`${m[1]}${i}`);
-    return list;
+function expandMultiTargets(target) {
+  const raw = String(target || '').trim();
+  const parts = raw ? raw.split(/[,\s]+/).filter(Boolean).slice(0, 4) : [];
+  const hosts = new Set();
+  for (const part of parts) {
+    const m = part.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)(\d{1,3})-(\d{1,3})$/);
+    if (m) {
+      for (let i = Math.max(1, Number(m[2])); i <= Math.min(254, Number(m[3])); i++) hosts.add(`${m[1]}${i}`);
+      continue;
+    }
+    const c = part.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.0\/24$/);
+    if (c) {
+      for (let i = 1; i <= 254; i++) hosts.add(`${c[1]}.${i}`);
+    }
   }
-  const c = String(target || '').trim().match(/^(\d{1,3}\.\d{1,3}\.\d{1,3})\.0\/24$/);
-  if (c) return Array.from({ length: 254 }, (_, i) => `${c[1]}.${i + 1}`);
-  const ad = getAdapters()[0];
-  return ad ? expandRange(ad.rangeFull) : [];
+  if (!hosts.size) {
+    const ad = getAdapters()[0];
+    if (ad) {
+      const m = ad.rangeFull.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)/);
+      if (m) for (let i = 1; i <= 254; i++) hosts.add(`${m[1]}${i}`);
+    }
+  }
+  // Cap total hosts at 512 to prevent self-DoS / LAN overload
+  return [...hosts].filter((h) => !isBlockedHost(h)).slice(0, 512);
 }
 
 function mergeDevice(map, dev) {
@@ -295,23 +368,23 @@ function mergeDevice(map, dev) {
   cur.hasOnvif = cur.openPorts?.includes(8899) || cur.hasOnvif || dev.hasOnvif;
 }
 
-async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
-  const adapters = getAdapters();
-  const useIp = bindIp || adapters[0]?.ip || '';
-  const useTarget = target || adapters[0]?.rangeFull || '192.168.1.1-254';
+async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries = true } = {}) {
+  const bindIps = allSeries ? getAllBindIps(bindIp) : (bindIp ? [bindIp] : getAllBindIps(''));
   const byIp = new Map();
 
+  // Always run Layer-2 multicast across ALL adapters first (finds 192.168.0.x, 192.168.1.x, 10.x, 172.16.x without changing PC IP!)
   if (mode === 'all' || mode === 'cameras') {
     const [sadp, cp, onvif, ssdp] = await Promise.all([
-      discoverSadp(useIp, 2600),
-      discoverCpPlus(useIp, 2600),
-      discoverOnvif(useIp, 2600),
-      discoverSsdp(useIp, 2200)
+      discoverSadp(bindIps, 2800),
+      discoverCpPlus(bindIps, 2800),
+      discoverOnvif(bindIps, 2800),
+      discoverSsdp(bindIps, 2200)
     ]);
     [...sadp, ...cp, ...onvif, ...ssdp].forEach((d) => mergeDevice(byIp, d));
   }
 
-  const hosts = expandRange(useTarget);
+  // TCP sweep on selected subnet(s)
+  const hosts = expandMultiTargets(target);
   const ports = mode === 'cameras'
     ? [80, 81, 88, 443, 554, 2020, 3000, 5000, 7447, 8000, 8554, 8800, 8899, 9000, 9008, 10554, 34567, 37777]
     : SCAN_PORTS;
@@ -319,7 +392,7 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
   for (let i = 0; i < hosts.length; i += 32) {
     const batch = hosts.slice(i, i + 32);
     const out = await Promise.all(batch.map(async (ip) => {
-      const checks = await Promise.all(ports.map((pt) => tcpCheck(ip, pt, 200)));
+      const checks = await Promise.all(ports.map((pt) => tcpCheck(ip, pt, 190)));
       const open = checks.filter((c) => c.open);
       if (!open.length) return null;
       const openPorts = open.map((c) => c.port);
@@ -328,7 +401,8 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
         : openPorts.some((pt) => [554, 8899, 2020, 7447, 8554, 9008, 10554].includes(pt)) ? 'camera'
         : openPorts.includes(9100) ? 'printer' : openPorts.includes(445) ? 'pc'
         : openPorts.includes(22) ? 'router' : 'other';
-      const httpPort = openPorts.includes(80) ? 80 : openPorts.includes(8080) ? 8080 : openPorts.includes(443) ? 443 : openPorts[0];
+      const httpPort = openPorts.includes(443) && !openPorts.includes(80) ? 443
+        : openPorts.includes(80) ? 80 : openPorts.includes(8080) ? 8080 : openPorts[0];
       return {
         ip, openPorts, latencyMs: Math.min(...open.map((c) => c.latencyMs)),
         vendor: openPorts.includes(8000) ? 'Hikvision / Compatible'
@@ -345,11 +419,9 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
     out.filter(Boolean).forEach((d) => mergeDevice(byIp, d));
   }
 
-  // Merge ARP table for ALL Wi-Fi devices (phones, PCs, laptops, printers, routers, cameras)
-  const hostSet = new Set(hosts);
+  // Merge ALL ARP entries (even devices on other subnets discovered via L2!)
   const arpRows = await readArp();
   for (const row of arpRows) {
-    if (!hostSet.has(row.ip) && !byIp.has(row.ip)) continue;
     const oui = lookupOui(row.mac);
     mergeDevice(byIp, { ip: row.ip, mac: oui.mac, vendor: oui.vendor || 'Connected Wi-Fi Device', deviceType: oui.deviceType || 'other', protocol: 'ARP', openPorts: [] });
   }
@@ -359,7 +431,6 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
     b.ip.split('.').map(Number).reduce((x, y, i) => x + y * (256 ** (3 - i)), 0)
   );
 
-  // Enrich HTTP banner brand + reverse DNS hostname
   await Promise.all(found.slice(0, 60).map(async (d) => {
     if (!d.name) {
       const hn = await resolveName(d.ip);
@@ -377,30 +448,197 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '' } = {}) {
     }
   }));
 
-  return { ok: true, mode, bindIp: useIp, target: useTarget, scannedHosts: hosts.length, found, brandCount: BRANDS.length };
+  return { ok: true, mode, adaptersScanned: bindIps, target, scannedHosts: hosts.length, found, brandCount: BRANDS.length };
 }
 
-function rtspTest(rtspUrl, timeoutMs = 2500) {
+// ── Two-Way RTSP Handshake (OPTIONS + DESCRIBE) ──
+function rtspTest(rtspUrl, timeoutMs = 2800) {
   return new Promise((resolve) => {
     let parsed;
     try { parsed = new URL(rtspUrl); } catch { return resolve({ ok: false, detail: 'Invalid RTSP URL' }); }
     const host = parsed.hostname;
     const port = Number(parsed.port) || 554;
+    if (isBlockedHost(host)) return resolve({ ok: false, detail: 'Blocked target host' });
     const t0 = Date.now();
     const sock = net.createConnection({ host, port });
-    let buf = ''; let done = false;
-    const fin = (out) => { if (done) return; done = true; try { sock.destroy(); } catch {} resolve({ ...out, latencyMs: Date.now() - t0 }); };
-    sock.setTimeout(timeoutMs, () => fin({ ok: false, detail: 'RTSP timeout' }));
+    let buf = ''; let done = false; let stage = 1;
+    const fin = (out) => { if (done) return; done = true; try { sock.destroy(); } catch {} resolve({ ...out, maskedUrl: maskUrlCreds(rtspUrl), latencyMs: Date.now() - t0 }); };
+    sock.setTimeout(timeoutMs, () => fin({ ok: false, detail: 'RTSP handshake timeout' }));
     sock.once('error', (e) => fin({ ok: false, detail: e.message }));
-    sock.once('connect', () => sock.write(`OPTIONS ${rtspUrl} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AP-LAN-Scanner/2.0\r\n\r\n`));
+    const cleanUrl = `rtsp://${host}:${port}${parsed.pathname}${parsed.search}`;
+    sock.once('connect', () => sock.write(`OPTIONS ${cleanUrl} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AP-Enterprises-IP-Tool/3.0\r\n\r\n`));
     sock.on('data', (c) => {
       buf += c.toString('utf8');
-      if (buf.includes('\r\n\r\n') || buf.length > 512) {
-        const line = (buf.split(/\r?\n/)[0] || '').trim();
-        fin({ ok: /^RTSP\/1\.\d\s+(200|401|404)/i.test(line), statusLine: line });
+      if (stage === 1 && buf.includes('\r\n\r\n')) {
+        const line1 = (buf.split(/\r?\n/)[0] || '').trim();
+        const server = ((buf.match(/^Server:\s*(.+)$/im) || [])[1] || '').trim();
+        stage = 2;
+        const authHdr = parsed.username ? `Authorization: Basic ${Buffer.from(`${decodeURIComponent(parsed.username)}:${decodeURIComponent(parsed.password)}`).toString('base64')}\r\n` : '';
+        const prev = buf; buf = '';
+        sock.write(`DESCRIBE ${cleanUrl} RTSP/1.0\r\nCSeq: 2\r\nAccept: application/sdp\r\n${authHdr}User-Agent: AP-Enterprises-IP-Tool/3.0\r\n\r\n`);
+        setTimeout(() => {
+          if (!done) fin({ ok: /^RTSP\/1\.\d\s+(200|401|404)/i.test(line1), optionsStatus: line1, server, twoWay: true, detail: prev.split(/\r?\n/)[0] });
+        }, 900);
+      } else if (stage === 2 && (buf.includes('\r\n\r\n') || buf.length > 2048)) {
+        const line2 = (buf.split(/\r?\n/)[0] || '').trim();
+        const codec = ((buf.match(/a=rtpmap:\d+\s+([A-Z0-9-]+)\/\d+/i) || [])[1] || '').trim();
+        fin({
+          ok: /^RTSP\/1\.\d\s+(200|401)/i.test(line2),
+          twoWay: true,
+          describeStatus: line2,
+          authRequired: /\s401\s/.test(line2),
+          codec: codec || (buf.includes('H265') ? 'H265' : buf.includes('H264') ? 'H264' : '')
+        });
       }
     });
   });
 }
 
-module.exports = { getAdapters, runFullScan, tcpCheck, rtspTest, BRANDS, getProfile };
+// ── Real ONVIF SOAP Two-Way Handshake (WS-Security UsernameToken PasswordDigest) ──
+function buildWsseHeader(user, pass) {
+  if (!user) return '';
+  const nonceBuf = crypto.randomBytes(16);
+  const created = new Date().toISOString();
+  const digest = crypto.createHash('sha1')
+    .update(Buffer.concat([nonceBuf, Buffer.from(created, 'utf8'), Buffer.from(String(pass || ''), 'utf8')]))
+    .digest('base64');
+  return `<wsse:Security xmlns:wsse="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-secext-1.0.xsd" xmlns:wsu="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-wssecurity-utility-1.0.xsd">
+    <wsse:UsernameToken>
+      <wsse:Username>${String(user).replace(/[<>&]/g, '')}</wsse:Username>
+      <wsse:Password Type="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-username-token-profile-1.0#PasswordDigest">${digest}</wsse:Password>
+      <wsse:Nonce EncodingType="http://docs.oasis-open.org/wss/2004/01/oasis-200401-wss-soap-message-security-1.0#Base64Binary">${nonceBuf.toString('base64')}</wsse:Nonce>
+      <wsu:Created>${created}</wsu:Created>
+    </wsse:UsernameToken>
+  </wsse:Security>`;
+}
+
+function soapPost(urlStr, xmlBody, user = '', pass = '', timeoutMs = 3000) {
+  return new Promise((resolve) => {
+    let u;
+    try { u = new URL(urlStr); } catch { return resolve({ ok: false, error: 'Invalid URL' }); }
+    if (!['http:', 'https:'].includes(u.protocol) || isBlockedHost(u.hostname)) {
+      return resolve({ ok: false, error: 'Blocked target' });
+    }
+    const lib = u.protocol === 'https:' ? https : http;
+    const headers = { 'Content-Type': 'application/soap+xml; charset=utf-8', 'Content-Length': Buffer.byteLength(xmlBody) };
+    if (user) headers.Authorization = `Basic ${Buffer.from(`${user}:${pass || ''}`).toString('base64')}`;
+    const req = lib.request({
+      hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search, method: 'POST', headers, timeout: timeoutMs, rejectUnauthorized: false
+    }, (res) => {
+      let data = '';
+      res.on('data', (c) => { if (data.length < MAX_HTTP_BODY) data += c.toString('utf8'); });
+      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, body: data }));
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'SOAP timeout' }); });
+    req.on('error', (e) => resolve({ ok: false, error: e.message }));
+    req.write(xmlBody);
+    req.end();
+  });
+}
+
+function fetchSnapshotDataUrl(snapUrl, user = '', pass = '', timeoutMs = 3500) {
+  return new Promise((resolve) => {
+    let u;
+    try { u = new URL(snapUrl); } catch { return resolve({ ok: false, error: 'Invalid snapshot URL' }); }
+    if (!['http:', 'https:'].includes(u.protocol) || isBlockedHost(u.hostname)) {
+      return resolve({ ok: false, error: 'Blocked snapshot target' });
+    }
+    const lib = u.protocol === 'https:' ? https : http;
+    const headers = {};
+    if (user) headers.Authorization = `Basic ${Buffer.from(`${user}:${pass || ''}`).toString('base64')}`;
+    const req = lib.request({
+      hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search, method: 'GET', headers, timeout: timeoutMs, rejectUnauthorized: false
+    }, (res) => {
+      if (res.statusCode !== 200) { res.resume(); return resolve({ ok: false, status: res.statusCode, error: `HTTP ${res.statusCode}` }); }
+      const chunks = []; let total = 0;
+      res.on('data', (c) => {
+        total += c.length;
+        if (total <= MAX_SNAP_BYTES) chunks.push(c);
+        else req.destroy();
+      });
+      res.on('end', () => {
+        if (!chunks.length) return resolve({ ok: false, error: 'Empty snapshot' });
+        const ct = String(res.headers['content-type'] || 'image/jpeg').split(';')[0];
+        resolve({ ok: true, contentType: ct, bytes: total, dataUrl: `data:${ct};base64,${Buffer.concat(chunks).toString('base64')}` });
+      });
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, error: 'Snapshot timeout' }); });
+    req.on('error', (e) => resolve({ ok: false, error: e.message }));
+    req.end();
+  });
+}
+
+async function onvifTest({ ip, port = 8899, username = 'admin', password = '', useHttps = false } = {}) {
+  const host = String(ip || '').trim();
+  if (isBlockedHost(host)) return { ok: false, error: 'Invalid or blocked camera IP.' };
+  const scheme = useHttps || Number(port) === 443 ? 'https' : 'http';
+  const devUrl = `${scheme}://${host}:${Number(port) || 80}/onvif/device_service`;
+  const mediaUrl = `${scheme}://${host}:${Number(port) || 80}/onvif/media_service`;
+  const wsse = buildWsseHeader(username, password);
+  const tag = (xml, name) => ((xml.match(new RegExp(`<[^>]*${name}[^>]*>([^<]+)</`, 'i')) || [])[1] || '').trim();
+
+  const devXml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header>${wsse}</s:Header><s:Body><GetDeviceInformation xmlns="http://www.onvif.org/ver10/device/wsdl"/></s:Body></s:Envelope>`;
+  const devRes = await soapPost(devUrl, devXml, username, password);
+
+  const info = {
+    manufacturer: tag(devRes.body || '', 'Manufacturer'),
+    model: tag(devRes.body || '', 'Model'),
+    firmware: tag(devRes.body || '', 'FirmwareVersion'),
+    serial: tag(devRes.body || '', 'SerialNumber')
+  };
+
+  // GetProfiles -> pick first profile token
+  const profXml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header>${wsse}</s:Header><s:Body><GetProfiles xmlns="http://www.onvif.org/ver10/media/wsdl"/></s:Body></s:Envelope>`;
+  const profRes = await soapPost(mediaUrl, profXml, username, password);
+  const token = ((profRes.body || '').match(/<[^>]*Profiles[^>]*token="([^"]+)"/i) || [])[1] || 'Profile_1';
+  const encoding = tag(profRes.body || '', 'Encoding');
+  const width = tag(profRes.body || '', 'Width');
+  const height = tag(profRes.body || '', 'Height');
+
+  // GetStreamUri & GetSnapshotUri
+  const streamXml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header>${wsse}</s:Header><s:Body><GetStreamUri xmlns="http://www.onvif.org/ver10/media/wsdl"><StreamSetup><Stream xmlns="http://www.onvif.org/ver10/schema">RTP-Unicast</Stream><Transport xmlns="http://www.onvif.org/ver10/schema"><Protocol>RTSP</Protocol></Transport></StreamSetup><ProfileToken>${token}</ProfileToken></GetStreamUri></s:Body></s:Envelope>`;
+  const snapXml = `<?xml version="1.0" encoding="utf-8"?><s:Envelope xmlns:s="http://www.w3.org/2003/05/soap-envelope"><s:Header>${wsse}</s:Header><s:Body><GetSnapshotUri xmlns="http://www.onvif.org/ver10/media/wsdl"><ProfileToken>${token}</ProfileToken></GetSnapshotUri></s:Body></s:Envelope>`;
+
+  const [streamRes, snapUriRes] = await Promise.all([
+    soapPost(mediaUrl, streamXml, username, password),
+    soapPost(mediaUrl, snapXml, username, password)
+  ]);
+
+  const rtspUri = tag(streamRes.body || '', 'Uri');
+  const snapshotUri = tag(snapUriRes.body || '', 'Uri');
+
+  // Fallback snapshot try on Hikvision / CP Plus standard paths if ONVIF GetSnapshotUri omitted
+  const trySnaps = [snapshotUri, `http://${host}/ISAPI/Streaming/channels/101/picture`, `http://${host}/cgi-bin/snapshot.cgi?channel=1`].filter(Boolean);
+  let snapshot = { ok: false };
+  for (const sUrl of trySnaps) {
+    snapshot = await fetchSnapshotDataUrl(sUrl, username, password);
+    if (snapshot.ok) break;
+  }
+
+  return {
+    ok: Boolean(devRes.ok || profRes.ok || snapshot.ok),
+    twoWayStatus: devRes.status || profRes.status || 0,
+    info,
+    profileToken: token,
+    resolution: width && height ? `${width}x${height}` : '',
+    encoding,
+    rtspUri: rtspUri ? maskUrlCreds(rtspUri) : '',
+    rtspUriRaw: rtspUri,
+    snapshotUri: snapshotUri || (snapshot.ok ? trySnaps[0] : ''),
+    snapshotDataUrl: snapshot.ok ? snapshot.dataUrl : ''
+  };
+}
+
+module.exports = {
+  getAdapters,
+  runFullScan,
+  tcpCheck,
+  rtspTest,
+  onvifTest,
+  fetchSnapshotDataUrl,
+  maskUrlCreds,
+  BRANDS,
+  getProfile
+};

@@ -9,5 +9,7 @@ contextBridge.exposeInMainWorld('APTool', {
   deleteDevice: (id) => ipcRenderer.invoke('tool:delete-device', id),
   exportCsv: () => ipcRenderer.invoke('tool:export-csv'),
   testRtsp: (opts) => ipcRenderer.invoke('tool:test-rtsp', opts),
+  testOnvif: (opts) => ipcRenderer.invoke('tool:test-onvif', opts),
+  fetchSnapshot: (opts) => ipcRenderer.invoke('tool:snapshot', opts),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });

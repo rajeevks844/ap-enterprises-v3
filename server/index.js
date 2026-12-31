@@ -4514,6 +4514,8 @@ function serveStatic(req, res, urlObj) {
     return;
   }
 
+  if (reqPath === '/ip-tool' || reqPath === '/ip-tool/') reqPath = '/ip-tool-mobile.html';
+  if (reqPath === '/downloads' || reqPath === '/downloads/') reqPath = '/app.html';
   const safePath = path.resolve(config.rootDir, '.' + reqPath);
   if (!safePath.startsWith(config.rootDir + path.sep) && safePath !== config.rootDir) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
@@ -4581,9 +4583,15 @@ const server = http.createServer(async (req, res) => {
       serveStatic(req, res, urlObj);
     }
   } catch (err) {
-    console.error('[server] Error:', err);
     if (!res.headersSent) {
-      sendJson(res, 500, { error: err.message === 'Request payload too large' ? err.message : 'Internal server error' });
+      if (err && err.message === 'Invalid JSON body') {
+        sendJson(res, 400, { error: 'Invalid JSON body' });
+      } else if (err && err.message === 'Request payload too large') {
+        sendJson(res, 413, { error: 'Request payload too large' });
+      } else {
+        console.error('[server] Error:', err);
+        sendJson(res, 500, { error: 'Internal server error' });
+      }
     }
   }
 });

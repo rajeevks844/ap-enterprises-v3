@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#05070c">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:8787 https:">
+  <title>A.P. Enterprises — IP &amp; CCTV Tool (Mobile &amp; All Platforms)</title>
+  <link rel="icon" type="image/png" href="./assets/lan-tool-logo.png">
+  <link rel="apple-touch-icon" href="./assets/lan-tool-logo.png">
+  <style>
+    *{box-sizing:border-box;margin:0;padding:0}
+    body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;padding-bottom:76px}
+    header{display:flex;align-items:center;gap:11px;padding:12px 14px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.45);position:sticky;top:0;z-index:20}
+    header img{width:40px;height:40px;border-radius:10px;border:1px solid rgba(56,189,248,.45)}
+    header h1{font-size:16px;line-height:1.15}header small{font-size:10.5px;color:#94a3b8;display:block}
+    main{padding:12px;max-width:760px;margin:0 auto;display:grid;gap:12px}
+    .pane{display:none;gap:12px}.pane.active{display:grid}
+    .card{background:#0b101b;border:1px solid rgba(255,255,255,.11);border-radius:14px;padding:14px;display:grid;gap:9px}
+    .card h2{font-size:14.5px;display:flex;align-items:center;gap:6px}
+    .grid2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+    .dl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:8px}
+    label{font-size:11px;color:#94a3b8;font-weight:700;display:block;margin-bottom:3px}
+    input,select{width:100%;background:#05070c;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:9px;padding:10px;font:inherit;font-size:13px}
+    button,.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:10px 12px;border-radius:9px;background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);font:inherit;font-size:12.5px;font-weight:700;text-decoration:none;cursor:pointer}
+    .btn-r{background:linear-gradient(135deg,#e11d48,#be123c);border-color:rgba(255,255,255,.22)}
+    .btn-b{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8}
+    .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#38bdf8;word-break:break-all;background:#020617;padding:8px 10px;border-radius:8px;border:1px solid rgba(56,189,248,.22)}
+    .stream{background:#020617;border:1px solid rgba(56,189,248,.32);border-radius:12px;min-height:190px;display:grid;place-items:center;overflow:hidden;padding:8px;text-align:center}
+    .stream img{max-width:100%;max-height:320px;border-radius:8px}
+    .badge{display:inline-flex;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:800;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.38)}
+    .bnav{position:fixed;bottom:0;left:0;right:0;z-index:30;display:grid;grid-template-columns:repeat(4,1fr);background:#070b14;border-top:1px solid rgba(255,255,255,.12);padding:6px 4px calc(6px + env(safe-area-inset-bottom))}
+    .bnav button{flex-direction:column;gap:2px;background:transparent;border:none;color:#94a3b8;font-size:10.5px;padding:6px 2px;border-radius:8px}
+    .bnav button.active{color:#fff;background:rgba(225,29,72,.22)}
+    .muted{font-size:11.5px;color:#94a3b8;line-height:1.45}
+    .vault-item{background:#05070c;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:10px;display:grid;gap:5px}
+  </style>
+</head>
+<body>
+<header>
+  <img src="./assets/lan-tool-logo.png" alt="A.P. Enterprises">
+  <div style="flex:1">
+    <h1>A.P. Enterprises <span style="color:#e11d48">IP Tool</span></h1>
+    <small>Offline Mobile &amp; Multi-OS CCTV Suite • AES-GCM Vault</small>
+  </div>
+  <span class="badge">🔒 Encrypted</span>
+</header>
+
+<main>
+  <!-- TAB 1: AUTO RTSP / HTTPS 443 / STREAM -->
+  <section class="pane active" id="mStream">
+    <div class="card">
+      <h2>🎥 Auto RTSP / HTTPS 443 &amp; Live Stream</h2>
+      <div class="grid2">
+        <div>
+          <label>Camera Brand</label>
+          <select id="mBrand">
+            <option value="CP Plus">CP Plus (Dahua/DHIP)</option>
+            <option value="Hikvision">Hikvision / HiLook / Prama</option>
+            <option value="Dahua">Dahua / IMOU / Amcrest</option>
+            <option value="EZVIZ">EZVIZ</option>
+            <option value="Uniview">Uniview / Uniarch</option>
+            <option value="Axis">Axis</option>
+            <option value="Tapo">TP-Link Tapo / VIGI</option>
+            <option value="Reolink">Reolink</option>
+            <option value="Bosch">Bosch</option>
+            <option value="Hanwha">Hanwha / WiseNet</option>
+            <option value="Honeywell">Honeywell</option>
+            <option value="TVT">TVT Digital</option>
+            <option value="Tiandy">Tiandy</option>
+            <option value="XM">Xiongmai (XM) / Secureye</option>
+            <option value="YOOSEE">YOOSEE / Srihome</option>
+            <option value="Vstarcam">Vstarcam</option>
+            <option value="Generic">ONVIF Generic</option>
+          </select>
+        </div>
+        <div><label>Camera IP / Host</label><input id="mIp" value="192.168.1.64" placeholder="192.168.1.64"></div>
+        <div><label>Username / ID</label><input id="mUser" value="admin" placeholder="admin"></div>
+        <div><label>Password</label><input id="mPass" type="password" placeholder="Camera password"></div>
+        <div><label>RTSP Port</label><input id="mRtspPort" type="number" value="554"></div>
+        <div><label>HTTPS / HTTP Port</label><input id="mWebPort" type="number" value="443"></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mShowPw" style="width:auto"> Show Password in URL</label>
+        <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mSubChk" style="width:auto"> Sub-Stream</label>
+      </div>
+      <div class="mono" id="mRtspOut">rtsp://admin:••••••@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0</div>
+      <div class="mono" id="mHttpsOut">https://192.168.1.64:443/</div>
+      <div class="grid2">
+        <button class="btn-b" id="mCopyRtsp">📋 Copy RTSP</button>
+        <button class="btn-r" id="mLiveBtn">▶️ Live Snapshot</button>
+        <button id="mSaveBtn">💾 Save Encrypted</button>
+        <a class="btn" id="mOpenWeb" target="_blank" rel="noopener noreferrer">🔗 Open 443 Web UI</a>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>📺 Live Stream / Snapshot Preview</h2>
+      <div class="stream" id="mStreamBox"><span class="muted">Enter camera IP, username &amp; password above and tap <strong>Live Snapshot</strong> (or copy RTSP for VLC / Hik-Connect / gDMSS).</span></div>
+      <div class="muted" id="mStreamMeta">All data stays encrypted on this device — zero cloud server load!</div>
+    </div>
+  </section>
+
+  <!-- TAB 2: WI-FI / LAN BRIDGE SCAN -->
+  <section class="pane" id="mScan">
+    <div class="card">
+      <h2>📡 Multi-Series Wi-Fi / LAN Scan</h2>
+      <p class="muted">Connects automatically to the <strong>A.P. Enterprises Desktop Tool</strong> (<code>127.0.0.1:8787</code>) when running on the same device to discover <strong>192.168.0.x, 192.168.1.x, 10.x, CP Plus, Hikvision SADP, ONVIF &amp; Wi-Fi devices</strong> with zero IP change!</p>
+      <div class="grid2">
+        <button class="btn-r" id="mScanAllBtn">📡 Scan All Series</button>
+        <button class="btn-b" id="mScanCamBtn">🎥 Cameras Only</button>
+      </div>
+      <div class="muted" id="mScanMsg" style="font-weight:700"></div>
+      <div id="mScanList" style="display:grid;gap:8px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 3: ENCRYPTED LOCAL VAULT -->
+  <section class="pane" id="mVault">
+    <div class="card">
+      <h2>🔒 Encrypted Local Camera Vault</h2>
+      <p class="muted">Credentials are encrypted using <strong>Web Crypto AES-GCM 256-bit</strong> inside this device's private storage. Never sent to the cloud!</p>
+      <div id="mVaultList" style="display:grid;gap:8px"></div>
+    </div>
+  </section>
+
+  <!-- TAB 4: ALL PLATFORM DOWNLOADS -->
+  <section class="pane" id="mDownloads">
+    <div class="card">
+      <h2>⬇️ Download A.P. Enterprises IP Tool (All OS)</h2>
+      <p class="muted">100% Free &amp; Open Source — Runs completely offline on your own device (zero cloud server load).</p>
+      <div class="dl-grid">
+        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Windows.exe" target="_blank" rel="noopener noreferrer">🪟 Windows (.exe)</a>
+        <a class="btn btn-b" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.AppImage" target="_blank" rel="noopener noreferrer">🐧 Ubuntu/Linux (.AppImage)</a>
+        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-Linux.deb" target="_blank" rel="noopener noreferrer">🐧 Ubuntu (.deb)</a>
+        <a class="btn" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-latest/AP-Enterprises-IP-Tool-macOS.dmg" target="_blank" rel="noopener noreferrer">🍎 macOS (.dmg)</a>
+        <a class="btn btn-r" href="https://github.com/rajeevks844/ap-enterprises-v3/releases/download/ap-ip-tool-mobile-latest/AP-Enterprises-IP-Tool-Android.apk" target="_blank" rel="noopener noreferrer">🤖 Android (.apk)</a>
+        <a class="btn" href="./app.html">📲 iOS / PWA Install</a>
+      </div>
+      <div class="muted" style="margin-top:4px">All releases: <a href="https://github.com/rajeevks844/ap-enterprises-v3/releases" target="_blank" rel="noopener noreferrer" style="color:#38bdf8">GitHub Releases ↗</a></div>
+    </div>
+  </section>
+</main>
+
+<nav class="bnav">
+  <button class="active" data-mt="mStream"><span>🎥</span>Stream</button>
+  <button data-mt="mScan"><span>📡</span>Scan</button>
+  <button data-mt="mVault"><span>🔒</span>Vault</button>
+  <button data-mt="mDownloads"><span>⬇️</span>Downloads</button>
+</nav>
+
+<script>
+const PATHS = {
+  'CP Plus': { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
+  'Dahua':   { main: '/cam/realmonitor?channel=1&subtype=0', sub: '/cam/realmonitor?channel=1&subtype=1', snap: '/cgi-bin/snapshot.cgi?channel=1' },
+  'Hikvision': { main: '/Streaming/Channels/101', sub: '/Streaming/Channels/102', snap: '/ISAPI/Streaming/channels/101/picture' },
+  'EZVIZ':   { main: '/h264_stream', sub: '/h264_stream', snap: '/ISAPI/Streaming/channels/101/picture' },
+  'Uniview': { main: '/media/video1', sub: '/media/video2', snap: '/LAPI/V1.0/Channels/1/Media/Snapshot' },
+  'Axis':    { main: '/axis-media/media.amp', sub: '/axis-media/media.amp?resolution=640x360', snap: '/axis-cgi/jpg/image.cgi' },
+  'Tapo':    { main: '/stream1', sub: '/stream2', snap: '' },
+  'Reolink': { main: '/h264Preview_01_main', sub: '/h264Preview_01_sub', snap: '/cgi-bin/api.cgi?cmd=Snap&channel=0' },
+  'Bosch':   { main: '/rtsp_tunnel?h26x=4&line=1', sub: '/rtsp_tunnel?h26x=4&line=2', snap: '/snap.jpg' },
+  'Hanwha':  { main: '/profile2/media.smp', sub: '/profile1/media.smp', snap: '/stw-cgi/video.cgi?msubmenu=snapshot' },
+  'Honeywell': { main: '/h264/ch1/main/av_stream', sub: '/h264/ch1/sub/av_stream', snap: '' },
+  'TVT':     { main: '/profile1', sub: '/profile2', snap: '' },
+  'Tiandy':  { main: '/video1', sub: '/video2', snap: '' },
+  'XM':      { main: '/user=admin_password=_channel=1_stream=0.sdp', sub: '/user=admin_password=_channel=1_stream=1.sdp', snap: '' },
+  'YOOSEE':  { main: '/onvif1', sub: '/onvif2', snap: '' },
+  'Vstarcam':{ main: '/tcp/av0_0', sub: '/tcp/av0_1', snap: '/snapshot.cgi' },
+  'Generic': { main: '/stream1', sub: '/stream2', snap: '' }
+};
+const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+let liveTimer = null;
+
+function buildUrls() {
+  const b = mBrand.value, ip = mIp.value.trim() || '192.168.1.64';
+  const u = mUser.value.trim(), pw = mPass.value;
+  const rp = Number(mRtspPort.value) || 554;
+  const wp = Number(mWebPort.value) || 443;
+  const p = PATHS[b] || PATHS.Generic;
+  const path = mSubChk.checked ? p.sub : p.main;
+  const rawRtsp = `rtsp://${u ? `${encodeURIComponent(u)}:${encodeURIComponent(pw)}@` : ''}${ip}:${rp}${path}`;
+  const maskedRtsp = `rtsp://${u ? `${u}:••••••@` : ''}${ip}:${rp}${path}`;
+  const webScheme = wp === 443 ? 'https' : 'http';
+  const webUrl = `${webScheme}://${ip}:${wp}/`;
+  mRtspOut.textContent = mShowPw.checked ? rawRtsp : maskedRtsp;
+  mHttpsOut.textContent = webUrl;
+  mOpenWeb.href = webUrl;
+  return { rawRtsp, maskedRtsp, webUrl, snapPath: p.snap, ip, u, pw, b };
+}
+['mBrand','mIp','mUser','mPass','mRtspPort','mWebPort','mShowPw','mSubChk'].forEach(id => {
+  document.getElementById(id).addEventListener('input', buildUrls);
+  document.getElementById(id).addEventListener('change', buildUrls);
+});
+buildUrls();
+
+mCopyRtsp.onclick = () => {
+  const { rawRtsp } = buildUrls();
+  navigator.clipboard?.writeText(rawRtsp);
+  mCopyRtsp.textContent = '✓ Copied!';
+  setTimeout(() => { mCopyRtsp.textContent = '📋 Copy RTSP'; }, 1000);
+};
+
+mLiveBtn.onclick = () => {
+  if (liveTimer) { clearInterval(liveTimer); liveTimer = null; mLiveBtn.textContent = '▶️ Live Snapshot'; return; }
+  const pull = () => {
+    const { ip, snapPath } = buildUrls();
+    if (!snapPath) { mStreamBox.innerHTML = '<span class="muted">No HTTP snapshot URL for this brand — copy RTSP into VLC / Hik-Connect.</span>'; return; }
+    const url = `http://${ip}${snapPath}${snapPath.includes('?') ? '&' : '?'}t=${Date.now()}`;
+    mStreamBox.innerHTML = `<img src="${esc(url)}" alt="Live Snapshot" onerror="this.parentElement.innerHTML='<span class=\\'muted\\'>Camera unreachable on this network (check Wi-Fi, IP &amp; snapshot auth).</span>'">`;
+    mStreamMeta.textContent = `Refreshing every 2.5s • ${new Date().toLocaleTimeString()}`;
+  };
+  pull();
+  liveTimer = setInterval(pull, 2500);
+  mLiveBtn.textContent = '⏹ Stop Stream';
+};
+
+// Web Crypto AES-GCM 256-bit Encrypted Local Vault
+const VAULT_KEY_NAME = 'ap_mob_vault_key_v1';
+const VAULT_DATA_NAME = 'ap_mob_vault_enc_v1';
+async function getCryptoKey() {
+  let raw = localStorage.getItem(VAULT_KEY_NAME);
+  if (!raw) {
+    const bytes = crypto.getRandomValues(new Uint8Array(32));
+    raw = btoa(String.fromCharCode(...bytes));
+    localStorage.setItem(VAULT_KEY_NAME, raw);
+  }
+  const keyBytes = Uint8Array.from(atob(raw), c => c.charCodeAt(0));
+  return crypto.subtle.importKey('raw', keyBytes, 'AES-GCM', false, ['encrypt', 'decrypt']);
+}
+async function loadVault() {
+  try {
+    const enc = localStorage.getItem(VAULT_DATA_NAME);
+    if (!enc) return [];
+    const obj = JSON.parse(enc);
+    const key = await getCryptoKey();
+    const iv = Uint8Array.from(atob(obj.iv), c => c.charCodeAt(0));
+    const ct = Uint8Array.from(atob(obj.ct), c => c.charCodeAt(0));
+    const pt = await crypto.subtle.decrypt({ name: 'AES-GCM', iv }, key, ct);
+    return JSON.parse(new TextDecoder().decode(pt));
+  } catch { return []; }
+}
+async function saveVault(arr) {
+  const key = await getCryptoKey();
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(arr.slice(0, 100))));
+  localStorage.setItem(VAULT_DATA_NAME, JSON.stringify({
+    iv: btoa(String.fromCharCode(...iv)),
+    ct: btoa(String.fromCharCode(...new Uint8Array(ct)))
+  }));
+}
+async function renderVault() {
+  const list = await loadVault();
+  mVaultList.innerHTML = list.map((d, i) => `<div class="vault-item">
+    <div style="display:flex;justify-content:space-between"><strong>🎥 ${esc(d.b)} — ${esc(d.ip)}</strong><span class="badge">AES-GCM</span></div>
+    <div class="mono">${esc(d.maskedRtsp)}</div>
+    <div class="grid2"><button data-load="${i}" class="btn-b">Load</button><button data-del="${i}">🗑️</button></div>
+  </div>`).join('') || '<span class="muted">No saved cameras yet. Tap "Save Encrypted" in the Stream tab!</span>';
+  mVaultList.querySelectorAll('[data-load]').forEach(btn => btn.onclick = () => {
+    const d = list[Number(btn.dataset.load)]; if (!d) return;
+    mBrand.value = d.b; mIp.value = d.ip; mUser.value = d.u || 'admin'; mPass.value = d.pw || '';
+    buildUrls(); switchTab('mStream');
+  });
+  mVaultList.querySelectorAll('[data-del]').forEach(btn => btn.onclick = async () => {
+    list.splice(Number(btn.dataset.del), 1); await saveVault(list); renderVault();
+  });
+}
+mSaveBtn.onclick = async () => {
+  const d = buildUrls();
+  const list = await loadVault();
+  list.unshift({ b: d.b, ip: d.ip, u: d.u, pw: d.pw, maskedRtsp: d.maskedRtsp, at: Date.now() });
+  await saveVault(list);
+  mSaveBtn.textContent = '✓ Encrypted!';
+  setTimeout(() => { mSaveBtn.textContent = '💾 Save Encrypted'; }, 1200);
+  renderVault();
+};
+
+async function runBridgeScan(ep) {
+  mScanMsg.textContent = 'Contacting local LAN scanner (127.0.0.1:8787)…';
+  try {
+    const r = await fetch(`http://127.0.0.1:8787${ep}`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ allSeries: true }) });
+    const d = await r.json();
+    const list = d.found || [];
+    mScanMsg.textContent = `✅ Found ${list.length} device(s) on local Wi-Fi/LAN!`;
+    mScanList.innerHTML = list.map(x => `<div class="vault-item"><strong>${esc(x.name || x.model || x.vendor || x.ip)}</strong><div class="mono">${esc(x.ip)}${x.mac ? ' • ' + esc(x.mac) : ''}</div><button class="btn-b" data-use-ip="${esc(x.ip)}">Use in Stream Tab</button></div>`).join('');
+    mScanList.querySelectorAll('[data-use-ip]').forEach(b => b.onclick = () => { mIp.value = b.dataset.useIp; buildUrls(); switchTab('mStream'); });
+  } catch {
+    mScanMsg.textContent = '⚠️ Raw Wi-Fi broadcast scan needs the desktop app (.exe / .AppImage / .dmg) on the same LAN. Use the Stream tab to enter any camera IP directly!';
+  }
+}
+mScanAllBtn.onclick = () => runBridgeScan('/scan-all');
+mScanCamBtn.onclick = () => runBridgeScan('/cameras');
+
+function switchTab(id) {
+  document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === id));
+  document.querySelectorAll('.bnav button').forEach(b => b.classList.toggle('active', b.dataset.mt === id));
+  if (id === 'mVault') renderVault();
+}
+document.querySelectorAll('.bnav button').forEach(b => b.onclick = () => switchTab(b.dataset.mt));
+renderVault();
+</script>
+</body>
+</html>

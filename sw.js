@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ap-enterprises-v33';
-const API_CACHE_NAME = 'ap-enterprises-api-v33';
+const CACHE_NAME = 'ap-enterprises-v36';
+const API_CACHE_NAME = 'ap-enterprises-api-v36';
 const OFFLINE_URL = '/offline.html';
 
 const APP_SHELL = [
@@ -7,6 +7,7 @@ const APP_SHELL = [
   '/index.html',
   '/rma.html',
   '/app.html',
+  '/ip-tool-mobile.html',
   '/offline.html',
   '/clients-details.html',
   '/clients-group.html',
@@ -16,20 +17,21 @@ const APP_SHELL = [
   '/ip-scanner.html',
   '/setup.html',
   '/features-guide.html',
-  '/glass-ui.css?v=20261228v33',
-  '/arc-theme.css?v=20261228v33',
-  '/admin-pages.css?v=20261228v33',
-  '/auth.js?v=20261228v33',
-  '/site-data.js?v=20261228v33',
-  '/tech-fx.js?v=20261228v33',
-  '/scroll-fx.js?v=20261228v33',
-  '/page-common.js?v=20261228v33',
-  '/quick-nav.js?v=20261228v33',
-  '/festive-fx.js?v=20261228v33',
-  '/pwa-install.js?v=20261228v33',
+  '/glass-ui.css?v=20261231v36',
+  '/arc-theme.css?v=20261231v36',
+  '/admin-pages.css?v=20261231v36',
+  '/auth.js?v=20261231v36',
+  '/site-data.js?v=20261231v36',
+  '/tech-fx.js?v=20261231v36',
+  '/scroll-fx.js?v=20261231v36',
+  '/page-common.js?v=20261231v36',
+  '/quick-nav.js?v=20261231v36',
+  '/festive-fx.js?v=20261231v36',
+  '/pwa-install.js?v=20261231v36',
   '/scanner.js',
   '/manifest.webmanifest',
   '/assets/ap-logo.png',
+  '/assets/lan-tool-logo.png',
   '/icons/icon-192.png',
   '/icons/icon-512.png',
   '/icons/apple-touch-icon.png'

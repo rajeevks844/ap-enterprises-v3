@@ -4,27 +4,27 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-<title>AP LAN Scanner — Offline Camera &amp; Wi-Fi Tool</title>
+<title>A.P. Enterprises — IP &amp; CCTV Tool</title>
 <style>
   *{box-sizing:border-box;margin:0;padding:0}
   body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
-  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.38)}
+  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.42)}
   .brand{display:flex;align-items:center;gap:12px}
-  .brand img{width:42px;height:42px;border-radius:10px;border:1px solid rgba(56,189,248,.4)}
-  .brand h1{font-size:18px;letter-spacing:.3px}.brand span{font-size:11.5px;color:#94a3b8;display:block}
+  .brand img{width:42px;height:42px;border-radius:10px;border:1px solid rgba(56,189,248,.45)}
+  .brand h1{font-size:18px;letter-spacing:.3px}.brand span{font-size:11px;color:#94a3b8;display:block}
   nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;background:#070b14;border-bottom:1px solid rgba(255,255,255,.08)}
-  .tab{background:#0f172a;color:#cbd5e1;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 14px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  .tab{background:#0f172a;color:#cbd5e1;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   .tab.active{background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border-color:rgba(255,255,255,.22)}
-  main{flex:1;padding:16px 18px;max-width:1280px;width:100%;margin:0 auto}
+  main{flex:1;padding:16px 18px;max-width:1300px;width:100%;margin:0 auto}
   .pane{display:none}.pane.active{display:block}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:11px}
   input,select{background:#0b101b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 11px;font:inherit;font-size:12.5px}
-  button{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 13px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+  button{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 13px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
   button:hover{border-color:#38bdf8}
   .btn-r{background:linear-gradient(135deg,#e11d48,#be123c);border-color:rgba(255,255,255,.2)}
   .btn-b{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(285px,1fr));gap:10px}
-  .card{background:#0b101b;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:10px}
+  .card{background:#0b101b;border:1px solid rgba(255,255,255,.1);border-radius:10px;padding:13px;display:grid;gap:6px;overflow-wrap:anywhere}
   .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.38)}
   .badge.c{background:rgba(56,189,248,.16);color:#38bdf8;border-color:rgba(56,189,248,.38)}
   .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#38bdf8}
@@ -32,41 +32,46 @@
   .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
   .bcard{background:#0b101b;border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:10px;cursor:pointer;display:grid;gap:3px}
   .bcard:hover{border-color:#e11d48}
+  .stream-box{margin-top:12px;background:#020617;border:1px solid rgba(56,189,248,.35);border-radius:12px;padding:14px;min-height:240px;display:grid;place-items:center;text-align:center}
+  .stream-box img{max-width:100%;max-height:460px;border-radius:8px;border:1px solid rgba(255,255,255,.14)}
   pre{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:10px;padding:12px;color:#38bdf8;font-size:12px;white-space:pre-wrap;word-break:break-word;margin-top:10px}
 </style>
 </head>
 <body>
 <header>
   <div class="brand">
-    <img src="./assets/icon.png" alt="AP LAN Tool">
+    <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>AP LAN Scanner <span style="display:inline;color:#e11d48">PRO</span></h1>
-      <span id="hostMeta">100% Offline Desktop App • Local Storage • Zero Cloud Load</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">— IP &amp; CCTV Tool</span></h1>
+      <span id="hostMeta">v3.0 • AES-256-GCM Encrypted Vault • Multi-Series Offline Desktop App</span>
     </div>
   </div>
-  <div style="display:flex;gap:8px;align-items:center">
-    <span class="badge" id="brandBadge">260+ Brands</span>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="badge">🔒 Encrypted</span>
+    <span class="badge c" id="brandBadge">350 Brands</span>
     <button onclick="exportCsv()">⬇️ Export CSV</button>
   </div>
 </header>
 
 <nav>
-  <button class="tab active" data-t="scan">📡 Live Scanner</button>
-  <button class="tab" data-t="saved">💾 Saved Devices (<span id="sCnt">0</span>)</button>
-  <button class="tab" data-t="brands">🎥 Supported Brands &amp; RTSP (<span id="bCnt">0</span>)</button>
-  <button class="tab" data-t="rtsp">🧪 RTSP / Port Tester</button>
+  <button class="tab active" data-t="scan">📡 Multi-Series Scanner</button>
+  <button class="tab" data-t="onvif">🎯 ONVIF Tester &amp; Live Stream</button>
+  <button class="tab" data-t="saved">💾 Saved Vault (<span id="sCnt">0</span>)</button>
+  <button class="tab" data-t="brands">🎥 350 Brands &amp; RTSP/443 (<span id="bCnt">0</span>)</button>
+  <button class="tab" data-t="rtsp">🧪 2-Way RTSP Tester</button>
 </nav>
 
 <main>
-  <!-- TAB 1: LIVE SCANNER -->
+  <!-- TAB 1: MULTI-SERIES SCANNER -->
   <section class="pane active" id="pScan">
     <div class="bar">
       <label class="muted"><strong>ipconfig:</strong></label>
-      <select id="adSel" style="min-width:240px"></select>
-      <input id="targetInp" style="flex:1;min-width:190px" placeholder="192.168.1.1-254">
-      <button class="btn-r" onclick="runScan('all')">📡 Scan All (Cameras + Wi-Fi)</button>
+      <select id="adSel" style="min-width:220px"></select>
+      <input id="targetInp" style="flex:1;min-width:210px" placeholder="192.168.1.1-254, 192.168.0.1-254">
+      <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="allSeriesChk" checked> <strong>All IP Series</strong></label>
+      <button class="btn-r" onclick="runScan('all')">📡 Scan All (No IP Change!)</button>
       <button class="btn-b" onclick="runScan('cameras')">🎥 Cameras Only</button>
-      <button onclick="runScan('wifi')">📱 Wi-Fi Only</button>
+      <button onclick="runScan('wifi')">📱 Wi-Fi Devices</button>
     </div>
     <div class="bar">
       <button class="tab active" data-f="all">All (<span id="fAll">0</span>)</button>
@@ -74,51 +79,74 @@
       <button class="tab" data-f="wifi">📱 Phones / PCs / Routers (<span id="fWifi">0</span>)</button>
       <input id="searchScan" placeholder="Filter IP, brand, model, MAC..." style="margin-left:auto;min-width:210px">
     </div>
-    <div id="msg" class="muted" style="font-weight:700;margin-bottom:10px">Ready — Click "Scan All" to discover Hikvision SADP, CP Plus, ONVIF, SSDP &amp; all Wi-Fi devices locally.</div>
+    <div id="msg" class="muted" style="font-weight:700;margin-bottom:10px">All-Series Mode ON — finds 192.168.0.x, 192.168.1.x, 10.x &amp; 172.16.x cameras simultaneously without changing your PC IP!</div>
     <div class="grid" id="scanGrid"></div>
   </section>
 
-  <!-- TAB 2: SAVED DEVICES -->
+  <!-- TAB 2: ONVIF TESTER & LIVE STREAMING SNAPSHOT UI -->
+  <section class="pane" id="pOnvif">
+    <div class="card" style="margin-bottom:12px">
+      <strong>🎯 ONVIF Two-Way Handshake Tester &amp; Live Camera Stream</strong>
+      <div class="bar" style="margin:6px 0 0">
+        <input id="ovIp" placeholder="Camera IP (e.g. 192.168.1.64)" style="width:185px">
+        <input id="ovPort" type="number" value="8899" placeholder="Port" style="width:86px">
+        <input id="ovUser" value="admin" placeholder="Username" style="width:110px">
+        <input id="ovPass" type="password" placeholder="Password" style="width:140px">
+        <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="ovHttps"> HTTPS (443)</label>
+        <button class="btn-r" onclick="runOnvifTest()">🎯 Test ONVIF &amp; Grab Stream</button>
+        <button class="btn-b" id="ovLiveBtn" onclick="toggleLiveSnap()">▶️ Start Live Stream</button>
+      </div>
+      <div id="ovMeta" class="muted" style="margin-top:6px">Performs real WS-Security PasswordDigest handshake (GetDeviceInformation → GetProfiles → GetStreamUri → GetSnapshotUri).</div>
+    </div>
+    <div class="stream-box" id="ovStreamBox"><span class="muted">Enter camera IP, username &amp; password above and click <strong>Test ONVIF &amp; Grab Stream</strong>.</span></div>
+    <pre id="ovJson" style="display:none"></pre>
+  </section>
+
+  <!-- TAB 3: SAVED ENCRYPTED VAULT -->
   <section class="pane" id="pSaved">
-    <div class="muted" style="margin-bottom:10px" id="dbPathText">Stored locally on this computer.</div>
+    <div class="muted" style="margin-bottom:10px">All saved cameras &amp; scan history are encrypted with <strong>AES-256-GCM</strong> locally on this device (zero cloud load).</div>
     <div class="grid" id="savedGrid"></div>
   </section>
 
-  <!-- TAB 3: 260+ BRANDS & RTSP GENERATOR -->
+  <!-- TAB 4: 350 BRANDS & AUTOMATIC RTSP / HTTPS 443 BUILDER -->
   <section class="pane" id="pBrands">
     <div class="bar">
-      <input id="brandSearch" placeholder="Search 260+ camera brands (e.g. Hikvision, CP Plus, Axis, Reolink, Godrej, Tapo)..." style="flex:1;min-width:260px">
-      <input id="genIp" placeholder="IP (e.g. 192.168.1.64)" value="192.168.1.64" style="width:160px">
-      <input id="genUser" placeholder="User" value="admin" style="width:100px">
-      <input id="genPass" type="password" placeholder="Pass" style="width:110px">
+      <input id="brandSearch" placeholder="Search 350 brands (CP Plus, Hikvision, Dahua, Axis, Tapo, Godrej...)" style="flex:1;min-width:250px">
+      <input id="genIp" placeholder="IP" value="192.168.1.64" style="width:145px">
+      <input id="genPort" type="number" value="554" placeholder="Port" style="width:76px">
+      <input id="genUser" placeholder="User" value="admin" style="width:92px">
+      <input id="genPass" type="password" placeholder="Password" style="width:115px">
+      <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="genShowPw"> Show</label>
     </div>
     <div id="genOut" class="card" style="display:none;margin-bottom:12px;border-color:#38bdf8"></div>
     <div class="bgrid" id="brandsGrid"></div>
   </section>
 
-  <!-- TAB 4: RTSP / PORT TESTER -->
+  <!-- TAB 5: TWO-WAY RTSP TESTER -->
   <section class="pane" id="pRtsp">
     <div class="bar">
-      <input id="tIp" placeholder="Camera IP (e.g. 192.168.1.64)" style="width:200px">
-      <input id="tPort" type="number" value="554" style="width:90px">
-      <input id="tRtsp" placeholder="rtsp://admin:pass@192.168.1.64:554/Streaming/Channels/101" style="flex:1;min-width:260px">
-      <button class="btn-b" onclick="doRtspTest()">🧪 Test Connection</button>
+      <input id="tIp" placeholder="Camera IP" style="width:170px">
+      <input id="tPort" type="number" value="554" style="width:82px">
+      <input id="tRtsp" placeholder="rtsp://user:pass@192.168.1.64:554/Streaming/Channels/101" style="flex:1;min-width:260px">
+      <button class="btn-b" onclick="doRtspTest()">🧪 Run 2-Way Handshake</button>
     </div>
     <pre id="tOut" style="display:none"></pre>
   </section>
 </main>
 
 <script>
-let allDevs=[], savedDevs=[], allBrands=[], filter='all';
+let allDevs=[], savedDevs=[], allBrands=[], filter='all', liveTimer=null, activeSnapUrl='';
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|ONVIF|SSDP/i.test((d.protocols||[]).join(' '))||(d.openPorts||[]).some(p=>[554,8000,8899,37777,34567,2020,7447,8554,9008,10554].includes(Number(p)));
 const icon=d=>({camera:'📹',nvr:'🗄️',dvr:'📼',phone:'📱',pc:'💻',router:'🌐',printer:'🖨️',iot:'📡'}[d.deviceType]||'🔌');
+const maskUrl=u=>String(u||'').replace(/\/\/([^:@/]+):([^@/]+)@/,'//$1:••••••@');
 
-document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>{
-  document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x===b));
-  const map={scan:'pScan',saved:'pSaved',brands:'pBrands',rtsp:'pRtsp'};
-  Object.entries(map).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===b.dataset.t));
-});
+function switchTab(t){
+  document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));
+  const map={scan:'pScan',onvif:'pOnvif',saved:'pSaved',brands:'pBrands',rtsp:'pRtsp'};
+  Object.entries(map).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===t));
+}
+document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
   filter=b.dataset.f;
   document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x===b));
@@ -126,6 +154,7 @@ document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
 });
 searchScan.oninput=renderScan;
 brandSearch.oninput=renderBrands;
+genShowPw.onchange=()=>{genPass.type=genShowPw.checked?'text':'password';};
 
 function renderScan(){
   const q=(searchScan.value||'').toLowerCase();
@@ -141,12 +170,19 @@ function renderScan(){
     <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong>${icon(d)} ${esc(d.name||d.model||d.vendor||d.ip)}</strong><div style="display:flex;gap:4px;flex-wrap:wrap">${(d.protocols||[]).map(p=>`<span class="badge">${esc(p)}</span>`).join('')}</div></div>
     <div class="mono">IP: ${esc(d.ip)}${d.mac?' • MAC: '+esc(d.mac):''}</div>
     <div class="muted"><strong>Make:</strong> ${esc(d.vendor||'Unknown')}${d.model?' • <strong>Model:</strong> '+esc(d.model):''}${d.serial?' • <strong>SN:</strong> '+esc(d.serial):''}</div>
-    <div class="mono" style="color:#94a3b8">Ports: ${esc((d.openPorts||[]).join(', ')||'ARP / ICMP')} • ${esc((d.deviceType||'other').toUpperCase())}</div>
+    <div class="mono" style="color:#94a3b8">Ports: ${esc((d.openPorts||[]).join(', ')||'ARP / L2')} • ${esc((d.deviceType||'other').toUpperCase())}</div>
     <div class="bar" style="margin:4px 0 0">
-      <button class="btn-b" data-save="${esc(d.ip)}">💾 Save</button>
-      ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 Open UI</button>`:''}
+      <button class="btn-b" data-ov="${esc(d.ip)}">🎯 ONVIF / Stream</button>
+      <button data-save="${esc(d.ip)}">💾 Save</button>
+      ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 UI</button>`:''}
       ${d.rtspUrl?`<button data-copy="${esc(d.rtspUrl)}">📋 RTSP</button>`:''}
     </div></div>`).join('')||'<div class="muted">No matching devices yet.</div>';
+  scanGrid.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{
+    ovIp.value=b.dataset.ov;
+    const hit=allDevs.find(x=>x.ip===b.dataset.ov);
+    ovPort.value=(hit?.openPorts||[]).includes(8899)?8899:(hit?.openPorts||[]).includes(443)?443:80;
+    switchTab('onvif');
+  });
   scanGrid.querySelectorAll('[data-save]').forEach(b=>b.onclick=async()=>{
     const hit=allDevs.find(x=>x.ip===b.dataset.save);
     if(hit){ const r=await window.APTool.saveDevice(hit); savedDevs=r.savedDevices||[]; renderSaved(); b.textContent='✓ Saved'; }
@@ -161,12 +197,12 @@ function renderSaved(){
     <div style="display:flex;justify-content:space-between"><strong>${icon(d)} ${esc(d.name||d.model||d.ip)}</strong><span class="badge c">${esc(d.vendor||'Saved')}</span></div>
     <div class="mono">IP: ${esc(d.ip)}${d.mac?' • MAC: '+esc(d.mac):''}</div>
     <div class="bar" style="margin:4px 0 0">
-      ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 Open UI</button>`:''}
-      ${d.rtspUrl?`<button data-copy="${esc(d.rtspUrl)}">📋 RTSP</button>`:''}
+      <button class="btn-b" data-ov="${esc(d.ip)}">🎯 Stream</button>
+      ${d.webUrl?`<button data-open="${esc(d.webUrl)}">🔗 UI</button>`:''}
       <button data-del="${esc(d.id||d.ip)}">🗑️</button>
-    </div></div>`).join('')||'<div class="muted">No saved cameras yet — scan your LAN and click Save.</div>';
+    </div></div>`).join('')||'<div class="muted">No saved cameras yet — encrypted vault is empty.</div>';
+  savedGrid.querySelectorAll('[data-ov]').forEach(b=>b.onclick=()=>{ovIp.value=b.dataset.ov;switchTab('onvif');});
   savedGrid.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>window.APTool.openExternal(b.dataset.open));
-  savedGrid.querySelectorAll('[data-copy]').forEach(b=>b.onclick=()=>navigator.clipboard?.writeText(b.dataset.copy));
   savedGrid.querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{const r=await window.APTool.deleteDevice(b.dataset.del);savedDevs=r.savedDevices||[];renderSaved();});
 }
 
@@ -177,42 +213,82 @@ function renderBrands(){
   brandsGrid.querySelectorAll('[data-b]').forEach(card=>card.onclick=()=>{
     const b=allBrands.find(x=>x.name===card.dataset.b); if(!b)return;
     const ip=genIp.value.trim()||'192.168.1.64';
-    const auth=genUser.value.trim()?`${encodeURIComponent(genUser.value.trim())}:${encodeURIComponent(genPass.value)}@`:'';
-    const main=`rtsp://${auth}${ip}:554${b.rtsp}`;
-    const sub=`rtsp://${auth}${ip}:554${b.sub||b.rtsp}`;
+    const port=Number(genPort.value)||554;
+    const u=genUser.value.trim(), pw=genPass.value;
+    const auth=u?`${encodeURIComponent(u)}:${encodeURIComponent(pw)}@`:'';
+    const main=`rtsp://${auth}${ip}:${port}${b.rtsp}`;
+    const httpsUrl=`https://${ip}:443/`;
+    const disp=genShowPw.checked?main:maskUrl(main);
     genOut.style.display='grid';
     genOut.innerHTML=`<strong>🎥 ${esc(b.name)} — ${esc(b.proto)}</strong>
-      <div class="mono">Main RTSP: ${esc(main)}</div>
-      <div class="mono">Sub RTSP: ${esc(sub)}</div>
+      <div class="mono">RTSP (${port}): ${esc(disp)}</div>
+      <div class="mono">HTTPS (443): ${esc(httpsUrl)}</div>
       ${b.snap?`<div class="mono">Snapshot: http://${esc(ip)}${esc(b.snap)}</div>`:''}
-      <div class="bar" style="margin:4px 0 0"><button class="btn-b" onclick="navigator.clipboard?.writeText('${esc(main)}')">📋 Copy Main RTSP</button><button onclick="document.getElementById('tIp').value='${esc(ip)}';document.getElementById('tRtsp').value='${esc(main)}';document.querySelector('[data-t=rtsp]').click();">🧪 Send to Tester</button></div>`;
+      <div class="bar" style="margin:4px 0 0">
+        <button class="btn-b" id="cpMainBtn">📋 Copy RTSP</button>
+        <button id="sendRtspBtn">🧪 2-Way Test</button>
+        <button id="sendOvBtn">🎯 Live Stream</button>
+      </div>`;
+    cpMainBtn.onclick=()=>{navigator.clipboard?.writeText(main);cpMainBtn.textContent='✓ Copied';};
+    sendRtspBtn.onclick=()=>{tIp.value=ip;tPort.value=port;tRtsp.value=main;switchTab('rtsp');};
+    sendOvBtn.onclick=()=>{ovIp.value=ip;ovUser.value=u||'admin';ovPass.value=pw;switchTab('onvif');};
   });
 }
 
 async function runScan(mode){
-  msg.textContent='Scanning '+targetInp.value+' ('+mode.toUpperCase()+': SADP + CP Plus + ONVIF + SSDP + 25 Ports + ARP)...';
-  const r=await window.APTool.scan({mode,target:targetInp.value,bindIp:adSel.value});
+  msg.textContent='Scanning ALL active adapters & '+targetInp.value+' ('+mode.toUpperCase()+')…';
+  const r=await window.APTool.scan({mode,target:targetInp.value,bindIp:adSel.value,allSeries:allSeriesChk.checked});
+  if(!r.ok){msg.textContent='⚠️ '+(r.error||'Scan blocked');return;}
   allDevs=r.found||[];
-  msg.textContent='✅ Found '+allDevs.length+' device(s) across '+r.scannedHosts+' IPs ('+r.brandCount+' camera brands supported). Saved locally!';
+  msg.textContent=`✅ Found ${allDevs.length} device(s) across ${(r.adaptersScanned||[]).length} adapter(s) — saved encrypted locally!`;
   renderScan();
 }
+
+async function runOnvifTest(){
+  const ip=ovIp.value.trim(); if(!ip)return;
+  ovMeta.textContent='Running 2-way ONVIF WS-Security SOAP handshake with '+ip+'…';
+  ovStreamBox.innerHTML='<span class="muted">Connecting to ONVIF service & grabbing snapshot…</span>';
+  const r=await window.APTool.testOnvif({ip,port:Number(ovPort.value)||8899,username:ovUser.value.trim(),password:ovPass.value,useHttps:ovHttps.checked});
+  ovJson.style.display='block';
+  ovJson.textContent=JSON.stringify({...r,snapshotDataUrl:r.snapshotDataUrl?'[IMAGE_LOADED]':''},null,2);
+  if(r.snapshotUri) activeSnapUrl=r.snapshotUri;
+  if(r.snapshotDataUrl){
+    ovStreamBox.innerHTML=`<img src="${r.snapshotDataUrl}" alt="Live Camera Snapshot">`;
+    ovMeta.textContent=`🟢 Live! ${r.info?.manufacturer||''} ${r.info?.model||''} • ${r.resolution||'Snapshot'} • ${r.encoding||''} • RTSP: ${r.rtspUri||'—'}`;
+  } else {
+    ovStreamBox.innerHTML=`<span class="muted">${r.ok?'✅ ONVIF Handshake OK (no HTTP JPEG snapshot returned — copy RTSP URL for VLC/go2rtc).':'❌ Could not reach ONVIF service — check IP, port (80/8899/2020), username & password.'}</span>`;
+    ovMeta.textContent=r.ok?`ONVIF OK • ${r.info?.manufacturer||''} ${r.info?.model||''}`:'ONVIF unreachable';
+  }
+}
+
+function toggleLiveSnap(){
+  if(liveTimer){clearInterval(liveTimer);liveTimer=null;ovLiveBtn.textContent='▶️ Start Live Stream';return;}
+  const ip=ovIp.value.trim(); if(!ip)return;
+  const pull=async()=>{
+    const url=activeSnapUrl||`http://${ip}/ISAPI/Streaming/channels/101/picture`;
+    const r=await window.APTool.fetchSnapshot({url,username:ovUser.value.trim(),password:ovPass.value});
+    if(r&&r.ok&&r.dataUrl){ovStreamBox.innerHTML=`<img src="${r.dataUrl}" alt="Live Stream">`;}
+  };
+  pull(); liveTimer=setInterval(pull,1800);
+  ovLiveBtn.textContent='⏹ Stop Live Stream';
+}
+
 async function doRtspTest(){
-  tOut.style.display='block'; tOut.textContent='Testing TCP + RTSP handshake...';
+  tOut.style.display='block'; tOut.textContent='Running 2-way RTSP OPTIONS + DESCRIBE handshake…';
   const r=await window.APTool.testRtsp({ip:tIp.value.trim(),port:tPort.value,rtspUrl:tRtsp.value.trim()});
   tOut.textContent=JSON.stringify(r,null,2);
 }
 async function exportCsv(){
   const r=await window.APTool.exportCsv();
-  if(r&&r.ok) msg.textContent='✅ Exported CSV to: '+r.path;
+  if(r&&r.ok) msg.textContent='✅ Exported encrypted-masked CSV to: '+r.path;
 }
 
 (async function boot(){
   const info=await window.APTool.getInfo();
-  hostMeta.textContent=info.host+' • 100% Offline Native App • Zero Cloud Load';
+  hostMeta.textContent=`${info.host} • v${info.version} • AES-256-GCM Encrypted • Multi-Series Offline App`;
   brandBadge.textContent=info.brandCount+' Brands';
   bCnt.textContent=info.brandCount;
-  dbPathText.textContent='Local DB: '+info.dataFile;
-  adSel.innerHTML=(info.adapters||[]).map(a=>`<option value="${esc(a.ip)}" data-r="${esc(a.rangeFull)}">${esc(a.iface)}: ${esc(a.ip)} (${esc(a.rangeFull)})</option>`).join('');
+  adSel.innerHTML=(info.adapters||[]).map(a=>`<option value="${esc(a.ip)}" data-r="${esc(a.rangeFull)}">${esc(a.iface)}: ${esc(a.ip)}</option>`).join('');
   if(info.adapters&&info.adapters[0]) targetInp.value=info.adapters[0].rangeFull;
   adSel.onchange=()=>{const o=adSel.selectedOptions[0];if(o?.dataset.r)targetInp.value=o.dataset.r;};
   allBrands=await window.APTool.getBrands();

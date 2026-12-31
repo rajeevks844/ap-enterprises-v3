@@ -1,4 +1,4 @@
-name: Build Offline LAN Scanner Windows EXE
+name: Build A.P. Enterprises IP Tool (Win / Linux / macOS)
 
 on:
   push:
@@ -12,8 +12,28 @@ permissions:
   contents: write
 
 jobs:
-  build-windows-exe:
-    runs-on: windows-latest
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            cmd: npm run dist:win
+            glob: tools/lan-scanner-app/dist/*.exe
+            name: AP-IP-Tool-Windows
+          - os: ubuntu-latest
+            cmd: npm run dist:linux
+            glob: |
+              tools/lan-scanner-app/dist/*.AppImage
+              tools/lan-scanner-app/dist/*.deb
+            name: AP-IP-Tool-Linux
+          - os: macos-latest
+            cmd: npm run dist:mac
+            glob: |
+              tools/lan-scanner-app/dist/*.dmg
+              tools/lan-scanner-app/dist/*.zip
+            name: AP-IP-Tool-macOS
+    runs-on: ${{ matrix.os }}
     defaults:
       run:
         working-directory: tools/lan-scanner-app
@@ -26,27 +46,39 @@ jobs:
         with:
           node-version: '22'
 
-      - name: Install Electron & electron-builder
+      - name: Install Electron 45 & electron-builder 26
         run: npm install --no-audit --no-fund
 
-      - name: Build Native Windows Desktop AP-LAN-Scanner.exe (with custom icon!)
-        run: npm run dist:win
+      - name: Build native desktop app (${{ matrix.name }})
+        run: ${{ matrix.cmd }}
         env:
           CSC_IDENTITY_AUTO_DISCOVERY: 'false'
 
-      - name: Upload AP-LAN-Scanner.exe artifact
+      - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AP-LAN-Scanner-Native-Desktop-EXE
-          path: tools/lan-scanner-app/dist/AP-LAN-Scanner.exe
+          name: ${{ matrix.name }}
+          path: ${{ matrix.glob }}
 
-      - name: Publish to GitHub Release (lan-scanner-latest)
-        shell: bash
+  publish-release:
+    needs: build-desktop
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: release-assets
+          merge-multiple: true
+
+      - name: Publish cross-platform release (ap-ip-tool-latest & lan-scanner-latest)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete lan-scanner-latest --yes 2>/dev/null || true
-          gh release create lan-scanner-latest dist/AP-LAN-Scanner.exe \
-            --title "AP-LAN-Scanner.exe (Native Offline Desktop App — 260+ Camera Brands)" \
-            --notes "Native Windows x64 Desktop Application (opens in its OWN window — NO browser tab!). Custom AP LAN Tool icon. Supports 260+ IP Camera Brands (Hikvision SADP, CP Plus/Dahua DHIP, ONVIF WS-Discovery, SSDP/UPnP, HTTP Banner, ARP Wi-Fi Device List, RTSP Generator & Tester). 100% Offline, local JSON/CSV storage, zero cloud load!" \
-            --latest=false
+          ls -lh release-assets/
+          for TAG in ap-ip-tool-latest lan-scanner-latest; do
+            gh release delete "$TAG" --yes 2>/dev/null || true
+            gh release create "$TAG" release-assets/* \
+              --title "A.P. Enterprises — IP & CCTV Tool v3.0 (Windows / Linux / macOS)" \
+              --notes "Native Offline Desktop Application with A.P. Enterprises Logo. AES-256-GCM Encrypted Vault, Multi-Series Auto-Discovery (NO manual IP change!), 350 Camera Brands (CP Plus, Hikvision, Dahua, Axis, Bosch, Tapo, etc.), 2-Way ONVIF WS-Security Tester + Live Snapshot Stream, 2-Way RTSP Handshake & Wi-Fi ARP Scanner." \
+              --latest=false
+          done
