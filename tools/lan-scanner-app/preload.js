@@ -10,6 +10,7 @@ contextBridge.exposeInMainWorld('APTool', {
   exportCsv: () => ipcRenderer.invoke('tool:export-csv'),
   testRtsp: (opts) => ipcRenderer.invoke('tool:test-rtsp', opts),
   testOnvif: (opts) => ipcRenderer.invoke('tool:test-onvif', opts),
+  detectChannels: (opts) => ipcRenderer.invoke('tool:detect-channels', opts),
   fetchSnapshot: (opts) => ipcRenderer.invoke('tool:snapshot', opts),
   getStreamEngines: () => ipcRenderer.invoke('tool:stream-engines'),
   startStream: (opts) => ipcRenderer.invoke('tool:stream-start', opts),

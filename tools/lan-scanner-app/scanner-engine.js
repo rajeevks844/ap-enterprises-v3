@@ -734,12 +734,177 @@ async function onvifTest({ ip, port = 8899, username = 'admin', password = '', u
   };
 }
 
+// ── DVR / NVR / IP-Camera Channel-Aware RTSP Builder (CH 1..32, Main/Sub) ──
+function buildChannelRtspUrl({ brand = 'CP Plus', ip, rtspPort = 554, username = '', password = '', channel = 1, subtype = 0 } = {}) {
+  const host = String(ip || '').trim() || '192.168.1.64';
+  const ch = Math.max(1, Math.min(64, Number(channel) || 1));
+  const sub = Number(subtype) ? 1 : 0;
+  const rp = Number(rtspPort) || 554;
+  const b = String(brand || '').toLowerCase();
+  const auth = username ? `${encodeURIComponent(username)}:${encodeURIComponent(password || '')}@` : '';
+
+  let pathStr;
+  if (/cp plus|dahua|imou|amcrest|lorex|kbvision|empiretech|intelbras/.test(b)) {
+    pathStr = `/cam/realmonitor?channel=${ch}&subtype=${sub}`;
+  } else if (/hikvision|hilook|prama|ezviz|godrej|hikmicro/.test(b)) {
+    pathStr = `/Streaming/Channels/${ch}0${sub ? 2 : 1}`;
+  } else if (/xiongmai|xm|secureye|besder/.test(b)) {
+    const u = encodeURIComponent(username || 'admin');
+    const p = encodeURIComponent(password || '');
+    pathStr = `/user=${u}_password=${p}_channel=${ch}_stream=${sub}.sdp`;
+  } else if (/uniview|uniarch/.test(b)) {
+    pathStr = sub ? `/media/video${ch * 2}` : `/media/video${ch * 2 - 1}`;
+  } else if (/reolink/.test(b)) {
+    pathStr = `/h264Preview_${String(ch).padStart(2, '0')}_${sub ? 'sub' : 'main'}`;
+  } else if (/tvt/.test(b)) {
+    pathStr = `/ch${String(ch).padStart(2, '0')}_${sub ? 'sub' : 'main'}`;
+  } else if (/tiandy/.test(b)) {
+    pathStr = `/video${ch}/${sub ? 'sub' : 'main'}`;
+  } else {
+    const prof = getProfile(brand);
+    pathStr = sub ? (prof.sub || prof.rtsp) : prof.rtsp;
+    if (/channel=\d+/i.test(pathStr)) pathStr = pathStr.replace(/channel=\d+/i, `channel=${ch}`);
+    if (/subtype=\d+/i.test(pathStr)) pathStr = pathStr.replace(/subtype=\d+/i, `subtype=${sub}`);
+  }
+  return `rtsp://${auth}${host}:${rp}${pathStr}`;
+}
+
+function httpGetAuth(urlStr, user = '', pass = '', timeoutMs = 2400) {
+  return new Promise((resolve) => {
+    let u;
+    try { u = new URL(urlStr); } catch { return resolve({ ok: false, status: 0, body: '' }); }
+    if (!['http:', 'https:'].includes(u.protocol) || isBlockedHost(u.hostname)) {
+      return resolve({ ok: false, status: 0, body: '' });
+    }
+    const lib = u.protocol === 'https:' ? https : http;
+    const headers = {};
+    if (user) headers.Authorization = `Basic ${Buffer.from(`${user}:${pass || ''}`).toString('base64')}`;
+    const req = lib.request({
+      hostname: u.hostname,
+      port: u.port || (u.protocol === 'https:' ? 443 : 80),
+      path: u.pathname + u.search,
+      method: 'GET',
+      headers,
+      timeout: timeoutMs,
+      rejectUnauthorized: false
+    }, (res) => {
+      let data = '';
+      res.on('data', (c) => { if (data.length < MAX_HTTP_BODY) data += c.toString('utf8'); });
+      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, body: data, server: String(res.headers.server || '') }));
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, status: 0, body: '' }); });
+    req.on('error', () => resolve({ ok: false, status: 0, body: '' }));
+    req.end();
+  });
+}
+
+// Auto-detects DVR / NVR / IP Camera, brand (CP Plus, Hikvision, Dahua, XM), model & connected camera channels!
+async function detectDeviceAndChannels({ ip, port = 80, rtspPort = 554, username = 'admin', password = '', brand = '' } = {}) {
+  const host = String(ip || '').trim();
+  if (isBlockedHost(host)) return { ok: false, error: 'Invalid or blocked device IP.' };
+  const webPort = Number(port) === 8899 || Number(port) === 0 ? 80 : Number(port);
+  const scheme = webPort === 443 ? 'https' : 'http';
+  const base = `${scheme}://${host}${webPort === 80 || webPort === 443 ? '' : ':' + webPort}`;
+
+  const [p37777, p8000, p34567, p554, dahuaType, dahuaCh, hikInfo, hikCh] = await Promise.all([
+    tcpCheck(host, 37777, 500),
+    tcpCheck(host, 8000, 500),
+    tcpCheck(host, 34567, 500),
+    tcpCheck(host, Number(rtspPort) || 554, 500),
+    httpGetAuth(`${base}/cgi-bin/magicBox.cgi?action=getDeviceType`, username, password),
+    httpGetAuth(`${base}/cgi-bin/configManager.cgi?action=getConfig&name=ChannelTitle`, username, password),
+    httpGetAuth(`${base}/ISAPI/System/deviceInfo`, username, password),
+    httpGetAuth(`${base}/ISAPI/System/Video/inputs/channels`, username, password)
+  ]);
+
+  let detectedBrand = brand || '';
+  let model = '';
+  let serial = '';
+  let firmware = '';
+  let deviceKind = 'IP Camera';
+  let channelNames = [];
+  let method = 'Port / Heuristic';
+
+  const xmlTag = (xml, name) => ((String(xml || '').match(new RegExp(`<[^>]*${name}[^>]*>([^<]+)</`, 'i')) || [])[1] || '').trim();
+
+  // 1) CP Plus / Dahua CGI
+  if (dahuaType.ok || dahuaCh.ok) {
+    method = 'CP Plus / Dahua CGI';
+    const dtMatch = (dahuaType.body || '').match(/type=(.+)/i);
+    if (dtMatch) model = dtMatch[1].trim();
+    detectedBrand = /CP|IND|GUARD/i.test(model) ? 'CP Plus' : (detectedBrand || 'CP Plus / Dahua');
+    const lines = String(dahuaCh.body || '').split(/\r?\n/);
+    const map = new Map();
+    for (const l of lines) {
+      const m = l.match(/ChannelTitle\[(\d+)\]\.Name=(.+)/i);
+      if (m) map.set(Number(m[1]) + 1, m[2].trim());
+    }
+    if (map.size) channelNames = [...map.entries()].sort((a, b) => a[0] - b[0]).map(([ch, name]) => ({ ch, name }));
+  }
+
+  // 2) Hikvision / HiLook / Prama ISAPI
+  if (!channelNames.length && (hikInfo.ok || hikCh.ok)) {
+    method = 'Hikvision ISAPI';
+    model = model || xmlTag(hikInfo.body, 'model');
+    serial = serial || xmlTag(hikInfo.body, 'serialNumber');
+    firmware = firmware || xmlTag(hikInfo.body, 'firmwareVersion');
+    detectedBrand = matchBrandName(model + ' ' + xmlTag(hikInfo.body, 'deviceDescription')) || 'Hikvision';
+    const blocks = String(hikCh.body || '').match(/<VideoInputChannel[\s\S]*?<\/VideoInputChannel>/gi) || [];
+    channelNames = blocks.map((b, i) => ({
+      ch: Number(xmlTag(b, 'id')) || (i + 1),
+      name: xmlTag(b, 'name') || `Camera ${i + 1}`
+    }));
+  }
+
+  // 3) Infer brand & deviceKind from open ports & model
+  if (!detectedBrand) {
+    if (p37777.open) detectedBrand = 'CP Plus';
+    else if (p8000.open) detectedBrand = 'Hikvision';
+    else if (p34567.open) detectedBrand = 'Xiongmai (XM)';
+    else detectedBrand = 'Generic';
+  }
+  const combined = `${model} ${detectedBrand}`.toUpperCase();
+  if (/DVR|XVR|UVR|IND-|DS-71|DS-72|DH-XVR/.test(combined) || p34567.open) deviceKind = 'DVR';
+  else if (/NVR|DS-76|DS-77|DS-96|UNR-|CP-UNR/.test(combined)) deviceKind = 'NVR';
+  else if (channelNames.length > 1 || p37777.open || p8000.open) deviceKind = 'DVR / NVR';
+
+  // Ensure at least 4 default channels for DVR/NVR so user can immediately click CH 1..4
+  const inferredCount = channelNames.length || (/DVR|NVR/.test(deviceKind) ? 4 : 1);
+  const channels = [];
+  for (let i = 1; i <= Math.min(32, inferredCount); i++) {
+    const nm = (channelNames.find((c) => c.ch === i) || {}).name || `Camera ${i}`;
+    const mainRtsp = buildChannelRtspUrl({ brand: detectedBrand, ip: host, rtspPort, username, password, channel: i, subtype: 0 });
+    const subRtsp = buildChannelRtspUrl({ brand: detectedBrand, ip: host, rtspPort, username, password, channel: i, subtype: 1 });
+    const snapUrl = /hikvision|hilook|prama/i.test(detectedBrand)
+      ? `${base}/ISAPI/Streaming/channels/${i}01/picture`
+      : `${base}/cgi-bin/snapshot.cgi?channel=${i}`;
+    channels.push({ ch: i, name: nm, mainRtsp, subRtsp, maskedMain: maskUrlCreds(mainRtsp), snapUrl });
+  }
+
+  return {
+    ok: true,
+    ip: host,
+    rtspOpen: p554.open,
+    portsOpen: { '37777': p37777.open, '8000': p8000.open, '34567': p34567.open, '554': p554.open },
+    deviceKind,
+    brand: detectedBrand,
+    model: model || (p37777.open ? 'CP Plus / Dahua Recorder' : p8000.open ? 'Hikvision Recorder' : p34567.open ? 'XM DVR' : ''),
+    serial,
+    firmware,
+    method,
+    channelCount: channels.length,
+    channels
+  };
+}
+
 module.exports = {
   getAdapters,
   runFullScan,
   tcpCheck,
   rtspTest,
   onvifTest,
+  detectDeviceAndChannels,
+  buildChannelRtspUrl,
   fetchSnapshotDataUrl,
   maskUrlCreds,
   BRANDS,

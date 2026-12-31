@@ -1,7 +1,7 @@
 {
   "name": "ap-enterprises-ip-tool",
-  "version": "3.1.0",
-  "description": "A.P. Enterprises — Offline Multi-Series IP Camera (350+ Brands), ONVIF/ODM Tester, Built-in FFmpeg/GStreamer Live RTSP Stream & Wi-Fi Scanner",
+  "version": "3.2.0",
+  "description": "A.P. Enterprises — Offline Multi-Series IP Camera/DVR/NVR (350+ Brands), Auto-Channel Detect (1..32 + 2x2 Grid), ONVIF/ODM, FFmpeg/GStreamer/MPV/VLC Live Stream",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
   "homepage": "https://apenterprises.store",
   "license": "MIT",

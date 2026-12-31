@@ -74,6 +74,19 @@ function detectEngines() {
       '/Applications/VLC.app/Contents/MacOS/VLC',
       '/usr/bin/vlc'
     ]);
+  const mpv = findOnPath(win ? 'mpv.exe' : 'mpv')
+    || findFirstExisting([
+      'C:\\Program Files\\mpv\\mpv.exe',
+      'C:\\mpv\\mpv.exe',
+      '/usr/bin/mpv',
+      '/opt/homebrew/bin/mpv'
+    ]);
+  const go2rtc = findOnPath(win ? 'go2rtc.exe' : 'go2rtc')
+    || findFirstExisting([
+      'C:\\go2rtc\\go2rtc.exe',
+      '/usr/local/bin/go2rtc',
+      '/usr/bin/go2rtc'
+    ]);
   const odm = findFirstExisting([
     'C:\\Program Files (x86)\\Synesis\\ONVIF Device Manager\\odm.exe',
     'C:\\Program Files\\Synesis\\ONVIF Device Manager\\odm.exe',
@@ -86,6 +99,8 @@ function detectEngines() {
     gstreamer: gstreamer && fs.existsSync(gstreamer) ? gstreamer : '',
     ffplay: ffplay && fs.existsSync(ffplay) ? ffplay : '',
     vlc: vlc && fs.existsSync(vlc) ? vlc : '',
+    mpv: mpv && fs.existsSync(mpv) ? mpv : '',
+    go2rtc: go2rtc && fs.existsSync(go2rtc) ? go2rtc : '',
     odm: odm && fs.existsSync(odm) ? odm : ''
   };
 }
@@ -106,9 +121,12 @@ function buildCommands(rtspUrl) {
   const q = `"${safe.replace(/"/g, '')}"`;
   return {
     vlc: `vlc ${q} --rtsp-tcp`,
+    mpv: `mpv --rtsp-transport=tcp --profile=low-latency --untimed ${q}`,
     ffplay: `ffplay -rtsp_transport tcp -fflags nobuffer -flags low_delay ${q}`,
     ffmpeg: `ffmpeg -rtsp_transport tcp -i ${q} -f mjpeg -q:v 5 -r 15 http://127.0.0.1:8090/stream.mjpg`,
-    gstreamer: `gst-launch-1.0 rtspsrc location=${q} protocols=tcp latency=100 ! decodebin ! videoconvert ! autovideosink sync=false`
+    gstreamer: `gst-launch-1.0 rtspsrc location=${q} protocols=tcp latency=100 ! decodebin ! videoconvert ! autovideosink sync=false`,
+    hls: `ffmpeg -rtsp_transport tcp -i ${q} -c:v copy -f hls -hls_time 1 -hls_list_size 3 -hls_flags delete_segments live.m3u8`,
+    go2rtc: `go2rtc -config "{streams: {cam: ${safe}}}"`
   };
 }
 
@@ -310,6 +328,11 @@ function launchExternalPlayer({ player, rtspUrl } = {}) {
     if (!eng.vlc) return { ok: false, error: 'VLC is not installed on this PC. Copy the RTSP URL and open in VLC Media Player.' };
     spawn(eng.vlc, [cleanUrl, '--rtsp-tcp'], { detached: true, stdio: 'ignore' }).unref();
     return { ok: true, launched: eng.vlc };
+  }
+  if (player === 'mpv') {
+    if (!eng.mpv) return { ok: false, error: 'MPV is not installed on this PC. Install mpv or use built-in FFmpeg live stream!' };
+    spawn(eng.mpv, ['--rtsp-transport=tcp', '--profile=low-latency', '--untimed', cleanUrl], { detached: true, stdio: 'ignore' }).unref();
+    return { ok: true, launched: eng.mpv };
   }
   if (player === 'ffplay') {
     if (!eng.ffplay) return { ok: false, error: 'FFplay is not installed on this PC. Use the built-in FFmpeg live stream instead!' };

@@ -7,7 +7,9 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const https = require('node:https');
 const engine = require('./scanner-engine');
+const streamServer = require('./stream-server');
 
 const DATA_FILE = () => path.join(app.getPath('userData'), 'ap-scanner-vault.enc');
 const KEY_FILE = () => path.join(app.getPath('userData'), '.ap-vault-key');
@@ -190,6 +192,11 @@ ipcMain.handle('tool:test-onvif', async (_ev, opts = {}) => {
   const res = await engine.onvifTest(opts);
   if (res && res.rtspUriRaw) res.commands = streamServer.buildCommands(res.rtspUriRaw);
   return res;
+});
+
+ipcMain.handle('tool:detect-channels', async (_ev, opts = {}) => {
+  if (!allowCall('detect', 20)) return { ok: false, error: 'Rate limit reached.' };
+  return engine.detectDeviceAndChannels(opts);
 });
 
 ipcMain.handle('tool:snapshot', async (_ev, { url, username, password }) => {
