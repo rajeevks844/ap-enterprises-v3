@@ -83,7 +83,7 @@
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
       <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span></h1>
-      <span id="hostMeta">v3.4.0 • Local Background NVR • Instant Online P2P • SHA-256 Verified</span>
+      <span id="hostMeta">v3.5.0 • RTSP/RTSPS (TLS 322) • Local Background NVR • SHA-256 Verified</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -165,6 +165,7 @@
         <input id="ovUser" value="admin" placeholder="User" style="width:88px">
         <input id="ovPass" type="password" placeholder="Password" style="width:112px">
         <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="ovShowPw"> Show</label>
+        <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="ovRtspsChk"> 🔒 RTSPS (322)</label>
       </div>
       <div class="bar" style="margin:2px 0 0">
         <select id="streamEngineSel">
@@ -268,42 +269,7 @@
     </div>
   </section>
 
-  <!-- TAB 4: INSTANT ONLINE / P2P CLOUD DEVICES (CP PLUS INSTON, EZCAM, HIK-CONNECT, DMSS, ANY BRAND) -->
-  <section class="pane" id="pP2p">
-    <div class="card" style="margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
-        <strong>☁️ Instant Online / P2P (CP Plus InstOn, EzCam, Hik-Connect, DMSS, EZVIZ, Royal Shield…)</strong>
-        <button onclick="resetP2pForm()">🧹 Reset</button>
-      </div>
-      <div class="bar" style="margin:4px 0 0">
-        <input id="p2pName" placeholder="Site / Name (e.g. Shop DVR)" style="width:170px">
-        <select id="p2pBrand" style="min-width:170px">
-          <option value="CP Plus (InstOn)">CP Plus (InstOn / gCMOB)</option>
-          <option value="EzCam / Ezykam">EzCam / CP Plus Ezykam</option>
-          <option value="Hikvision (Hik-Connect)">Hikvision (Hik-Connect)</option>
-          <option value="Dahua (DMSS / Easy4IP)">Dahua (DMSS / Easy4IP)</option>
-          <option value="Royal Shield P2P">Royal Shield P2P</option>
-          <option value="EZVIZ Cloud">EZVIZ Cloud</option>
-          <option value="IMOU Life">IMOU Life</option>
-          <option value="TP-Link Tapo">TP-Link Tapo</option>
-          <option value="Uniview (EZView)">Uniview (EZView)</option>
-          <option value="Xiongmai (XMEye)">Xiongmai (XMEye / ICSee)</option>
-          <option value="Other P2P">Other Brand P2P</option>
-        </select>
-        <input id="p2pSerial" placeholder="Serial No. / Cloud P2P UID" style="flex:1;min-width:170px">
-        <input id="p2pLanIp" placeholder="Optional LAN IP / DDNS (for Live Stream)" style="width:205px">
-        <input id="p2pRtsp" placeholder="Optional custom rtsp:// URL" style="width:205px">
-        <input id="p2pUser" value="admin" placeholder="Username" style="width:88px">
-        <input id="p2pPass" type="password" placeholder="Password" style="width:105px">
-        <label class="muted" style="display:inline-flex;gap:4px;align-items:center;cursor:pointer"><input type="checkbox" id="p2pShowPw"> Show</label>
-        <button class="btn-g" onclick="saveP2pDevice()">💾 Save Encrypted</button>
-      </div>
-      <div id="p2pMsg" class="muted"><strong>Note:</strong> Pure cloud P2P UIDs (InstOn / Hik-Connect / EzCam) do not expose raw RTSP publicly — add the <strong>LAN IP / DDNS / RTSP URL</strong> for in-app Live Stream &amp; NVR Recording, or click <strong>🌐 Cloud</strong> to open the brand portal!</div>
-    </div>
-    <div class="grid" id="p2pGrid"></div>
-  </section>
-
-  <!-- TAB 5: BULK RTSP / PING / FFPROBE + EXCEL IMPORT -->
+  <!-- TAB 4: BULK RTSP / RTSPS / PING / FFPROBE + EXCEL IMPORT -->
   <section class="pane" id="pBulk">
     <div class="card">
       <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px">
@@ -348,7 +314,7 @@
 </main>
 
 <script>
-let allDevs=[], savedDevs=[], p2pDevs=[], allBrands=[], filter='all', selectedIps=new Set();
+let allDevs=[], savedDevs=[], allBrands=[], filter='all', selectedIps=new Set();
 let activeStreamId=null, liveTimer=null, activeQuadIds=[], detectedChannels=[], activeRecByCh=new Map();
 let activeSnapUrl='', activeSnapDataUrl='', activeRtspRaw='', activeSubRtspRaw='', activeCommands=null, activeRecId=null;
 let recDir='', bulkRowsCache=[], updateInfo=null, recTimerHandle=null;
@@ -356,26 +322,15 @@ let recDir='', bulkRowsCache=[], updateInfo=null, recTimerHandle=null;
 const esc=s=>String(s??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const fmtBytes=b=>{b=Number(b)||0;return b>1e9?(b/1e9).toFixed(2)+' GB':b>1e6?(b/1e6).toFixed(2)+' MB':b>1e3?(b/1e3).toFixed(1)+' KB':b+' B';};
 const fmtDur=sec=>{sec=Math.max(0,Math.floor(sec||0));const m=Math.floor(sec/60),s=sec%60;return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;};
-const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|ONVIF|SSDP/i.test((d.protocols||[]).join(' '))||(d.openPorts||[]).some(p=>[554,8000,8899,37777,34567,2020,7447,8554,9008,10554].includes(Number(p)));
+const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|ONVIF|SSDP/i.test((d.protocols||[]).join(' '))||(d.openPorts||[]).some(p=>[322,554,8000,8899,37777,34567,2020,7447,8554,9008,10554].includes(Number(p)));
 const icon=d=>({camera:'📹',nvr:'🗄️',dvr:'📼',phone:'📱',pc:'💻',router:'🌐',printer:'🖨️',iot:'📡'}[d.deviceType]||'🔌');
 const maskUrl=u=>String(u||'').replace(/\/\/([^:@/]+):([^@/]+)@/,'//$1:••••••@');
 
-const CLOUD_PORTALS = {
-  'CP Plus (InstOn)': 'https://www.cpplusworld.com/',
-  'Hikvision (Hik-Connect)': 'https://www.hik-connect.com/',
-  'Dahua (DMSS / Easy4IP)': 'https://www.dahuasecurity.com/',
-  'EZVIZ Cloud': 'https://www.ezviz.com/',
-  'IMOU Life': 'https://www.imoulife.com/',
-  'TP-Link Tapo': 'https://www.tapo.com/',
-  'Xiongmai (XMEye)': 'https://www.xmeye.net/'
-};
-
 function switchTab(t){
   document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));
-  const map={scan:'pScan',onvif:'pOnvif',nvr:'pNvr',p2p:'pP2p',bulk:'pBulk',brands:'pBrands',saved:'pSaved'};
-  Object.entries(map).forEach(([k,id])=>document.getElementById(id).classList.toggle('active',k===t));
+  const map={scan:'pScan',onvif:'pOnvif',nvr:'pNvr',bulk:'pBulk',brands:'pBrands',saved:'pSaved',features:'pFeatures'};
+  Object.entries(map).forEach(([k,id])=>{ const el=document.getElementById(id); if(el) el.classList.toggle('active',k===t); });
   if(t==='nvr') refreshRecordings();
-  if(t==='p2p') renderP2p();
 }
 document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x===b));renderScan();});
@@ -383,7 +338,11 @@ searchScan.oninput=renderScan; brandSearch.oninput=renderBrands;
 genShowPw.onchange=()=>{genPass.type=genShowPw.checked?'text':'password';};
 ovShowPw.onchange=()=>{ovPass.type=ovShowPw.checked?'text':'password'; refreshAutoRtsp();};
 nvrShowPw.onchange=()=>{nvrPass.type=nvrShowPw.checked?'text':'password';};
-p2pShowPw.onchange=()=>{p2pPass.type=p2pShowPw.checked?'text':'password';};
+ovRtspsChk.onchange=()=>{
+  if(ovRtspsChk.checked && Number(ovRtspPort.value)===554) ovRtspPort.value=322;
+  if(!ovRtspsChk.checked && Number(ovRtspPort.value)===322) ovRtspPort.value=554;
+  refreshAutoRtsp();
+};
 selAllChk.onchange=()=>{if(selAllChk.checked) allDevs.forEach(d=>selectedIps.add(d.ip)); else selectedIps.clear(); renderScan();};
 document.addEventListener('keydown', e=>{if(e.key==='Escape') document.querySelectorAll('.quad-tile.enlarged').forEach(t=>t.classList.remove('enlarged'));});
 
@@ -402,17 +361,16 @@ function resetScanTab(){
 }
 function resetOnvifTab(){
   stopActiveStream();
-  ovIp.value=''; ovPass.value=''; ovPort.value=80; ovRtspPort.value=554; ovChSel.value='1'; ovSubSel.value='0'; ovQualSel.value='auto';
+  ovIp.value=''; ovPass.value=''; ovPort.value=80; ovRtspPort.value=554; ovRtspsChk.checked=false; ovChSel.value='1'; ovSubSel.value='0'; ovQualSel.value='auto';
   detectedChannels=[]; activeRtspRaw=''; activeSubRtspRaw=''; activeSnapUrl=''; activeSnapDataUrl='';
   ovChChips.style.display='none'; odmInfoGrid.style.display='none'; ovCmdRow.style.display='none';
-  ovRtspDisplay.textContent='RTSP: (enter IP, channel & brand)';
+  ovRtspDisplay.textContent='RTSP/RTSPS: (enter IP, channel & brand)';
   ovSnapDisplay.textContent='Snapshot: —';
   ovStreamBox.innerHTML='<span class="muted">Reset complete — enter IP, username &amp; password to begin.</span>';
   ovJson.textContent='No ONVIF check run yet.'; ovDebugWrap.open=false;
   ovMeta.textContent='Reset complete.';
 }
 function resetNvrForm(){ nvrIp.value=''; nvrLabel.value=''; nvrPass.value=''; nvrCh.value='1'; nvrQual.value='auto'; nvrMsg.textContent='Form cleared.'; }
-function resetP2pForm(){ p2pName.value=''; p2pSerial.value=''; p2pPass.value=''; p2pUser.value='admin'; p2pMsg.textContent='Form cleared.'; }
 function resetBulkTab(){ bulkInput.value=''; bulkRowsCache=[]; bulkTable.style.display='none'; bulkTbody.innerHTML=''; bulkStatus.textContent=''; }
 
 function populateBrandSelects(q=''){
@@ -428,16 +386,17 @@ function populateBrandSelects(q=''){
   refreshAutoRtsp();
 }
 ovBrandFilter.oninput=()=>populateBrandSelects(ovBrandFilter.value);
-['ovBrandSel','ovIp','ovRtspPort','ovUser','ovPass','ovChSel','ovSubSel','ovQualSel'].forEach(id=>{
+['ovBrandSel','ovIp','ovRtspPort','ovUser','ovPass','ovChSel','ovSubSel','ovQualSel','ovRtspsChk'].forEach(id=>{
   const el=document.getElementById(id);
   if(el){ el.addEventListener('input', refreshAutoRtsp); el.addEventListener('change', refreshAutoRtsp); }
 });
 
-function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub){
+function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub, useTls = false){
   const bn=String(brandName||'').toLowerCase(), c=Math.max(1,Number(ch)||1), s=Number(sub)?1:0;
+  const scheme=(useTls || (typeof ovRtspsChk!=='undefined' && ovRtspsChk.checked && Number(rp)===322)) ? 'rtsps' : 'rtsp';
   const auth=u?`${encodeURIComponent(u)}:${encodeURIComponent(pw||'')}@`:'';
   let pathStr;
-  if(/cp plus|dahua|imou|amcrest|lorex|kbvision|empiretech|intelbras|royal shield|royal enfield/.test(bn)) pathStr=`/cam/realmonitor?channel=${c}&subtype=${s}`;
+  if(/cp plus|dahua|imou|amcrest|lorex|kbvision|empiretech|intelbras|royal shield|royal enfield|ezcam/.test(bn)) pathStr=`/cam/realmonitor?channel=${c}&subtype=${s}`;
   else if(/hikvision|hilook|prama|ezviz|godrej|hikmicro|vantage|sannce/.test(bn)) pathStr=`/Streaming/Channels/${c}0${s?2:1}`;
   else if(/xiongmai|xm|secureye|besder/.test(bn)) pathStr=`/user=${encodeURIComponent(u||'admin')}_password=${encodeURIComponent(pw||'')}_channel=${c}_stream=${s}.sdp`;
   else if(/uniview|uniarch/.test(bn)) pathStr=s?`/media/video${c*2}`:`/media/video${c*2-1}`;
@@ -448,7 +407,7 @@ function buildBrandRtsp(brandName, ip, rp, u, pw, ch, sub){
     if(/channel=\d+/i.test(pathStr)) pathStr=pathStr.replace(/channel=\d+/i,`channel=${c}`);
     if(/subtype=\d+/i.test(pathStr)) pathStr=pathStr.replace(/subtype=\d+/i,`subtype=${s}`);
   }
-  return `rtsp://${auth}${ip}:${rp}${pathStr}`;
+  return `${scheme}://${auth}${ip}:${rp}${pathStr}`;
 }
 
 function renderChChips(){
@@ -785,70 +744,6 @@ function startRecTicker(){
   }, 1000);
 }
 
-// ── Instant Online / P2P Devices (CP Plus InstOn, EzCam, Hik-Connect, DMSS, etc.) ──
-function getP2pRtsp(d){
-  if(d.rtspUrl) return d.rtspUrl;
-  if(d.lanIp) return buildBrandRtsp(d.brand||'CP Plus', d.lanIp, 554, d.username||'admin', d.password||'', 1, 0);
-  return '';
-}
-async function saveP2pDevice(){
-  const portalMap={...CLOUD_PORTALS, 'EzCam / Ezykam':'https://www.cpplusworld.com/ezykam'};
-  const r=await window.APTool.saveP2p({
-    name:p2pName.value.trim(), brand:p2pBrand.value, serial:p2pSerial.value.trim(),
-    lanIp:p2pLanIp.value.trim(), rtspUrl:p2pRtsp.value.trim(),
-    username:p2pUser.value.trim(), password:p2pPass.value,
-    cloudUrl:portalMap[p2pBrand.value]||''
-  });
-  if(!r?.ok){ p2pMsg.textContent='⚠️ '+(r?.error||'Could not save'); return; }
-  p2pDevs=r.p2pDevices||[]; p2pMsg.textContent='✅ Saved encrypted in local vault!'; renderP2p();
-}
-function renderP2p(){
-  p2pGrid.innerHTML=p2pDevs.map(d=>{
-    const hasStream=Boolean(d.rtspUrl||d.lanIp);
-    return `<div class="card">
-      <div style="display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap"><strong>☁️ ${esc(d.name)}</strong><span class="badge c">${esc(d.brand)}</span></div>
-      <div class="mono">UID / SN: ${esc(d.serial)}</div>
-      ${d.lanIp?`<div class="mono" style="color:#4ade80">LAN/DDNS: ${esc(d.lanIp)}</div>`:''}
-      <div class="muted">User: ${esc(d.username)} • Pass: •••••• ${hasStream?'• Live/Rec Ready':'• Cloud UID Only'}</div>
-      <div class="bar" style="margin:4px 0 0">
-        <button class="btn-g" data-p2plive="${esc(d.id)}">▶️ Live</button>
-        <button class="btn-r" data-p2prec="${esc(d.id)}">⏺️ Record</button>
-        <button class="btn-b" data-p2pplay="${esc(d.id)}">🎞️ Playback</button>
-        <button data-cpuid="${esc(d.serial)}">📋 UID</button>
-        ${d.cloudUrl?`<button data-open="${esc(d.cloudUrl)}">🌐 Cloud</button>`:''}
-        <button data-delp2p="${esc(d.id)}">🗑️</button>
-      </div></div>`;
-  }).join('')||'<div class="muted">No Instant Online / P2P devices saved yet.</div>';
-  p2pGrid.querySelectorAll('[data-p2plive]').forEach(b=>b.onclick=()=>{
-    const d=p2pDevs.find(x=>x.id===b.dataset.p2plive); if(!d) return;
-    const rtsp=getP2pRtsp(d);
-    if(rtsp){
-      activeRtspRaw=rtsp;
-      if(d.lanIp) ovIp.value=d.lanIp;
-      ovUser.value=d.username||'admin'; ovPass.value=d.password||'';
-      ovRtspDisplay.textContent='P2P RTSP: '+maskUrl(rtsp);
-      switchTab('onvif'); toggleLiveStream();
-    } else if(d.cloudUrl){
-      p2pMsg.textContent=`ℹ️ ${d.brand} UID-only devices stream through the official cloud portal (opened in browser). Add LAN IP/DDNS/RTSP for in-app streaming!`;
-      window.APTool.openExternal(d.cloudUrl);
-    } else {
-      p2pMsg.textContent='⚠️ Add LAN IP / DDNS or RTSP URL to stream this P2P device inside the app.';
-    }
-  });
-  p2pGrid.querySelectorAll('[data-p2prec]').forEach(b=>b.onclick=async()=>{
-    const d=p2pDevs.find(x=>x.id===b.dataset.p2prec); if(!d) return;
-    const rtsp=getP2pRtsp(d);
-    if(!rtsp){ p2pMsg.textContent='⚠️ Add LAN IP / DDNS or RTSP URL to record this P2P device locally.'; return; }
-    const r=await window.APTool.recStart({rtspUrl:rtsp, channel:1, label:d.name||d.brand, outDir:recDir, quality:'auto'});
-    p2pMsg.textContent=r?.ok?`🔴 Recording ${d.name} -> ${r.fileName}`:`⚠️ ${r?.error}`;
-    refreshRecordings(); switchTab('nvr');
-  });
-  p2pGrid.querySelectorAll('[data-p2pplay]').forEach(b=>b.onclick=()=>{ switchTab('nvr'); refreshRecordings(); });
-  p2pGrid.querySelectorAll('[data-cpuid]').forEach(b=>b.onclick=()=>{navigator.clipboard?.writeText(b.dataset.cpuid);b.textContent='✓';setTimeout(()=>b.textContent='📋 UID',900);});
-  p2pGrid.querySelectorAll('[data-open]').forEach(b=>b.onclick=()=>window.APTool.openExternal(b.dataset.open));
-  p2pGrid.querySelectorAll('[data-delp2p]').forEach(b=>b.onclick=async()=>{const r=await window.APTool.deleteP2p(b.dataset.delp2p);p2pDevs=r.p2pDevices||[];renderP2p();});
-}
-
 async function bulkImportExcel(){
   const r=await window.APTool.importExcel();
   if(!r?.ok){ if(r?.error) bulkStatus.textContent='⚠️ '+r.error; return; }
@@ -933,8 +828,8 @@ updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExterna
   allBrands=await window.APTool.getBrands();
   populateBrandSelects(''); renderBrands();
   const db=await window.APTool.getDevices();
-  savedDevs=db.savedDevices||[]; p2pDevs=db.p2pDevices||[]; allDevs=db.lastScan||[];
-  renderSaved(); renderScan(); renderP2p(); startRecTicker();
+  savedDevs=db.savedDevices||[]; allDevs=db.lastScan||[];
+  renderSaved(); renderScan(); startRecTicker();
   checkUpdates(false);
 })();
 </script>

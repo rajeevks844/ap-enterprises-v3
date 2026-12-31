@@ -260,39 +260,6 @@ ipcMain.handle('tool:delete-device', (_ev, id) => {
   return { ok: true, savedDevices: db.savedDevices };
 });
 
-// ── Instant Online / P2P Cloud Serial Devices (CP Plus InstOn, Hik-Connect, Dahua DMSS, etc.) ──
-ipcMain.handle('tool:get-p2p', () => ({ ok: true, p2pDevices: loadDb().p2pDevices || [] }));
-ipcMain.handle('tool:save-p2p', (_ev, dev = {}) => {
-  const db = loadDb();
-  const serial = String(dev.serial || '').trim().slice(0, 96);
-  if (!serial) return { ok: false, error: 'Cloud Serial / P2P UID is required.' };
-  const id = String(dev.id || serial).slice(0, 96);
-  const next = {
-    id,
-    name: String(dev.name || serial).slice(0, 80),
-    brand: String(dev.brand || 'CP Plus (InstOn)').slice(0, 60),
-    serial,
-    lanIp: String(dev.lanIp || '').trim().slice(0, 80),
-    rtspUrl: /^rtsps?:\/\//i.test(String(dev.rtspUrl || '').trim()) ? String(dev.rtspUrl).trim().slice(0, 260) : '',
-    username: String(dev.username || 'admin').slice(0, 60),
-    password: String(dev.password || '').slice(0, 120),
-    cloudUrl: /^https?:\/\//i.test(String(dev.cloudUrl || '')) ? String(dev.cloudUrl) : '',
-    notes: String(dev.notes || '').slice(0, 200),
-    savedAt: new Date().toISOString()
-  };
-  const idx = db.p2pDevices.findIndex((x) => x.id === id || x.serial === serial);
-  if (idx >= 0) db.p2pDevices[idx] = next; else db.p2pDevices.unshift(next);
-  if (db.p2pDevices.length > 300) db.p2pDevices.length = 300;
-  saveDb(db);
-  return { ok: true, p2pDevices: db.p2pDevices };
-});
-ipcMain.handle('tool:delete-p2p', (_ev, id) => {
-  const db = loadDb();
-  db.p2pDevices = (db.p2pDevices || []).filter((x) => x.id !== id && x.serial !== id);
-  saveDb(db);
-  return { ok: true, p2pDevices: db.p2pDevices };
-});
-
 ipcMain.handle('tool:export-csv', async () => {
   const db = loadDb();
   const list = [...db.savedDevices, ...db.lastScan.filter((x) => !db.savedDevices.some((s) => s.ip === x.ip))];

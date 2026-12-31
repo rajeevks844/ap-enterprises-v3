@@ -9,6 +9,7 @@
  *  • Real Two-Way RTSP Handshake (OPTIONS + DESCRIBE) with SSRF/size/timeout protection.
  */
 const net = require('node:net');
+const tls = require('node:tls');
 const os = require('node:os');
 const dgram = require('node:dgram');
 const http = require('node:http');
@@ -475,7 +476,7 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
 
   // TCP sweep on selected subnet(s)
   const ports = mode === 'cameras'
-    ? [80, 81, 88, 443, 554, 2020, 3000, 5000, 7447, 8000, 8554, 8800, 8899, 9000, 9008, 10554, 34567, 37777]
+    ? [80, 81, 88, 322, 443, 554, 2020, 3000, 5000, 7447, 8000, 8554, 8800, 8899, 9000, 9008, 10554, 34567, 37777]
     : SCAN_PORTS;
 
   for (let i = 0; i < hosts.length; i += 32) {
@@ -554,18 +555,22 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
 function rtspTest(rtspUrl, timeoutMs = 2800) {
   return new Promise((resolve) => {
     let parsed;
-    try { parsed = new URL(rtspUrl); } catch { return resolve({ ok: false, detail: 'Invalid RTSP URL' }); }
+    try { parsed = new URL(rtspUrl); } catch { return resolve({ ok: false, detail: 'Invalid RTSP/RTSPS URL' }); }
+    const isTls = /^rtsps:/i.test(parsed.protocol);
     const host = parsed.hostname;
-    const port = Number(parsed.port) || 554;
+    const port = Number(parsed.port) || (isTls ? 322 : 554);
     if (isBlockedHost(host)) return resolve({ ok: false, detail: 'Blocked target host' });
     const t0 = Date.now();
-    const sock = net.createConnection({ host, port });
+    const sock = isTls
+      ? tls.connect({ host, port, rejectUnauthorized: false, servername: host })
+      : net.createConnection({ host, port });
+    const connectEv = isTls ? 'secureConnect' : 'connect';
     let buf = ''; let done = false; let stage = 1;
-    const fin = (out) => { if (done) return; done = true; try { sock.destroy(); } catch {} resolve({ ...out, maskedUrl: maskUrlCreds(rtspUrl), latencyMs: Date.now() - t0 }); };
-    sock.setTimeout(timeoutMs, () => fin({ ok: false, detail: 'RTSP handshake timeout' }));
+    const fin = (out) => { if (done) return; done = true; try { sock.destroy(); } catch {} resolve({ ...out, protocol: isTls ? 'RTSPS' : 'RTSP', maskedUrl: maskUrlCreds(rtspUrl), latencyMs: Date.now() - t0 }); };
+    sock.setTimeout(timeoutMs, () => fin({ ok: false, detail: `${isTls ? 'RTSPS' : 'RTSP'} handshake timeout` }));
     sock.once('error', (e) => fin({ ok: false, detail: e.message }));
-    const cleanUrl = `rtsp://${host}:${port}${parsed.pathname}${parsed.search}`;
-    sock.once('connect', () => sock.write(`OPTIONS ${cleanUrl} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AP-Enterprises-IP-Tool/3.0\r\n\r\n`));
+    const cleanUrl = `${isTls ? 'rtsps' : 'rtsp'}://${host}:${port}${parsed.pathname}${parsed.search}`;
+    sock.once(connectEv, () => sock.write(`OPTIONS ${cleanUrl} RTSP/1.0\r\nCSeq: 1\r\nUser-Agent: AP-Enterprises-IP-Tool/3.5\r\n\r\n`));
     sock.on('data', (c) => {
       buf += c.toString('utf8');
       if (stage === 1 && buf.includes('\r\n\r\n')) {

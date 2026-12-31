@@ -108,8 +108,9 @@
         <div><label>HTTPS / HTTP Port</label><input id="mWebPort" type="number" value="443"></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-        <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mShowPw" style="width:auto"> Show Password in URL</label>
+        <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mShowPw" style="width:auto"> Show Password</label>
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mSubChk" style="width:auto"> Sub-Stream</label>
+        <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mRtspsChk" style="width:auto"> 🔒 RTSPS (TLS 322)</label>
       </div>
       <div class="mono" id="mRtspOut">rtsp://admin:••••••@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0</div>
       <div class="mono" id="mHttpsOut">https://192.168.1.64:443/</div>
@@ -190,12 +191,14 @@ let liveTimer = null;
 function buildUrls() {
   const b = mBrand.value, ip = mIp.value.trim() || '192.168.1.64';
   const u = mUser.value.trim(), pw = mPass.value;
-  const rp = Number(mRtspPort.value) || 554;
+  const useTls = document.getElementById('mRtspsChk').checked;
+  const scheme = useTls ? 'rtsps' : 'rtsp';
+  const rp = Number(mRtspPort.value) || (useTls ? 322 : 554);
   const wp = Number(mWebPort.value) || 443;
   const p = PATHS[b] || PATHS.Generic;
   const path = mSubChk.checked ? p.sub : p.main;
-  const rawRtsp = `rtsp://${u ? `${encodeURIComponent(u)}:${encodeURIComponent(pw)}@` : ''}${ip}:${rp}${path}`;
-  const maskedRtsp = `rtsp://${u ? `${u}:••••••@` : ''}${ip}:${rp}${path}`;
+  const rawRtsp = `${scheme}://${u ? `${encodeURIComponent(u)}:${encodeURIComponent(pw)}@` : ''}${ip}:${rp}${path}`;
+  const maskedRtsp = `${scheme}://${u ? `${u}:••••••@` : ''}${ip}:${rp}${path}`;
   const webScheme = wp === 443 ? 'https' : 'http';
   const webUrl = `${webScheme}://${ip}:${wp}/`;
   mRtspOut.textContent = mShowPw.checked ? rawRtsp : maskedRtsp;
@@ -203,7 +206,12 @@ function buildUrls() {
   mOpenWeb.href = webUrl;
   return { rawRtsp, maskedRtsp, webUrl, snapPath: p.snap, ip, u, pw, b };
 }
-['mBrand','mIp','mUser','mPass','mRtspPort','mWebPort','mShowPw','mSubChk'].forEach(id => {
+document.getElementById('mRtspsChk').addEventListener('change', (e) => {
+  if (e.target.checked && Number(mRtspPort.value) === 554) mRtspPort.value = 322;
+  if (!e.target.checked && Number(mRtspPort.value) === 322) mRtspPort.value = 554;
+  buildUrls();
+});
+['mBrand','mIp','mUser','mPass','mRtspPort','mWebPort','mShowPw','mSubChk','mRtspsChk'].forEach(id => {
   document.getElementById(id).addEventListener('input', buildUrls);
   document.getElementById(id).addEventListener('change', buildUrls);
 });
