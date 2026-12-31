@@ -4516,6 +4516,8 @@ function serveStatic(req, res, urlObj) {
 
   if (reqPath === '/ip-tool' || reqPath === '/ip-tool/') reqPath = '/ip-tool-mobile.html';
   if (reqPath === '/downloads' || reqPath === '/downloads/') reqPath = '/app.html';
+  if (reqPath === '/admin' || reqPath === '/admin/') reqPath = '/admin-settings.html';
+  if (reqPath === '/admin/ip-tool' || reqPath === '/admin/ip-tools' || reqPath === '/admin/ip-scanner') reqPath = '/ip-scanner.html';
   const safePath = path.resolve(config.rootDir, '.' + reqPath);
   if (!safePath.startsWith(config.rootDir + path.sep) && safePath !== config.rootDir) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });

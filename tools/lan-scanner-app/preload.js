@@ -11,5 +11,10 @@ contextBridge.exposeInMainWorld('APTool', {
   testRtsp: (opts) => ipcRenderer.invoke('tool:test-rtsp', opts),
   testOnvif: (opts) => ipcRenderer.invoke('tool:test-onvif', opts),
   fetchSnapshot: (opts) => ipcRenderer.invoke('tool:snapshot', opts),
+  getStreamEngines: () => ipcRenderer.invoke('tool:stream-engines'),
+  startStream: (opts) => ipcRenderer.invoke('tool:stream-start', opts),
+  stopStream: (streamId) => ipcRenderer.invoke('tool:stream-stop', streamId),
+  launchPlayer: (opts) => ipcRenderer.invoke('tool:launch-player', opts),
+  checkUpdate: () => ipcRenderer.invoke('tool:check-update'),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });

@@ -81,7 +81,7 @@ jobs:
             gh release create "$TAG" release-assets/* \
               --repo "$GH_REPO" \
               --target "${{ github.sha }}" \
-              --title "A.P. Enterprises — IP & CCTV Tool v3.0 (Windows / Linux / macOS)" \
-              --notes "Native Offline Desktop Application with A.P. Enterprises Logo. AES-256-GCM Encrypted Vault, Multi-Series Auto-Discovery (NO manual IP change!), 350 Camera Brands (CP Plus, Hikvision, Dahua, Axis, Bosch, Tapo, etc.), 2-Way ONVIF WS-Security Tester + Live Snapshot Stream, 2-Way RTSP Handshake & Wi-Fi ARP Scanner." \
+              --title "A.P. Enterprises — IP & CCTV Tool v3.1.0 (Windows / Linux / macOS)" \
+              --notes "v3.1.0: Built-in FFmpeg/GStreamer Live RTSP Streaming (bundled ffmpeg-static!), Active UDP/ARP Wake + mDNS discovery for Phones & PCs, Full ODM (ONVIF Device Manager) Panel with Auto-RTSP for all 350 Camera Brands, VLC/FFplay/GStreamer/ODM Launchers, Online Auto-Update Checker & AES-256-GCM Encrypted Vault." \
               --latest=false
           done

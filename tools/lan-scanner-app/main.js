@@ -119,10 +119,11 @@ function createWindow() {
 ipcMain.handle('tool:info', () => ({
   host: os.hostname(),
   platform: process.platform,
-  version: '3.0.0',
+  version: app.getVersion() || '3.1.0',
   encrypted: true,
   brandCount: engine.BRANDS.length,
-  adapters: engine.getAdapters()
+  adapters: engine.getAdapters(),
+  engines: streamServer.detectEngines()
 }));
 
 ipcMain.handle('tool:brands', () => engine.BRANDS);
@@ -181,12 +182,14 @@ ipcMain.handle('tool:test-rtsp', async (_ev, { ip, port, rtspUrl }) => {
   if (!allowCall('rtsp', 30)) return { ok: false, error: 'Rate limit reached.' };
   const tcp = ip ? await engine.tcpCheck(ip, Number(port) || 554, 1500) : null;
   const rtsp = rtspUrl ? await engine.rtspTest(rtspUrl, 2800) : null;
-  return { ok: true, tcp, rtsp };
+  return { ok: true, tcp, rtsp, commands: rtspUrl ? streamServer.buildCommands(rtspUrl) : null };
 });
 
 ipcMain.handle('tool:test-onvif', async (_ev, opts = {}) => {
   if (!allowCall('onvif', 20)) return { ok: false, error: 'Rate limit reached.' };
-  return engine.onvifTest(opts);
+  const res = await engine.onvifTest(opts);
+  if (res && res.rtspUriRaw) res.commands = streamServer.buildCommands(res.rtspUriRaw);
+  return res;
 });
 
 ipcMain.handle('tool:snapshot', async (_ev, { url, username, password }) => {
@@ -194,10 +197,66 @@ ipcMain.handle('tool:snapshot', async (_ev, { url, username, password }) => {
   return engine.fetchSnapshotDataUrl(url, username, password);
 });
 
+ipcMain.handle('tool:stream-engines', () => streamServer.detectEngines());
+
+ipcMain.handle('tool:stream-start', async (_ev, opts = {}) => {
+  if (!allowCall('stream', 20)) return { ok: false, error: 'Stream rate limit reached.' };
+  return streamServer.startStream(opts);
+});
+
+ipcMain.handle('tool:stream-stop', (_ev, streamId) => ({
+  ok: streamServer.stopStream(streamId)
+}));
+
+ipcMain.handle('tool:launch-player', (_ev, opts = {}) => {
+  if (!allowCall('launch', 20)) return { ok: false, error: 'Rate limit reached.' };
+  try { return streamServer.launchExternalPlayer(opts); } catch (e) { return { ok: false, error: e.message }; }
+});
+
+ipcMain.handle('tool:check-update', () => new Promise((resolve) => {
+  const currentVersion = app.getVersion() || '3.1.0';
+  const req = https.get('https://api.github.com/repos/rajeevks844/ap-enterprises-v3/releases/tags/ap-ip-tool-latest', {
+    headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + currentVersion, Accept: 'application/vnd.github+json' },
+    timeout: 4500
+  }, (res) => {
+    let body = '';
+    res.on('data', (c) => { if (body.length < 128 * 1024) body += c.toString('utf8'); });
+    res.on('end', () => {
+      try {
+        if (res.statusCode !== 200) return resolve({ ok: false, currentVersion });
+        const j = JSON.parse(body);
+        const m = String(j.name || '').match(/v?(\d+\.\d+\.\d+)/);
+        const latestVersion = m ? m[1] : currentVersion;
+        const cmp = (a, b) => {
+          const pa = a.split('.').map(Number), pb = b.split('.').map(Number);
+          for (let i = 0; i < 3; i++) { if ((pa[i] || 0) !== (pb[i] || 0)) return (pa[i] || 0) - (pb[i] || 0); }
+          return 0;
+        };
+        resolve({
+          ok: true,
+          currentVersion,
+          latestVersion,
+          updateAvailable: cmp(latestVersion, currentVersion) > 0,
+          releaseUrl: j.html_url || 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest',
+          publishedAt: j.published_at || ''
+        });
+      } catch {
+        resolve({ ok: false, currentVersion });
+      }
+    });
+  });
+  req.on('timeout', () => { req.destroy(); resolve({ ok: false, currentVersion }); });
+  req.on('error', () => resolve({ ok: false, currentVersion }));
+}));
+
 ipcMain.handle('tool:open-external', (_ev, url) => {
   if (/^https?:\/\//i.test(String(url || ''))) shell.openExternal(url);
 });
 
 app.whenReady().then(createWindow);
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+app.on('before-quit', () => streamServer.stopAllStreams());
+app.on('window-all-closed', () => {
+  streamServer.stopAllStreams();
+  if (process.platform !== 'darwin') app.quit();
+});
 app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0) createWindow(); });
