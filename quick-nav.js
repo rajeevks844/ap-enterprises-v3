@@ -179,17 +179,25 @@
       const can = (p) => isSuper || (window.APAuth && window.APAuth.hasPerm ? window.APAuth.hasPerm(p) : true);
       const badgeCls = isSuper ? 'ap-qb-pill' : 'ap-qb-pill subadmin';
       const badgeTxt = isSuper ? `👑 ${esc(sess.label || 'Super Admin')}` : isSub ? `🧑‍💼 ${esc(sess.label || 'Sub Admin')}` : `👁️ ${esc(sess.label || 'Viewer')}`;
+      const hasEmpToken = (() => { try { return Boolean(localStorage.getItem('ap_emp_token_v1')); } catch { return false; } })();
+      const isStaff = isSuper || hasEmpToken || Boolean(sess.isEmployee || sess.empCode || sess.employeeId) || can('employees');
+      const hideBuilder = (() => {
+        try {
+          if (location.search.includes('showBuilder=1')) { localStorage.removeItem('ap_hide_builder'); return false; }
+          return localStorage.getItem('ap_hide_builder') === '1';
+        } catch { return false; }
+      })();
       bar.innerHTML = `
         <span class="${badgeCls}">${badgeTxt}</span>
         <a class="ap-qb-btn${isAct('index.html')}" href="./index.html#home">🏠 Home</a>
         ${can('rma') ? `<a class="ap-qb-btn${isAct('rma.html')}" href="./rma.html#account">📦 RMA</a>` : ''}
-        ${isSuper ? `<a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">👷 Employees</a>` : ''}
+        ${isStaff ? `<a class="ap-qb-btn${isAct('employees.html')}" href="./employees.html">${isSuper ? '👷 Employees' : '📍 Attendance'}</a>` : ''}
         ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('accounts'))) ? `<a class="ap-qb-btn${isAct('accounts.html')}" href="./accounts.html">💰 Tally &amp; Busy 17</a>` : ''}
         ${can('mail') ? `<a class="ap-qb-btn${isAct('mail-hub.html')}" href="./mail-hub.html">📧 Mail</a>` : ''}
         ${can('clients') ? `<a class="ap-qb-btn${isAct('clients-group.html')}" href="./clients-group.html">👥 Clients</a>` : ''}
         ${can('offers') ? `<a class="ap-qb-btn${isAct('offers.html')}" href="./offers.html">🎨 Offers</a>` : ''}
         ${can('enquiries') ? `<a class="ap-qb-btn${isAct('enquiries.html')}" href="./enquiries.html">📩 Enquiries</a>` : ''}
-        ${can('site_content') ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🧩 Builder</a>` : ''}
+        ${(!hideBuilder && (isSuper || can('page_builder'))) ? `<a class="ap-qb-btn${isAct('page-builder.html')}" href="./page-builder.html">🧩 Builder</a>` : ''}
         ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('ip_scanner'))) ? `<a class="ap-qb-btn${isAct('ip-scanner.html')}" href="./ip-scanner.html">📹 IP &amp; ONVIF</a>` : ''}
         <a class="ap-qb-btn${isAct('live-dashboard.html')}" href="./live-dashboard.html">📡 Live</a>
         ${(isSuper || (window.APAuth && window.APAuth.hasPerm && window.APAuth.hasPerm('db_access'))) ? `<a class="ap-qb-btn${isAct('db-console.html')}" href="./db-console.html">🗄️ DB</a>` : ''}
