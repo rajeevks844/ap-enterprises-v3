@@ -226,7 +226,61 @@
     });
   }
 
+  /* ── 10. PHONE SIDE NAVIGATION DRAWER WITH OVERLAY ── */
+  function initMobileSideDrawer() {
+    const mm = document.querySelector('.mobile-menu');
+    if (!mm || mm.dataset.apDrawerReady) return;
+    mm.dataset.apDrawerReady = '1';
+
+    const overlay = document.createElement('div');
+    overlay.className = 'ap-drawer-overlay';
+    overlay.setAttribute('aria-hidden', 'true');
+    document.body.appendChild(overlay);
+
+    const head = document.createElement('div');
+    head.className = 'ap-drawer-head';
+    head.textContent = 'Navigation';
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'ap-drawer-close';
+    closeBtn.setAttribute('aria-label', 'Close menu');
+    closeBtn.innerHTML = '&times;';
+    mm.prepend(closeBtn);
+    mm.prepend(head);
+
+    const closeDrawer = () => {
+      mm.classList.remove('open');
+      const hb = document.querySelector('.hamburger');
+      if (hb) {
+        hb.classList.remove('open');
+        hb.setAttribute('aria-expanded', 'false');
+      }
+      sync();
+    };
+
+    const sync = () => {
+      const isOpen = mm.classList.contains('open');
+      overlay.classList.toggle('is-open', isOpen);
+      document.body.classList.toggle('ap-drawer-open', isOpen);
+    };
+
+    overlay.addEventListener('click', closeDrawer);
+    closeBtn.addEventListener('click', closeDrawer);
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && mm.classList.contains('open')) closeDrawer();
+    });
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 1024 && mm.classList.contains('open')) closeDrawer();
+    }, { passive: true });
+
+    if ('MutationObserver' in window) {
+      new MutationObserver(sync).observe(mm, { attributes: true, attributeFilter: ['class'] });
+    }
+    sync();
+  }
+
   function init() {
+    initMobileSideDrawer();
     injectSkeletons();
     bindGrowingCards();
     bindShrinkingHeadline();
@@ -240,5 +294,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.APTransitions = { refresh: () => { bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
+  window.APTransitions = { refresh: () => { initMobileSideDrawer(); bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
 })();
