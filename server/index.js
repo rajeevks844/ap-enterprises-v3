@@ -4547,7 +4547,8 @@ async function handleApi(req, res, urlObj) {
 }
 
 // ── Safe Static File Server ──
-const BLOCKED_PREFIXES = ['/server/', '/data/', '/node_modules/', '/deploy/', '/mobile/', '/k8s/', '/helm/', '/argocd/', '/loadtest/', '/observability/', '/.github/', '/.env', '/.git', '/package.json', '/package-lock.json', '/dockerfile', '/docker-compose', '/nginx.conf', '/aws_free_tier_deploy.md'];
+const BLOCKED_PREFIXES = ['/server/', '/data/', '/node_modules/', '/deploy/', '/mobile/', '/k8s/', '/helm/', '/argocd/', '/loadtest/', '/observability/', '/.github/', '/.env', '/.git', '/.jwt_secret', '/package.json', '/package-lock.json', '/dockerfile', '/docker-compose', '/nginx.conf', '/aws_free_tier_deploy.md'];
+const BLOCKED_EXTS = new Set(['.sqlite', '.db', '.db-wal', '.db-shm', '.sql', '.gz', '.bak', '.log', '.pem', '.key', '.pfx', '.p12']);
 
 function serveStatic(req, res, urlObj) {
   let reqPath = '/';
@@ -4577,7 +4578,8 @@ function serveStatic(req, res, urlObj) {
   }
 
   const relLower = '/' + path.relative(config.rootDir, safePath).replace(/\\/g, '/').toLowerCase();
-  if (BLOCKED_PREFIXES.some((prefix) => relLower === prefix.replace(/\/$/, '') || relLower.startsWith(prefix))) {
+  const extLower = path.extname(safePath).toLowerCase();
+  if (BLOCKED_EXTS.has(extLower) || BLOCKED_PREFIXES.some((prefix) => relLower === prefix.replace(/\/$/, '') || relLower.startsWith(prefix))) {
     res.writeHead(403, { 'Content-Type': 'text/plain' });
     res.end('Forbidden');
     return;

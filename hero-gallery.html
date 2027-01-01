@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>A.P. Enterprises — 20 Animated Hero Sections Gallery</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#050811;color:#f8fafc;min-height:100vh;overflow-x:hidden}
+  .bar{position:fixed;top:0;left:0;right:0;z-index:40;background:rgba(6,11,22,.94);border-bottom:1px solid rgba(255,255,255,.12);padding:10px 14px;display:flex;gap:8px;align-items:center;overflow-x:auto;scrollbar-width:none}
+  .bar::-webkit-scrollbar{display:none}
+  .bar a{flex-shrink:0;padding:6px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.18);color:#e2e8f0;text-decoration:none;font-size:12px;font-weight:700}
+  .sw{flex-shrink:0;padding:6px 11px;border-radius:8px;border:1px solid rgba(255,255,255,.16);background:#0f172a;color:#cbd5e1;font:inherit;font-size:12px;font-weight:700;cursor:pointer;white-space:nowrap;transition:transform .2s ease,opacity .2s ease}
+  .sw.active{background:#c83228;border-color:#ef4444;color:#fff}
+  .stage{position:relative;min-height:100vh;padding:86px 6% 42px;display:grid;place-items:center;overflow:hidden}
+  .hero-copy{position:relative;z-index:5;max-width:680px;text-align:center;display:grid;gap:16px;justify-items:center;padding:24px;border-radius:18px;background:rgba(5,8,17,.58);border:1px solid rgba(255,255,255,.08)}
+  .hero-copy h1{font-size:clamp(32px,5.6vw,58px);line-height:1.06;letter-spacing:-.02em}
+  .hero-copy h1 span{color:#ef4444}
+  .hero-copy p{font-size:clamp(14px,2vw,17px);color:#cbd5e1;line-height:1.6;max-width:560px}
+  .cta{display:inline-flex;align-items:center;gap:8px;padding:12px 24px;border-radius:10px;background:#c83228;color:#fff;font-weight:700;text-decoration:none;transition:transform .2s ease,opacity .2s ease}
+  .cta:hover{transform:translateY(-2px)}
+  .fx{position:absolute;inset:0;pointer-events:none;z-index:1;overflow:hidden;display:none}
+  .fx.active{display:block}
+  /* Pause non-active animations */
+  .fx:not(.active) *{animation-play-state:paused!important}
+
+  /* Common keyframes — transform & opacity only */
+  @keyframes floatY{0%,100%{transform:translate3d(0,-14px,0)}50%{transform:translate3d(0,14px,0)}}
+  @keyframes slideX{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(-50%,0,0)}}
+  @keyframes riseIn{0%{opacity:0;transform:translate3d(0,32px,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+  @keyframes slideL{0%{opacity:0;transform:translate3d(-60px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+  @keyframes slideR{0%{opacity:0;transform:translate3d(60px,0,0)}100%{opacity:1;transform:translate3d(0,0,0)}}
+  @keyframes spinSlow{to{transform:translate(-50%,-50%) rotate(360deg)}}
+  @keyframes beam{0%{transform:translate3d(-100%,0,0);opacity:0}40%{opacity:.7}100%{transform:translate3d(100%,0,0);opacity:0}}
+  @keyframes wave{0%,100%{transform:translate3d(-4%,0,0) scaleY(1)}50%{transform:translate3d(4%,0,0) scaleY(1.12)}}
+  @keyframes star{0%{transform:translate3d(-120px,-120px,0);opacity:0}20%{opacity:1}100%{transform:translate3d(900px,520px,0);opacity:0}}
+  @keyframes colUp{0%{transform:translate3d(0,0,0)}100%{transform:translate3d(0,-45%,0)}}
+  @keyframes barGrow{0%,100%{transform:scaleY(.35)}50%{transform:scaleY(1)}}
+  @keyframes pulse{0%,100%{opacity:.45;transform:scale(.95)}50%{opacity:1;transform:scale(1.04)}}
+  @keyframes orbit{from{transform:rotate(0deg) translateX(190px) rotate(0deg)}to{transform:rotate(360deg) translateX(190px) rotate(-360deg)}}
+
+  .orb{position:absolute;border-radius:50%;filter:blur(2px);opacity:.45;animation:floatY 5s ease-in-out infinite}
+  .card-f{position:absolute;padding:12px 16px;border-radius:12px;background:rgba(15,23,42,.85);border:1px solid rgba(56,189,248,.35);font-size:12px;font-weight:700;animation:floatY 4.4s ease-in-out infinite}
+  .mq{position:absolute;left:0;right:0;bottom:14%;display:flex;gap:34px;width:max-content;font-size:20px;font-weight:800;color:rgba(255,255,255,.18);text-transform:uppercase;animation:slideX 18s linear infinite}
+  .bento-tile{position:absolute;border-radius:14px;background:rgba(30,41,59,.45);border:1px solid rgba(255,255,255,.12);animation:riseIn .9s ease-out both}
+  .meta-tag{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:35;background:rgba(6,11,22,.88);border:1px solid rgba(255,255,255,.14);padding:6px 14px;border-radius:999px;font-size:12px;color:#cbd5e1;white-space:nowrap}
+
+  @media (prefers-reduced-motion: reduce){
+    .fx *{animation:none!important;transition:none!important}
+  }
+</style>
+<link rel="stylesheet" href="./transitions.css?v=20270101t1">
+</head>
+<body>
+<div class="bar" id="switcher">
+  <a href="./index.html">&larr; Home</a>
+</div>
+
+<main class="stage" id="stage">
+  <div id="fxLayer"></div>
+  <div class="hero-copy">
+    <h1>A.P. <span>Enterprises</span></h1>
+    <p>Networking Hardware Repair, CCTV Surveillance, AMC/CAMC Contracts, IT Rentals &amp; Live RMA Tracking in Nehru Place, New Delhi since 2016.</p>
+    <a class="cta" href="./rma.html">Open RMA Portal &rarr;</a>
+  </div>
+</main>
+
+<div class="meta-tag" id="metaTag">1 / 20 — Floating Orb</div>
+
+<script>
+const VARIANTS = [
+  ['Floating Orb', () => `<div class="orb" style="width:280px;height:280px;background:#0284c7;top:16%;left:14%"></div><div class="orb" style="width:240px;height:240px;background:#c83228;bottom:14%;right:14%;animation-delay:-2s"></div>`],
+  ['Logo Marquee', () => `<div class="mq"><span>Cisco</span><span>Hikvision</span><span>CP Plus</span><span>Dahua</span><span>Dell</span><span>HP</span><span>Unifi</span><span>APC</span><span>Cisco</span><span>Hikvision</span><span>CP Plus</span><span>Dahua</span><span>Dell</span><span>HP</span></div>`],
+  ['Floating UI Cards', () => `<div class="card-f" style="top:18%;left:8%">RMA #4821 • Ready</div><div class="card-f" style="top:24%;right:8%;animation-delay:-1.4s">24h Bench Triage</div><div class="card-f" style="bottom:18%;left:12%;animation-delay:-2.2s">GST Invoice Ready</div><div class="card-f" style="bottom:20%;right:10%;animation-delay:-.8s">AMC Active • NCR</div>`],
+  ['Split Screen Slide-in', () => `<div style="position:absolute;top:0;bottom:0;left:0;width:50%;background:rgba(14,165,233,.10);animation:slideL .7s ease-out both"></div><div style="position:absolute;top:0;bottom:0;right:0;width:50%;background:rgba(200,50,40,.12);animation:slideR .7s ease-out both"></div>`],
+  ['Dashboard Rise', () => `<div class="bento-tile" style="left:8%;right:8%;bottom:-10px;height:38%;animation:riseIn .8s ease-out both"></div><div class="card-f" style="bottom:22%;left:14%">50K+ Products</div><div class="card-f" style="bottom:22%;right:14%">10K+ Repaired</div>`],
+  ['Globe Spin', () => `<div style="position:absolute;top:50%;left:50%;width:420px;height:420px;border-radius:50%;border:1px solid rgba(56,189,248,.35);animation:spinSlow 18s linear infinite"></div><div style="position:absolute;top:50%;left:50%;width:300px;height:420px;border-radius:50%;border:1px solid rgba(200,50,40,.32);animation:spinSlow 12s linear infinite reverse"></div>`],
+  ['Grid Beams', () => `<div style="position:absolute;top:24%;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#38bdf8,transparent);animation:beam 3.2s linear infinite"></div><div style="position:absolute;top:68%;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,#ef4444,transparent);animation:beam 3.8s linear infinite -1.5s"></div>`],
+  ['Load-in Sequence', () => `<div class="bento-tile" style="top:16%;left:8%;width:160px;height:80px;animation-delay:.05s"></div><div class="bento-tile" style="top:16%;right:8%;width:160px;height:80px;animation-delay:.18s"></div><div class="bento-tile" style="bottom:16%;left:8%;width:160px;height:80px;animation-delay:.3s"></div><div class="bento-tile" style="bottom:16%;right:8%;width:160px;height:80px;animation-delay:.42s"></div>`],
+  ['Layered Waves', () => `<div style="position:absolute;left:-10%;right:-10%;bottom:0;height:26%;border-radius:50% 50% 0 0;background:rgba(2,132,199,.18);animation:wave 5s ease-in-out infinite"></div><div style="position:absolute;left:-10%;right:-10%;bottom:-4%;height:22%;border-radius:50% 50% 0 0;background:rgba(200,50,40,.18);animation:wave 6s ease-in-out infinite reverse"></div>`],
+  ['Bento Build', () => `<div class="bento-tile" style="top:16%;left:6%;width:24%;height:28%"></div><div class="bento-tile" style="top:50%;left:6%;width:24%;height:28%;animation-delay:.15s"></div><div class="bento-tile" style="top:16%;right:6%;width:24%;height:28%;animation-delay:.25s"></div><div class="bento-tile" style="top:50%;right:6%;width:24%;height:28%;animation-delay:.35s"></div>`],
+  ['Chart Grow', () => `<div style="position:absolute;bottom:8%;left:50%;transform:translateX(-50%);display:flex;gap:14px;align-items:flex-end;height:140px">${[60,90,120,85,135,110,95].map((h,i)=>`<span style="width:18px;height:${h}px;border-radius:4px 4px 0 0;background:rgba(56,189,248,.32);transform-origin:bottom;animation:barGrow 2.6s ease-in-out infinite ${i*0.18}s"></span>`).join('')}</div>`],
+  ['Orbiting Icons', () => `<div style="position:absolute;top:50%;left:50%;width:0;height:0">${['NET','CCTV','AMC','RMA'].map((t,i)=>`<div class="card-f" style="top:-18px;left:-28px;animation:orbit 11s linear infinite ${-i*2.75}s">${t}</div>`).join('')}</div>`],
+  ['AI Prompt Box', () => `<div class="card-f" style="bottom:12%;left:50%;transform:translateX(-50%);width:min(420px,84%);text-align:left;animation:pulse 3s ease-in-out infinite">Ask: "Cisco switch repair cost in Nehru Place?"</div>`],
+  ['Shooting Stars', () => `<div style="position:absolute;top:14%;left:0;width:110px;height:2px;background:linear-gradient(90deg,transparent,#fff);transform:rotate(25deg);animation:star 3.2s linear infinite"></div><div style="position:absolute;top:38%;left:15%;width:90px;height:2px;background:linear-gradient(90deg,transparent,#38bdf8);transform:rotate(25deg);animation:star 4s linear infinite -1.8s"></div>`],
+  ['Scrolling Card Columns', () => `<div style="position:absolute;top:0;left:7%;display:grid;gap:12px;animation:colUp 12s linear infinite">${['Switches','Routers','NVRs','DVRs','PTZ','UPS','AMC','Rent'].map(x=>`<div class="card-f" style="position:static">${x}</div>`).join('')}</div><div style="position:absolute;top:0;right:7%;display:grid;gap:12px;animation:colUp 14s linear infinite reverse">${['Cisco','Hikvision','CP Plus','Dahua','Dell','HP','APC','Unifi'].map(x=>`<div class="card-f" style="position:static">${x}</div>`).join('')}</div>`],
+  ['Kinetic Type Rows', () => `<div class="mq" style="top:18%;bottom:auto;font-size:38px"><span>REPAIR • NETWORK • CCTV • AMC • REPAIR • NETWORK • CCTV •</span></div><div class="mq" style="bottom:16%;font-size:38px;animation-direction:reverse"><span>CISCO • HIKVISION • CP PLUS • DAHUA • CISCO • HIKVISION •</span></div>`],
+  ['Notification Stack', () => `<div style="position:absolute;right:6%;bottom:14%;display:grid;gap:8px">${['New RMA Registered','Diagnosis Complete','Invoice Uploaded'].map((t,i)=>`<div class="card-f" style="position:static;animation:riseIn .55s ease-out ${i*0.25}s both">${t}</div>`).join('')}</div>`],
+  ['Code Editor Typing', () => `<div class="card-f" style="bottom:12%;left:8%;font-family:monospace;font-size:11.5px;animation:pulse 2.6s ease-in-out infinite">$ ap-ip-tool --scan 192.168.1.0/24 → 6 cameras online</div>`],
+  ['Launch Countdown', () => `<div class="card-f" style="bottom:13%;left:50%;transform:translateX(-50%);font-family:monospace;font-size:16px;letter-spacing:2px;animation:pulse 2s ease-in-out infinite">SLA: 24 : 00 : 00 TRIAGE</div>`],
+  ['Floating Phone', () => `<div style="position:absolute;right:9%;top:24%;width:120px;height:220px;border-radius:22px;border:3px solid rgba(56,189,248,.45);background:rgba(15,23,42,.7);animation:floatY 4s ease-in-out infinite;display:grid;place-items:center;font-size:11px;font-weight:700">AP IP Tool<br>Mobile</div>`]
+];
+
+const bar = document.getElementById('switcher');
+const fxLayer = document.getElementById('fxLayer');
+const metaTag = document.getElementById('metaTag');
+
+fxLayer.innerHTML = VARIANTS.map(([name, fn], i) => `<div class="fx${i === 0 ? ' active' : ''}" data-fx="${i}">${fn()}</div>`).join('');
+VARIANTS.forEach(([name], i) => {
+  const b = document.createElement('button');
+  b.type = 'button';
+  b.className = 'sw' + (i === 0 ? ' active' : '');
+  b.textContent = `${i + 1}. ${name}`;
+  b.onclick = () => {
+    document.querySelectorAll('.sw').forEach((el, j) => el.classList.toggle('active', j === i));
+    document.querySelectorAll('.fx').forEach((el, j) => el.classList.toggle('active', j === i));
+    metaTag.textContent = `${i + 1} / 20 — ${name}`;
+  };
+  bar.appendChild(b);
+});
+</script>
+<script src="./transitions.js?v=20270101t1" defer></script>
+</body>
+</html>
