@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
   <meta name="theme-color" content="#05070c">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' http://127.0.0.1:8787 https:">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http: https:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; connect-src 'self' http: https:">
   <title>A.P. Enterprises — IP &amp; CCTV Tool (Mobile &amp; All Platforms)</title>
   <link rel="icon" type="image/png" href="./assets/lan-tool-logo.png">
   <link rel="apple-touch-icon" href="./assets/lan-tool-logo.png">
@@ -116,37 +116,69 @@
         <div><label>Password</label><input id="mPass" type="password" placeholder="Camera password"></div>
         <div><label>RTSP Port</label><input id="mRtspPort" type="number" value="554"></div>
         <div><label>HTTPS / HTTP Port</label><input id="mWebPort" type="number" value="443"></div>
+        <div><label>DVR/NVR Channel</label>
+          <select id="mChannel">
+            <option value="1">CH 1</option><option value="2">CH 2</option><option value="3">CH 3</option><option value="4">CH 4</option>
+            <option value="5">CH 5</option><option value="6">CH 6</option><option value="7">CH 7</option><option value="8">CH 8</option>
+            <option value="9">CH 9</option><option value="10">CH 10</option><option value="11">CH 11</option><option value="12">CH 12</option>
+            <option value="16">CH 16</option><option value="24">CH 24</option><option value="32">CH 32</option>
+          </select>
+        </div>
+        <div><label>Check Status</label><button id="mPingBtn" type="button" style="width:100%">📶 Ping Camera</button></div>
       </div>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mShowPw" style="width:auto"> Show Password</label>
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mSubChk" style="width:auto"> Sub-Stream</label>
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mRtspsChk" style="width:auto"> 🔒 RTSPS (TLS 322)</label>
       </div>
+      <div class="muted" id="mPingOut" style="font-weight:700"></div>
       <div class="mono" id="mRtspOut">rtsp://admin:••••••@192.168.1.64:554/cam/realmonitor?channel=1&subtype=0</div>
       <div class="mono" id="mHttpsOut">https://192.168.1.64:443/</div>
       <div class="grid2">
         <button class="btn-b" id="mCopyRtsp">📋 Copy RTSP</button>
         <button class="btn-r" id="mLiveBtn">▶️ Live Snapshot</button>
+        <a class="btn" id="mVlcBtn" href="#">🎬 Open in VLC</a>
         <button id="mSaveBtn">💾 Save Encrypted</button>
-        <a class="btn" id="mOpenWeb" target="_blank" rel="noopener noreferrer">🔗 Open 443 Web UI</a>
       </div>
+      <a class="btn" id="mOpenWeb" target="_blank" rel="noopener noreferrer">🔗 Open 443 / Web UI</a>
     </div>
 
     <div class="card">
       <h2>📺 Live Stream / Snapshot Preview</h2>
-      <div class="stream" id="mStreamBox"><span class="muted">Enter camera IP, username &amp; password above and tap <strong>Live Snapshot</strong> (or copy RTSP for VLC / Hik-Connect / gDMSS).</span></div>
+      <div class="stream" id="mStreamBox"><span class="muted">Enter camera IP, username &amp; password above and tap <strong>Live Snapshot</strong> (or <strong>Open in VLC</strong> for smooth live video).</span></div>
       <div class="muted" id="mStreamMeta">All data stays encrypted on this device — zero cloud server load!</div>
     </div>
   </section>
 
-  <!-- TAB 2: WI-FI / LAN BRIDGE SCAN -->
+  <!-- TAB 2: WI-FI / LAN SCANNER (Standalone on phone + optional PC bridge) -->
   <section class="pane" id="mScan">
     <div class="card">
-      <h2>📡 Multi-Series Wi-Fi / LAN Scan</h2>
-      <p class="muted">Connects automatically to the <strong>A.P. Enterprises Desktop Tool</strong> (<code>127.0.0.1:8787</code>) when running on the same device to discover <strong>192.168.0.x, 192.168.1.x, 10.x, CP Plus, Hikvision SADP, ONVIF &amp; Wi-Fi devices</strong> with zero IP change!</p>
+      <h2>📡 Wi-Fi / LAN Camera &amp; Device Scanner</h2>
+      <p class="muted">Works <strong>directly on your phone Wi-Fi</strong> (HTTP/HTTPS discovery on 192.168.1.x, 192.168.0.x, 10.0.0.x or custom /24) — no PC needed. If the desktop tool is running on this network, you can also run a deep ARP/ONVIF scan.</p>
       <div class="grid2">
-        <button class="btn-r" id="mScanAllBtn">📡 Scan All Series</button>
-        <button class="btn-b" id="mScanCamBtn">🎥 Cameras Only</button>
+        <div>
+          <label>Subnet Series (/24)</label>
+          <select id="mSubnetSel">
+            <option value="192.168.1">192.168.1.1 – 254</option>
+            <option value="192.168.0">192.168.0.1 – 254</option>
+            <option value="192.168.29">192.168.29.1 – 254 (JioFiber)</option>
+            <option value="10.0.0">10.0.0.1 – 254</option>
+            <option value="all">All Common Series</option>
+            <option value="custom">Custom Prefix…</option>
+          </select>
+        </div>
+        <div>
+          <label>Custom Prefix (optional)</label>
+          <input id="mSubnetCustom" placeholder="e.g. 192.168.2">
+        </div>
+      </div>
+      <div class="grid2">
+        <button class="btn-r" id="mPhoneScanBtn">📡 Scan Phone Wi-Fi</button>
+        <button class="btn-b" id="mStopScanBtn" style="display:none">⏹ Stop Scan</button>
+        <button id="mScanAllBtn">💻 Deep PC Bridge Scan</button>
+      </div>
+      <div id="mScanProgWrap" style="display:none;height:7px;background:#020617;border-radius:999px;overflow:hidden;border:1px solid rgba(56,189,248,.25)">
+        <div id="mScanProgBar" style="height:100%;width:0%;background:linear-gradient(90deg,#e11d48,#38bdf8);transition:width .15s"></div>
       </div>
       <div class="muted" id="mScanMsg" style="font-weight:700"></div>
       <div id="mScanList" style="display:grid;gap:8px"></div>
@@ -198,15 +230,27 @@ const PATHS = {
 const esc = s => String(s ?? '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 let liveTimer = null;
 
+function applyChannel(path, brand, ch) {
+  const n = Math.max(1, Number(ch) || 1);
+  if (brand === 'Hikvision' || brand === 'EZVIZ') {
+    return path.replace(/\/Channels\/10([12])/i, `/Channels/${n}0$1`).replace(/\/channels\/10([12])/i, `/channels/${n}0$1`);
+  }
+  if (brand === 'Uniview') return path.replace(/Channels\/1\//i, `Channels/${n}/`);
+  if (brand === 'Reolink') return path.replace(/channel=0/i, `channel=${n - 1}`).replace(/Preview_01_/i, `Preview_${String(n).padStart(2, '0')}_`);
+  return path.replace(/channel=1/i, `channel=${n}`).replace(/ch1/i, `ch${n}`);
+}
+
 function buildUrls() {
   const b = mBrand.value, ip = mIp.value.trim() || '192.168.1.64';
   const u = mUser.value.trim(), pw = mPass.value;
+  const ch = Number(document.getElementById('mChannel')?.value) || 1;
   const useTls = document.getElementById('mRtspsChk').checked;
   const scheme = useTls ? 'rtsps' : 'rtsp';
   const rp = Number(mRtspPort.value) || (useTls ? 322 : 554);
   const wp = Number(mWebPort.value) || 443;
   const p = PATHS[b] || PATHS.Generic;
-  const path = mSubChk.checked ? p.sub : p.main;
+  const path = applyChannel(mSubChk.checked ? p.sub : p.main, b, ch);
+  const snapPath = p.snap ? applyChannel(p.snap, b, ch) : '';
   const rawRtsp = `${scheme}://${u ? `${encodeURIComponent(u)}:${encodeURIComponent(pw)}@` : ''}${ip}:${rp}${path}`;
   const maskedRtsp = `${scheme}://${u ? `${u}:••••••@` : ''}${ip}:${rp}${path}`;
   const webScheme = wp === 443 ? 'https' : 'http';
@@ -214,18 +258,52 @@ function buildUrls() {
   mRtspOut.textContent = mShowPw.checked ? rawRtsp : maskedRtsp;
   mHttpsOut.textContent = webUrl;
   mOpenWeb.href = webUrl;
-  return { rawRtsp, maskedRtsp, webUrl, snapPath: p.snap, ip, u, pw, b };
+  const vlcBtn = document.getElementById('mVlcBtn');
+  if (vlcBtn) vlcBtn.href = `vlc://${rawRtsp.replace(/^rtsp(s)?:\/\//i, '')}`;
+  return { rawRtsp, maskedRtsp, webUrl, snapPath, ip, u, pw, b, ch };
 }
 document.getElementById('mRtspsChk').addEventListener('change', (e) => {
   if (e.target.checked && Number(mRtspPort.value) === 554) mRtspPort.value = 322;
   if (!e.target.checked && Number(mRtspPort.value) === 322) mRtspPort.value = 554;
   buildUrls();
 });
-['mBrand','mIp','mUser','mPass','mRtspPort','mWebPort','mShowPw','mSubChk','mRtspsChk'].forEach(id => {
-  document.getElementById(id).addEventListener('input', buildUrls);
-  document.getElementById(id).addEventListener('change', buildUrls);
+['mBrand','mIp','mUser','mPass','mRtspPort','mWebPort','mChannel','mShowPw','mSubChk','mRtspsChk'].forEach(id => {
+  const el = document.getElementById(id);
+  if (el) { el.addEventListener('input', buildUrls); el.addEventListener('change', buildUrls); }
 });
 buildUrls();
+
+async function probeHost(ip, port = 80, timeoutMs = 650) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), timeoutMs);
+  const started = performance.now();
+  try {
+    const scheme = port === 443 ? 'https' : 'http';
+    await fetch(`${scheme}://${ip}:${port}/`, { mode: 'no-cors', cache: 'no-store', signal: ctrl.signal });
+    clearTimeout(t);
+    return { ok: true, ip, port, ms: Math.max(1, Math.round(performance.now() - started)) };
+  } catch (err) {
+    clearTimeout(t);
+    // An abort means timeout/no response; a non-abort network rejection on some WebViews can still be fast RST
+    return { ok: false, ip, port, ms: Math.round(performance.now() - started) };
+  }
+}
+
+document.getElementById('mPingBtn')?.addEventListener('click', async () => {
+  const out = document.getElementById('mPingOut');
+  const { ip } = buildUrls();
+  out.style.color = '#38bdf8';
+  out.textContent = `Checking ${ip}…`;
+  const [p80, p443] = await Promise.all([probeHost(ip, 80, 1200), probeHost(ip, 443, 1200)]);
+  if (p80.ok || p443.ok) {
+    const best = p80.ok ? p80 : p443;
+    out.style.color = '#4ade80';
+    out.textContent = `✓ ONLINE — ${ip} responded on port ${best.port} in ${best.ms} ms`;
+  } else {
+    out.style.color = '#fb7185';
+    out.textContent = `✕ No HTTP/HTTPS response from ${ip} (check phone Wi-Fi & camera IP)`;
+  }
+});
 
 mCopyRtsp.onclick = () => {
   const { rawRtsp } = buildUrls();
@@ -321,8 +399,88 @@ async function runBridgeScan(ep) {
     mScanMsg.textContent = '⚠️ Raw Wi-Fi broadcast scan needs the desktop app (.exe / .AppImage / .dmg) on the same LAN. Use the Stream tab to enter any camera IP directly!';
   }
 }
+let scanAbort = false;
+async function runPhoneWifiScan() {
+  const sel = document.getElementById('mSubnetSel').value;
+  const custom = document.getElementById('mSubnetCustom').value.trim().replace(/\.$/, '');
+  let prefixes = [];
+  if (custom && /^\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(custom)) {
+    prefixes = [custom];
+  } else if (sel === 'all') {
+    prefixes = ['192.168.1', '192.168.0', '192.168.29', '10.0.0'];
+  } else if (sel === 'custom') {
+    mScanMsg.textContent = 'Enter a custom prefix like 192.168.2 first.';
+    return;
+  } else {
+    prefixes = [sel];
+  }
+
+  const hosts = [];
+  prefixes.forEach((pf) => { for (let i = 1; i <= 254; i++) hosts.push(`${pf}.${i}`); });
+  scanAbort = false;
+  const progWrap = document.getElementById('mScanProgWrap');
+  const progBar = document.getElementById('mScanProgBar');
+  const startBtn = document.getElementById('mPhoneScanBtn');
+  const stopBtn = document.getElementById('mStopScanBtn');
+  progWrap.style.display = 'block';
+  progBar.style.width = '0%';
+  startBtn.disabled = true;
+  stopBtn.style.display = 'inline-flex';
+  mScanList.innerHTML = '';
+
+  const found = [];
+  let done = 0;
+  const total = hosts.length;
+  const batchSize = 24;
+
+  const renderFound = () => {
+    mScanList.innerHTML = found.map((x) => `<div class="vault-item">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>${esc(x.ip)}</strong>
+        <span class="badge">${x.ms} ms • HTTP</span>
+      </div>
+      <div class="grid2">
+        <button class="btn-b" data-use-ip="${esc(x.ip)}">Use in Stream</button>
+        <a class="btn" href="http://${esc(x.ip)}/" target="_blank" rel="noopener noreferrer">Open Web UI</a>
+      </div>
+    </div>`).join('');
+    mScanList.querySelectorAll('[data-use-ip]').forEach((b) => b.onclick = () => {
+      mIp.value = b.dataset.useIp;
+      buildUrls();
+      switchTab('mStream');
+    });
+  };
+
+  for (let i = 0; i < total; i += batchSize) {
+    if (scanAbort) break;
+    const slice = hosts.slice(i, i + batchSize);
+    const results = await Promise.all(slice.map((ip) => probeHost(ip, 80, 520)));
+    results.forEach((r) => {
+      done++;
+      if (r.ok) {
+        found.push(r);
+        renderFound();
+      }
+    });
+    const pct = Math.min(100, Math.round((done / total) * 100));
+    progBar.style.width = `${pct}%`;
+    mScanMsg.textContent = `Scanning phone Wi-Fi… ${pct}% (${done}/${total}) • Found ${found.length} online host(s)`;
+  }
+
+  startBtn.disabled = false;
+  stopBtn.style.display = 'none';
+  if (scanAbort) {
+    mScanMsg.textContent = `Scan stopped. Found ${found.length} online host(s).`;
+  } else if (found.length) {
+    mScanMsg.textContent = `✅ Found ${found.length} online device(s) on your Wi-Fi! Tap "Use in Stream" to configure RTSP/Snapshot.`;
+  } else {
+    mScanMsg.textContent = 'No HTTP devices replied on the selected subnet. Check that your phone is on the same Wi-Fi (or try 192.168.0 / 192.168.29 / Custom).';
+  }
+}
+
+document.getElementById('mPhoneScanBtn')?.addEventListener('click', runPhoneWifiScan);
+document.getElementById('mStopScanBtn')?.addEventListener('click', () => { scanAbort = true; });
 mScanAllBtn.onclick = () => runBridgeScan('/scan-all');
-mScanCamBtn.onclick = () => runBridgeScan('/cameras');
 
 function switchTab(id) {
   document.querySelectorAll('.pane').forEach(p => p.classList.toggle('active', p.id === id));
@@ -330,7 +488,17 @@ function switchTab(id) {
   if (id === 'mVault') renderVault();
 }
 document.querySelectorAll('.bnav button').forEach(b => b.onclick = () => switchTab(b.dataset.mt));
+
+// When launched inside the installed Android/iOS APK, open straight into the IP Tool Scanner (NOT Downloads!)
+const isNativeApp = Boolean(window.Capacitor) || location.protocol === 'capacitor:' || location.protocol === 'file:' || (location.hostname === 'localhost' && !location.port);
+if (isNativeApp) {
+  switchTab('mScan');
+  const homeBtn = document.querySelector('header a[href="./index.html"]');
+  if (homeBtn) homeBtn.href = 'https://apenterprises.store/';
+}
+
 function trackToolEvent(eventType, platform) {
+  if (isNativeApp) return;
   try {
     fetch('/api/public/track-download', {
       method: 'POST',
@@ -343,7 +511,7 @@ function trackToolEvent(eventType, platform) {
 document.querySelectorAll('[data-track-dl]').forEach(a => {
   a.addEventListener('click', () => trackToolEvent('download', a.dataset.trackDl));
 });
-if (location.protocol.startsWith('http')) trackToolEvent('open', 'web-mobile');
+if (location.protocol.startsWith('http') && !isNativeApp) trackToolEvent('open', 'web-mobile');
 renderVault();
 </script>
 </body>

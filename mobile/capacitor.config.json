@@ -1,22 +1,25 @@
 {
-  "appId": "in.apenterprises.portal",
-  "appName": "A.P. Enterprises",
+  "appId": "in.apenterprises.iptool",
+  "appName": "AP IP Tool",
   "webDir": "www",
   "bundledWebRuntime": false,
   "server": {
-    "url": "https://apenterprises.store",
-    "cleartext": false,
-    "allowNavigation": ["apenterprises.store", "www.apenterprises.store"]
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "allowMixedContent": true,
+    "captureInput": true
   },
   "plugins": {
     "SplashScreen": {
-      "launchShowDuration": 1800,
-      "backgroundColor": "#04070e",
+      "launchShowDuration": 900,
+      "backgroundColor": "#05070c",
       "showSpinner": false
     },
     "StatusBar": {
       "style": "DARK",
-      "backgroundColor": "#04070e"
+      "backgroundColor": "#05070c"
     }
   }
 }

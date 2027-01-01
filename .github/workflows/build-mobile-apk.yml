@@ -6,6 +6,8 @@ on:
     paths:
       - 'mobile/**'
       - 'ip-tool-mobile.html'
+      - 'assets/ap-logo.png'
+      - 'assets/lan-tool-logo.png'
       - '.github/workflows/build-mobile-apk.yml'
   workflow_dispatch:
 
@@ -33,17 +35,82 @@ jobs:
           distribution: 'temurin'
           java-version: '21'
 
-      - name: Bundle mobile IP Tool UI into www/
+      - name: Bundle mobile IP Tool UI & real AP logo into www/
         run: |
           mkdir -p www/assets
           cp ../ip-tool-mobile.html www/index.html
+          cp ../assets/ap-logo.png www/assets/ap-logo.png
           cp ../assets/lan-tool-logo.png www/assets/lan-tool-logo.png
 
-      - name: Install Capacitor & build debug APK
+      - name: Install Capacitor & generate Android project
         run: |
           npm install --no-audit --no-fund
           npx cap add android || true
           npx cap sync android
+
+      - name: Apply real A.P. Enterprises launcher icons & LAN cleartext permission
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet --break-system-packages pillow
+          python3 - <<'PY'
+          import os
+          from PIL import Image, ImageDraw
+
+          src = Image.open('../assets/ap-logo.png').convert('RGBA')
+          res_dir = 'android/app/src/main/res'
+          sizes = {
+              'mipmap-mdpi': 48,
+              'mipmap-hdpi': 72,
+              'mipmap-xhdpi': 96,
+              'mipmap-xxhdpi': 144,
+              'mipmap-xxxhdpi': 192,
+          }
+          for folder, sz in sizes.items():
+              out_dir = os.path.join(res_dir, folder)
+              os.makedirs(out_dir, exist_ok=True)
+              # Square launcher icon with clean white padded background
+              bg = Image.new('RGBA', (sz, sz), (255, 255, 255, 255))
+              pad = max(2, int(sz * 0.10))
+              logo = src.copy()
+              logo.thumbnail((sz - pad * 2, sz - pad * 2), Image.LANCZOS)
+              bg.paste(logo, ((sz - logo.width) // 2, (sz - logo.height) // 2), logo)
+              bg.save(os.path.join(out_dir, 'ic_launcher.png'), 'PNG')
+
+              # Round launcher icon
+              mask = Image.new('L', (sz, sz), 0)
+              ImageDraw.Draw(mask).ellipse((0, 0, sz - 1, sz - 1), fill=255)
+              rnd = Image.new('RGBA', (sz, sz), (0, 0, 0, 0))
+              rnd.paste(bg, (0, 0), mask)
+              rnd.save(os.path.join(out_dir, 'ic_launcher_round.png'), 'PNG')
+
+              # Adaptive foreground icon (108dp canvas scale with safe zone)
+              fg_sz = max(108, int(round(sz * 2.25)))
+              fg = Image.new('RGBA', (fg_sz, fg_sz), (255, 255, 255, 255))
+              fg_logo = src.copy()
+              inner = int(fg_sz * 0.62)
+              fg_logo.thumbnail((inner, inner), Image.LANCZOS)
+              fg.paste(fg_logo, ((fg_sz - fg_logo.width) // 2, (fg_sz - fg_logo.height) // 2), fg_logo)
+              fg.save(os.path.join(out_dir, 'ic_launcher_foreground.png'), 'PNG')
+
+          # Force white background for adaptive icon
+          bg_xml = os.path.join(res_dir, 'values', 'ic_launcher_background.xml')
+          os.makedirs(os.path.dirname(bg_xml), exist_ok=True)
+          with open(bg_xml, 'w', encoding='utf-8') as f:
+              f.write('<?xml version="1.0" encoding="utf-8"?>\n<resources>\n    <color name="ic_launcher_background">#FFFFFF</color>\n</resources>\n')
+
+          # Allow cleartext HTTP traffic to local LAN cameras (192.168.x.x / 10.x.x.x)
+          manifest = 'android/app/src/main/AndroidManifest.xml'
+          if os.path.exists(manifest):
+              with open(manifest, 'r', encoding='utf-8') as f:
+                  xml = f.read()
+              if 'usesCleartextTraffic' not in xml:
+                  xml = xml.replace('<application', '<application android:usesCleartextTraffic="true"', 1)
+              with open(manifest, 'w', encoding='utf-8') as f:
+                  f.write(xml)
+          print('Applied real AP Enterprises icons and usesCleartextTraffic=true')
+          PY
+
+      - name: Build Android debug APK
+        run: |
           cd android && chmod +x gradlew && ./gradlew assembleDebug
 
       - name: Upload APK artifact
@@ -60,5 +127,5 @@ jobs:
           gh release delete ap-ip-tool-mobile-latest --yes 2>/dev/null || true
           gh release create ap-ip-tool-mobile-latest AP-Enterprises-IP-Tool-Android.apk \
             --title "A.P. Enterprises — IP & CCTV Tool Mobile APK (Android)" \
-            --notes "Installable offline Android APK with A.P. Enterprises branding, CP Plus/Hikvision/Dahua/350-brand automatic RTSP & HTTPS-443 URL generator, AES-GCM encrypted local vault, and Wi-Fi/ONVIF tools." \
+            --notes "Standalone offline Android APK that opens directly into AP IP Tool (NOT the website), uses the real A.P. Enterprises launcher icon, includes direct Wi-Fi LAN HTTP/HTTPS subnet scanning, DVR/NVR channel 1-32 RTSP/RTSPS generator, VLC launch, live snapshot preview, reachability ping check & AES-GCM encrypted vault." \
             --latest=false
