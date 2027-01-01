@@ -928,52 +928,93 @@
     const footer = document.querySelector('footer');
     if (!footer) return;
 
-    if (!footer.querySelector('.ap-corp-footer')) {
+    if (!footer.querySelector('.ft-container')) {
       footer.innerHTML = `
-        <div class="ap-corp-footer" style="max-width:1200px;margin:0 auto;display:grid;grid-template-columns:1.4fr 1fr 1fr 1.2fr;gap:32px;padding-bottom:36px;border-bottom:1px solid rgba(255,255,255,.10)">
-          <div>
-            <div style="font-family:'Plus Jakarta Sans',sans-serif;font-size:17px;font-weight:700;color:#ffffff;letter-spacing:.01em;margin-bottom:10px">A.P. <span style="color:#dc2626">Enterprises</span></div>
-            <p style="font-size:13.5px;line-height:1.65;color:#a1a1aa;max-width:300px;margin:0 0 14px">IT hardware repair, networking equipment servicing, CCTV surveillance, AMC/CAMC contracts, and rentals in New Delhi since 2016.</p>
-            <div style="font-family:'IBM Plex Mono',monospace;font-size:11px;color:#71717a;line-height:1.6">GSTIN: 07BXNPS0631Q2ZR<br>MSME: UDYAM-DL-08-0037342</div>
+        <canvas id="footerTechCanvas" aria-hidden="true"></canvas>
+        <div class="ft-mesh-bg" aria-hidden="true"></div>
+        <div class="ft-merge-bridge" aria-hidden="true">
+          <svg class="ft-merge-wave" viewBox="0 0 1440 74" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+            <path d="M0,48 C240,12 480,68 720,34 C960,0 1200,58 1440,22" fill="none" stroke="rgba(2,132,199,.45)" stroke-width="2" class="ft-packet-line"/>
+            <path d="M0,26 C300,66 620,10 960,46 C1180,66 1320,32 1440,42" fill="none" stroke="rgba(99,102,241,.38)" stroke-width="1.6" class="ft-packet-line-rev"/>
+          </svg>
+        </div>
+        <div class="ft-container">
+          <div class="ft-noc-strip">
+            <div class="ft-noc-left">
+              <span class="ft-radar-dot" aria-hidden="true"></span>
+              <span>DELHI NCR NOC &amp; RMA DISPATCH ACTIVE</span>
+              <div class="ft-eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+            </div>
+            <svg class="ft-topology-svg" viewBox="0 0 460 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+              <line x1="28" y1="18" x2="160" y2="18" stroke="rgba(56,189,248,.22)" stroke-width="2"/>
+              <line x1="28" y1="18" x2="160" y2="18" stroke="#38bdf8" stroke-width="2" class="ft-packet-line"/>
+              <line x1="160" y1="18" x2="296" y2="18" stroke="rgba(2,132,199,.24)" stroke-width="2"/>
+              <line x1="160" y1="18" x2="296" y2="18" stroke="#0284c7" stroke-width="2" class="ft-packet-line-rev"/>
+              <line x1="296" y1="18" x2="432" y2="18" stroke="rgba(34,197,94,.24)" stroke-width="2"/>
+              <line x1="296" y1="18" x2="432" y2="18" stroke="#22c55e" stroke-width="2" class="ft-packet-line"/>
+              <circle cx="28" cy="18" r="6" fill="#0ea5e9"/><text x="28" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">CORE</text>
+              <circle cx="160" cy="18" r="6" fill="#0284c7"/><text x="160" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">NOC</text>
+              <circle cx="296" cy="18" r="6" fill="#38bdf8"/><text x="296" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">CCTV</text>
+              <circle cx="432" cy="18" r="6" fill="#22c55e"/><text x="432" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">RMA</text>
+            </svg>
+            <div style="font-size:11.5px;opacity:.85;font-weight:700">SLA <strong style="color:#0284c7">99.9%</strong> &bull; 24h Turnaround</div>
           </div>
-          <div>
-            <div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#71717a;margin-bottom:12px">Services</div>
-            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
-              <a href="./index.html#services" style="color:#d4d4d8;text-decoration:none">Networking Repair</a>
-              <a href="./index.html#services" style="color:#d4d4d8;text-decoration:none">CCTV &amp; NVR Systems</a>
-              <a href="./index.html#services" style="color:#d4d4d8;text-decoration:none">AMC &amp; CAMC Contracts</a>
-              <a href="./index.html#services" style="color:#d4d4d8;text-decoration:none">IT Equipment Rentals</a>
+
+          <div class="ft-grid">
+            <div class="ft-panel">
+              <div>
+                <div class="ft-panel-title"><span>⚡ Interactive Tech Matrix</span><span style="font-size:10px;color:#16a34a">LIVE SPEC</span></div>
+                <div class="ft-tech-tabs" id="ftTechTabs">
+                  <button type="button" class="ft-tech-btn active" data-ft-tech="net">01 Networking</button>
+                  <button type="button" class="ft-tech-btn" data-ft-tech="cctv">02 CCTV Grid</button>
+                  <button type="button" class="ft-tech-btn" data-ft-tech="amc">03 AMC / SLA</button>
+                  <button type="button" class="ft-tech-btn" data-ft-tech="rent">04 IT Rentals</button>
+                </div>
+              </div>
+              <div class="ft-console" id="ftConsoleBox">
+                <div><strong>STACK:</strong> Cisco Catalyst Switches, PoE Core, Enterprise Routers, Wi-Fi Access Points</div>
+                <div><strong>DIAGNOSTIC SLA:</strong> &lt; 24 Hours Bench Inspection • Chip-Level &amp; Firmware Recovery</div>
+              </div>
+            </div>
+
+            <div class="ft-panel">
+              <div class="ft-panel-title"><span>🔗 Quick Navigation</span></div>
+              <div class="ft-nav-grid">
+                <a href="./index.html#home">🏠 Home</a>
+                <a href="./index.html#about">🏢 About</a>
+                <a href="./index.html#why-ap">⭐ Why Choose Us</a>
+                <a href="./index.html#services">🔧 Services</a>
+                <a href="./clients-details.html">🤝 Clients</a>
+                <a href="./rma.html">📋 RMA Portal</a>
+                <a href="./index.html#faq">❓ SLA FAQ</a>
+                <a href="./index.html#contact">✉️ Contact</a>
+              </div>
+              <button type="button" class="ft-ping-btn" data-auth-trigger="login" style="width:100%">🔐 Open Client Account Portal</button>
+            </div>
+
+            <div class="ft-panel">
+              <div class="ft-panel-title"><span>📡 Nehru Place Support Node</span></div>
+              <div style="font-size:13px;line-height:1.65;font-weight:700">
+                <div>📍 208 Raja House, Nehru Place, New Delhi – 110019</div>
+                <div>📞 <a href="tel:9891375767" style="color:#0284c7;text-decoration:none;font-weight:800">+91 98913 75767</a> &bull; <a href="tel:8447235943" style="color:#0284c7;text-decoration:none;font-weight:800">+91 84472 35943</a></div>
+                <div>✉️ <a href="mailto:apenterprises333@gmail.com" style="text-decoration:none;color:inherit">apenterprises333@gmail.com</a></div>
+              </div>
+              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+                <button type="button" class="ft-ping-btn" id="ftPingBtn">📶 Ping Support Desk</button>
+                <span id="ftPingOut" style="font-size:11.5px;color:#16a34a;font-family:monospace">Ready</span>
+              </div>
             </div>
           </div>
-          <div>
-            <div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#71717a;margin-bottom:12px">Company</div>
-            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px">
-              <a href="./index.html#about" style="color:#d4d4d8;text-decoration:none">About Us</a>
-              <a href="./clients-details.html" style="color:#d4d4d8;text-decoration:none">Clients</a>
-              <a href="./rma.html" style="color:#d4d4d8;text-decoration:none">RMA Portal</a>
-              <a href="./ip-tool" style="color:#d4d4d8;text-decoration:none">IP Tool Downloads</a>
-              <a href="./index.html#faq" style="color:#d4d4d8;text-decoration:none">FAQ</a>
-            </div>
-          </div>
-          <div>
-            <div style="font-size:11px;font-weight:600;letter-spacing:.1em;text-transform:uppercase;color:#71717a;margin-bottom:12px">Contact</div>
-            <div style="display:flex;flex-direction:column;gap:8px;font-size:13px;color:#d4d4d8;line-height:1.55">
-              <div>208 Raja House, Nehru Place<br>New Delhi – 110019</div>
-              <a href="tel:9891375767" style="color:#ffffff;text-decoration:none;font-weight:500">+91 98913 75767</a>
-              <a href="tel:8447235943" style="color:#d4d4d8;text-decoration:none">+91 84472 35943</a>
-              <a href="mailto:apenterprises333@gmail.com" style="color:#d4d4d8;text-decoration:none">apenterprises333@gmail.com</a>
-              <div style="font-size:12px;color:#71717a;margin-top:2px">Mon – Sat: 9:00 AM – 7:00 PM</div>
-            </div>
+
+          <div class="ft-bottom">
+            <p id="footerMeta">© 2026 <span>A.P. Enterprises</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: 07BXNPS0631Q2ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
           </div>
         </div>
-        <div class="ft-bottom" style="max-width:1200px;margin:0 auto;padding-top:20px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
-          <p id="footerMeta" style="font-size:12px;color:#71717a;margin:0">&copy; 2027 A.P. Enterprises. All rights reserved. &nbsp;|&nbsp; GSTIN: 07BXNPS0631Q2ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
-          <a href="./index.html#contact" style="font-size:12px;color:#a1a1aa;text-decoration:none">Request a quote</a>
-        </div>
-        <style>@media(max-width:860px){.ap-corp-footer{grid-template-columns:1fr 1fr!important;gap:24px!important}}@media(max-width:520px){.ap-corp-footer{grid-template-columns:1fr!important}}</style>
       `;
     }
 
+    bindFooterInteractions(footer);
+    startCanvasMesh(document.getElementById('footerTechCanvas'), 28, 15, footer);
     if (window.APSite && window.APSite.applyBrandingToDOM) window.APSite.applyBrandingToDOM();
   }
 

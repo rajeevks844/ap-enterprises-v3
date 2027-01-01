@@ -13,73 +13,75 @@
     st.textContent = `
       #apRoleQuickBar {
         position: fixed; top: 64px; left: 0; right: 0; z-index: 990;
-        display: flex; align-items: center; gap: 6px; padding: 7px 3%;
-        background: #ffffff;
-        border-bottom: 1px solid #e2e1dc;
-        box-shadow: 0 1px 2px rgba(17, 19, 21, 0.04);
+        display: flex; align-items: center; gap: 6px; padding: 6px 3%;
+        background: rgba(255, 255, 255, 0.96);
+        border-bottom: 1px solid rgba(2, 132, 199, 0.22);
+        box-shadow: 0 5px 18px rgba(15, 23, 42, 0.08);
+        backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
         overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        font-family: 'Nunito', sans-serif;
       }
       #apRoleQuickBar::-webkit-scrollbar { display: none; }
       body[data-theme="dark"] #apRoleQuickBar {
-        background: #141619;
-        border-bottom-color: rgba(255, 255, 255, 0.10);
-        box-shadow: none;
+        background: rgba(7, 13, 25, 0.96);
+        border-bottom-color: rgba(56, 189, 248, 0.22);
+        box-shadow: 0 10px 26px rgba(0, 0, 0, 0.45);
       }
       body.ap-has-qbar { padding-top: 108px !important; }
       .ap-qb-pill {
-        flex-shrink: 0; font-family: 'IBM Plex Mono', monospace; font-size: 10px; font-weight: 600; letter-spacing: .06em;
-        padding: 4px 9px; border-radius: 4px; color: #fff;
-        background: #b91c1c;
-        white-space: nowrap; text-transform: uppercase;
+        flex-shrink: 0; font-size: 10.5px; font-weight: 800; letter-spacing: .3px;
+        padding: 4px 10px; border-radius: 999px; color: #fff;
+        background: linear-gradient(135deg, #c83228, #ef4444);
+        white-space: nowrap;
       }
-      .ap-qb-pill.customer { background: #1e3a5f; }
-      .ap-qb-pill.subadmin { background: #3f4349; }
+      .ap-qb-pill.customer { background: linear-gradient(135deg, #0369a1, #0ea5e9); }
+      .ap-qb-pill.subadmin { background: linear-gradient(135deg, #7c3aed, #0284c7); }
       .ap-qb-btn {
         flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px;
-        padding: 5px 10px; border-radius: 4px; font-size: 12px; font-weight: 500;
+        padding: 6px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
         text-decoration: none; cursor: pointer; font-family: inherit; white-space: nowrap;
-        border: 1px solid #e2e1dc; background: #f8f8f6; color: #111315;
-        transition: border-color .14s ease, background .14s ease;
+        border: 1px solid rgba(15, 23, 42, 0.14); background: rgba(241, 245, 249, 0.94); color: #0f172a;
+        transition: transform .14s ease, border-color .14s ease, background .14s ease;
       }
-      .ap-qb-btn:hover { border-color: #c9c8c1; background: #f1f0ec; color: #111315; }
+      .ap-qb-btn:hover { transform: translateY(-1px); border-color: #0284c7; background: #e0f2fe; color: #0369a1; }
       body[data-theme="dark"] .ap-qb-btn {
-        border-color: rgba(255, 255, 255, 0.12); background: #1f2227; color: #f4f4f2;
+        border-color: rgba(148, 163, 184, 0.22); background: rgba(15, 23, 42, 0.88); color: #e2e8f0;
       }
-      body[data-theme="dark"] .ap-qb-btn:hover { border-color: rgba(255, 255, 255, 0.24); background: #272b31; color: #fff; }
+      body[data-theme="dark"] .ap-qb-btn:hover { border-color: #38bdf8; background: rgba(2, 132, 199, 0.26); color: #fff; }
       .ap-qb-btn.active {
-        background: #b91c1c !important;
-        color: #fff !important; border-color: #b91c1c !important;
+        background: linear-gradient(135deg, #0284c7, #2563eb) !important;
+        color: #fff !important; border-color: #38bdf8 !important;
       }
       .ap-qb-btn.danger {
-        background: rgba(185, 28, 28, 0.08); color: #b91c1c;
-        border-color: rgba(185, 28, 28, 0.28); margin-left: auto;
+        background: rgba(200, 50, 40, 0.12); color: #dc2626;
+        border-color: rgba(200, 50, 40, 0.35); margin-left: auto;
       }
-      body[data-theme="dark"] .ap-qb-btn.danger { color: #fca5a5; background: rgba(220, 38, 38, 0.16); border-color: rgba(220, 38, 38, 0.36); }
+      body[data-theme="dark"] .ap-qb-btn.danger { color: #fca5a5; background: rgba(220, 38, 38, 0.22); }
 
       @media (max-width: 640px) {
         #apRoleQuickBar { padding: 6px 10px; gap: 5px; }
         body.ap-has-qbar { padding-top: 106px !important; }
-        .ap-qb-btn { padding: 5px 9px; font-size: 11.5px; }
+        .ap-qb-btn { padding: 6px 10px; font-size: 11.5px; }
       }
-      /* Fixed mobile bottom tab bar */
+      /* Instagram / Facebook-style FIXED mobile bottom tab bar — ALWAYS held at bottom of phone screen! */
       #apIgBottomNav {
         display: none;
         position: fixed !important; top: auto !important; left: 0 !important; right: 0 !important; bottom: 0 !important;
         width: 100%;
-        height: calc(60px + env(safe-area-inset-bottom, 0px));
+        height: calc(62px + env(safe-area-inset-bottom, 0px));
         padding: 4px 4px env(safe-area-inset-bottom, 0px);
         z-index: 2500;
-        background: #0f1012;
-        border-top: 1px solid rgba(255, 255, 255, 0.10);
-        box-shadow: none;
+        background: rgba(6, 11, 22, 0.97);
+        border-top: 1px solid rgba(56, 189, 248, 0.28);
+        box-shadow: 0 -8px 24px rgba(0, 0, 0, 0.42);
+        backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
         justify-content: space-around; align-items: center;
-        font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+        font-family: 'Nunito', sans-serif;
       }
       body[data-theme="light"] #apIgBottomNav {
-        background: #ffffff;
-        border-top-color: #e2e1dc;
-        box-shadow: 0 -2px 10px rgba(17, 19, 21, 0.05);
+        background: rgba(255, 255, 255, 0.98);
+        border-top-color: rgba(15, 23, 42, 0.14);
+        box-shadow: 0 -6px 20px rgba(15, 23, 42, 0.12);
       }
       #apIgBottomNav a {
         flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center;
