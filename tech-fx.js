@@ -928,93 +928,33 @@
     const footer = document.querySelector('footer');
     if (!footer) return;
 
-    if (!footer.querySelector('.ft-container')) {
+    if (!footer.querySelector('.ap-sm-footer')) {
+      footer.style.padding = '20px 5% 18px';
       footer.innerHTML = `
-        <canvas id="footerTechCanvas" aria-hidden="true"></canvas>
-        <div class="ft-mesh-bg" aria-hidden="true"></div>
-        <div class="ft-merge-bridge" aria-hidden="true">
-          <svg class="ft-merge-wave" viewBox="0 0 1440 74" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
-            <path d="M0,48 C240,12 480,68 720,34 C960,0 1200,58 1440,22" fill="none" stroke="rgba(2,132,199,.45)" stroke-width="2" class="ft-packet-line"/>
-            <path d="M0,26 C300,66 620,10 960,46 C1180,66 1320,32 1440,42" fill="none" stroke="rgba(99,102,241,.38)" stroke-width="1.6" class="ft-packet-line-rev"/>
-          </svg>
-        </div>
-        <div class="ft-container">
-          <div class="ft-noc-strip">
-            <div class="ft-noc-left">
-              <span class="ft-radar-dot" aria-hidden="true"></span>
-              <span>DELHI NCR NOC &amp; RMA DISPATCH ACTIVE</span>
-              <div class="ft-eq-bars" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+        <div class="ap-sm-footer" style="max-width:1200px;margin:0 auto;display:flex;flex-direction:column;gap:12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-bottom:12px;border-bottom:1px solid rgba(148,163,184,.18)">
+            <div style="font-size:14px;font-weight:800;letter-spacing:.3px">A.P. <span style="color:#c83228">Enterprises</span> <span style="font-weight:500;font-size:12px;opacity:.75;margin-left:6px">Nehru Place, New Delhi</span></div>
+            <div style="display:flex;align-items:center;gap:14px;flex-wrap:wrap;font-size:12.5px;font-weight:600">
+              <a href="./index.html#home" style="color:inherit;text-decoration:none;opacity:.85">Home</a>
+              <a href="./index.html#services" style="color:inherit;text-decoration:none;opacity:.85">Services</a>
+              <a href="./clients-details.html" style="color:inherit;text-decoration:none;opacity:.85">Clients</a>
+              <a href="./rma.html" style="color:inherit;text-decoration:none;opacity:.85">RMA Portal</a>
+              <a href="./ip-tool" style="color:inherit;text-decoration:none;opacity:.85">IP Tool</a>
+              <a href="./index.html#contact" style="color:inherit;text-decoration:none;opacity:.85">Contact</a>
             </div>
-            <svg class="ft-topology-svg" viewBox="0 0 460 36" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-              <line x1="28" y1="18" x2="160" y2="18" stroke="rgba(56,189,248,.22)" stroke-width="2"/>
-              <line x1="28" y1="18" x2="160" y2="18" stroke="#38bdf8" stroke-width="2" class="ft-packet-line"/>
-              <line x1="160" y1="18" x2="296" y2="18" stroke="rgba(2,132,199,.24)" stroke-width="2"/>
-              <line x1="160" y1="18" x2="296" y2="18" stroke="#0284c7" stroke-width="2" class="ft-packet-line-rev"/>
-              <line x1="296" y1="18" x2="432" y2="18" stroke="rgba(34,197,94,.24)" stroke-width="2"/>
-              <line x1="296" y1="18" x2="432" y2="18" stroke="#22c55e" stroke-width="2" class="ft-packet-line"/>
-              <circle cx="28" cy="18" r="6" fill="#0ea5e9"/><text x="28" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">CORE</text>
-              <circle cx="160" cy="18" r="6" fill="#0284c7"/><text x="160" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">NOC</text>
-              <circle cx="296" cy="18" r="6" fill="#38bdf8"/><text x="296" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">CCTV</text>
-              <circle cx="432" cy="18" r="6" fill="#22c55e"/><text x="432" y="34" text-anchor="middle" font-size="7" fill="#64748b" font-family="monospace">RMA</text>
-            </svg>
-            <div style="font-size:11.5px;opacity:.85;font-weight:700">SLA <strong style="color:#0284c7">99.9%</strong> &bull; 24h Turnaround</div>
-          </div>
-
-          <div class="ft-grid">
-            <div class="ft-panel">
-              <div>
-                <div class="ft-panel-title"><span>⚡ Interactive Tech Matrix</span><span style="font-size:10px;color:#16a34a">LIVE SPEC</span></div>
-                <div class="ft-tech-tabs" id="ftTechTabs">
-                  <button type="button" class="ft-tech-btn active" data-ft-tech="net">01 Networking</button>
-                  <button type="button" class="ft-tech-btn" data-ft-tech="cctv">02 CCTV Grid</button>
-                  <button type="button" class="ft-tech-btn" data-ft-tech="amc">03 AMC / SLA</button>
-                  <button type="button" class="ft-tech-btn" data-ft-tech="rent">04 IT Rentals</button>
-                </div>
-              </div>
-              <div class="ft-console" id="ftConsoleBox">
-                <div><strong>STACK:</strong> Cisco Catalyst Switches, PoE Core, Enterprise Routers, Wi-Fi Access Points</div>
-                <div><strong>DIAGNOSTIC SLA:</strong> &lt; 24 Hours Bench Inspection • Chip-Level &amp; Firmware Recovery</div>
-              </div>
-            </div>
-
-            <div class="ft-panel">
-              <div class="ft-panel-title"><span>🔗 Quick Navigation</span></div>
-              <div class="ft-nav-grid">
-                <a href="./index.html#home">🏠 Home</a>
-                <a href="./index.html#about">🏢 About</a>
-                <a href="./index.html#why-ap">⭐ Why Choose Us</a>
-                <a href="./index.html#services">🔧 Services</a>
-                <a href="./clients-details.html">🤝 Clients</a>
-                <a href="./rma.html">📋 RMA Portal</a>
-                <a href="./index.html#faq">❓ SLA FAQ</a>
-                <a href="./index.html#contact">✉️ Contact</a>
-              </div>
-              <button type="button" class="ft-ping-btn" data-auth-trigger="login" style="width:100%">🔐 Open Client Account Portal</button>
-            </div>
-
-            <div class="ft-panel">
-              <div class="ft-panel-title"><span>📡 Nehru Place Support Node</span></div>
-              <div style="font-size:13px;line-height:1.65;font-weight:700">
-                <div>📍 208 Raja House, Nehru Place, New Delhi – 110019</div>
-                <div>📞 <a href="tel:9891375767" style="color:#0284c7;text-decoration:none;font-weight:800">+91 98913 75767</a> &bull; <a href="tel:8447235943" style="color:#0284c7;text-decoration:none;font-weight:800">+91 84472 35943</a></div>
-                <div>✉️ <a href="mailto:apenterprises333@gmail.com" style="text-decoration:none;color:inherit">apenterprises333@gmail.com</a></div>
-              </div>
-              <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
-                <button type="button" class="ft-ping-btn" id="ftPingBtn">📶 Ping Support Desk</button>
-                <span id="ftPingOut" style="font-size:11.5px;color:#16a34a;font-family:monospace">Ready</span>
-              </div>
+            <div style="font-size:12.5px;font-weight:600;display:flex;gap:10px;flex-wrap:wrap">
+              <a href="tel:9891375767" style="color:#0284c7;text-decoration:none">+91 98913 75767</a>
+              <span style="opacity:.4">|</span>
+              <a href="mailto:apenterprises333@gmail.com" style="color:inherit;text-decoration:none;opacity:.85">apenterprises333@gmail.com</a>
             </div>
           </div>
-
-          <div class="ft-bottom">
-            <p id="footerMeta">© 2026 <span>A.P. Enterprises</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: 07BXNPS0631Q2ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
+          <div class="ft-bottom" style="border-top:none;padding-top:0;text-align:center">
+            <p id="footerMeta" style="font-size:11.5px;margin:0;opacity:.78">© 2026 <span>A.P. Enterprises</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: 07BXNPS0631Q2ZR &nbsp;|&nbsp; MSME: UDYAM-DL-08-0037342 &nbsp;|&nbsp; New Delhi, India</p>
           </div>
         </div>
       `;
     }
 
-    bindFooterInteractions(footer);
-    startCanvasMesh(document.getElementById('footerTechCanvas'), 28, 15, footer);
     if (window.APSite && window.APSite.applyBrandingToDOM) window.APSite.applyBrandingToDOM();
   }
 
