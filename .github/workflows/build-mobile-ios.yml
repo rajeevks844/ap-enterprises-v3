@@ -84,12 +84,12 @@ jobs:
             -scheme App \
             -configuration Release \
             -sdk iphoneos \
+            -derivedDataPath build/DerivedData \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CONFIGURATION_BUILD_DIR=build \
             build
           mkdir -p Payload
-          cp -r build/App.app Payload/App.app
+          cp -r build/DerivedData/Build/Products/Release-iphoneos/App.app Payload/App.app
           zip -qry ../../AP-Enterprises-IP-Tool-iOS-Unsigned.ipa Payload
 
       - name: Upload iOS IPA artifact
