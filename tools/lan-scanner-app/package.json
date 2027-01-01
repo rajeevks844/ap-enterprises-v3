@@ -8,7 +8,7 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "dist:win": "electron-builder --win portable --x64",
+    "dist:win": "electron-builder --win nsis msi --x64",
     "dist:linux": "electron-builder --linux AppImage deb --x64",
     "dist:mac": "electron-builder --mac dmg zip"
   },
@@ -41,10 +41,37 @@
     ],
     "win": {
       "target": [
-        { "target": "portable", "arch": ["x64"] }
+        { "target": "nsis", "arch": ["x64"] },
+        { "target": "msi", "arch": ["x64"] }
       ],
+      "publisherName": "A.P. Enterprises",
       "icon": "assets/icon.ico",
-      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows.exe"
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows-Setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": true,
+      "allowElevation": true,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "A.P. Enterprises IP Tool",
+      "runAfterFinish": true,
+      "deleteAppDataOnUninstall": false,
+      "installerIcon": "assets/icon.ico",
+      "uninstallerIcon": "assets/icon.ico",
+      "installerHeaderIcon": "assets/icon.ico",
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows-Setup.exe"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": true,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "A.P. Enterprises IP Tool",
+      "upgradeCode": "e6f2c7b1-4a38-4d91-9e12-7c0a5b8d2f41",
+      "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows.msi"
     },
     "linux": {
       "target": ["AppImage", "deb"],

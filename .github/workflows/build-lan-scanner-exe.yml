@@ -19,7 +19,9 @@ jobs:
         include:
           - os: windows-latest
             cmd: npm run dist:win
-            glob: tools/lan-scanner-app/dist/*.exe
+            glob: |
+              tools/lan-scanner-app/dist/*Setup.exe
+              tools/lan-scanner-app/dist/*.msi
             name: AP-IP-Tool-Windows
           - os: ubuntu-latest
             cmd: npm run dist:linux
@@ -52,7 +54,9 @@ jobs:
       - name: Build native desktop app (${{ matrix.name }})
         run: ${{ matrix.cmd }}
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' && 'true' || 'false' }}
+          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
