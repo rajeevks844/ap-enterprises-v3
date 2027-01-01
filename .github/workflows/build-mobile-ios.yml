@@ -45,8 +45,14 @@ jobs:
 
       - name: Apply real A.P. Enterprises iOS app icon & local network usage description
         run: |
-          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow
-          python3 - <<'PY'
+          if python3 -c "import PIL" 2>/dev/null; then
+            PYBIN=python3
+          else
+            python3 -m venv /tmp/ap-img-venv
+            /tmp/ap-img-venv/bin/pip install --quiet pillow
+            PYBIN=/tmp/ap-img-venv/bin/python
+          fi
+          "$PYBIN" - <<'PY'
           import os, plistlib
           from PIL import Image
 

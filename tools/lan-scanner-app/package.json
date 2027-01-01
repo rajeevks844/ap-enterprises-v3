@@ -44,7 +44,6 @@
         { "target": "nsis", "arch": ["x64"] },
         { "target": "msi", "arch": ["x64"] }
       ],
-      "publisherName": "A.P. Enterprises",
       "icon": "assets/icon.ico",
       "artifactName": "AP-Enterprises-IP-Tool-v${version}-Windows-Setup.${ext}"
     },
