@@ -1,51 +1,13 @@
 /* ══════════════════════════════════════════════════════════════════
-   A.P. ENTERPRISES — 10 TRANSITIONS ENHANCER (Vanilla JS, Zero Deps)
+   A.P. ENTERPRISES — 9 TRANSITIONS ENHANCER (Vanilla JS, Zero Deps)
    1. Growing card      6. Soft shake
    2. Shrinking title   7. Tab glide
    3. Drawn underline   8. Grey shapes (skeletons)
    4. Button to tick    9. Page slide
-   5. Gallery stretch  10. Curtain
+   5. Gallery stretch
    ══════════════════════════════════════════════════════════════════ */
 (() => {
   const reducedMotion = () => window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  /* ── 10. CURTAIN — Sweep up on load & brief sweep before .html nav ── */
-  let curtainEl = null;
-  function ensureCurtain() {
-    if (curtainEl || reducedMotion()) return curtainEl;
-    curtainEl = document.createElement('div');
-    curtainEl.className = 'ap-curtain is-cover';
-    curtainEl.setAttribute('aria-hidden', 'true');
-    document.body.appendChild(curtainEl);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      curtainEl.classList.remove('is-cover');
-      curtainEl.classList.add('is-reveal');
-    }));
-    return curtainEl;
-  }
-
-  function bindCurtainLinks() {
-    if (reducedMotion()) return;
-    document.addEventListener('click', (e) => {
-      const a = e.target.closest('a[href]');
-      if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-      if (a.target === '_blank' || a.hasAttribute('download')) return;
-      const href = a.getAttribute('href') || '';
-      if (!href || href.startsWith('#') || href.startsWith('mailto:') || href.startsWith('tel:') || href.startsWith('javascript:')) return;
-      try {
-        const url = new URL(href, window.location.href);
-        if (url.origin !== window.location.origin) return;
-        if (url.pathname === window.location.pathname && url.hash) return;
-        if (!/\.html$|^\/$|^\/(ip-tool|downloads)/i.test(url.pathname)) return;
-        e.preventDefault();
-        const c = ensureCurtain();
-        if (!c) { window.location.href = url.href; return; }
-        c.classList.remove('is-reveal');
-        c.classList.add('is-cover');
-        setTimeout(() => { window.location.href = url.href; }, 320);
-      } catch {}
-    });
-  }
 
   /* ── 1. GROWING CARD — Tap/click card to smoothly expand detail view ── */
   let growOverlay = null;
@@ -265,8 +227,6 @@
   }
 
   function init() {
-    ensureCurtain();
-    bindCurtainLinks();
     injectSkeletons();
     bindGrowingCards();
     bindShrinkingHeadline();
