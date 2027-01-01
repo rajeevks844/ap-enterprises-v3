@@ -135,10 +135,8 @@
     const h = location.hash;
     const sess = window.APAuth && window.APAuth.getSession ? window.APAuth.getSession() : null;
     const showStaff = Boolean((sess && sess.isAdmin) || (sess && sess.isEmployee) || hasEmployeeSession());
-    const showReels = uiPrefs.reelsEnabled !== false;
     nav.innerHTML = `
       <a href="./index.html#home" class="${cur === 'index.html' ? 'active' : ''}"><span>🏠</span>Home</a>
-      ${showReels ? `<a href="./reels.html" class="${cur === 'reels.html' ? 'active' : ''}"><span>🎬</span>Reels</a>` : ''}
       ${showStaff ? `<a href="./employees.html" class="${cur === 'employees.html' ? 'active' : ''}"><span>👷</span>Staff</a>` : ''}
       <a href="./rma.html#register" class="${cur === 'rma.html' && h === '#register' ? 'active' : ''}"><span>➕</span>New RMA</a>
       <a href="./rma.html#track" class="${cur === 'rma.html' && h === '#track' ? 'active' : ''}"><span>🔍</span>Track</a>
