@@ -1,0 +1,102 @@
+name: Build Mobile iOS App IPA (A.P. Enterprises IP Tool)
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'mobile/**'
+      - 'ip-tool-mobile.html'
+      - 'tools/lan-scanner-app/brands-db.js'
+      - 'assets/ap-logo.png'
+      - '.github/workflows/build-mobile-ios.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-ios-ipa:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Bundle mobile IP Tool UI, 390+ brands DB & real AP logo into www/
+        run: |
+          mkdir -p www/assets
+          cp ../ip-tool-mobile.html www/index.html
+          cp ../tools/lan-scanner-app/brands-db.js www/brands-db.js
+          cp ../assets/ap-logo.png www/assets/ap-logo.png
+          cp ../assets/lan-tool-logo.png www/assets/lan-tool-logo.png
+
+      - name: Install Capacitor & generate iOS Xcode project
+        run: |
+          npm install --no-audit --no-fund
+          npx cap add ios || true
+          npx cap sync ios
+
+      - name: Apply real A.P. Enterprises iOS app icon & local network usage description
+        run: |
+          python3 -c "import PIL" 2>/dev/null || python3 -m pip install --quiet pillow
+          python3 - <<'PY'
+          import os, plistlib
+          from PIL import Image
+
+          src = Image.open('../assets/ap-logo.png').convert('RGB')
+          icon_dir = 'ios/App/App/Assets.xcassets/AppIcon.appiconset'
+          os.makedirs(icon_dir, exist_ok=True)
+          out = Image.new('RGB', (1024, 1024), (255, 255, 255))
+          logo = src.copy()
+          logo.thumbnail((820, 820), Image.LANCZOS)
+          out.paste(logo, ((1024 - logo.width) // 2, (1024 - logo.height) // 2))
+          out.save(os.path.join(icon_dir, 'AppIcon-512@2x.png'), 'PNG')
+
+          plist_path = 'ios/App/App/Info.plist'
+          if os.path.exists(plist_path):
+              with open(plist_path, 'rb') as f:
+                  pl = plistlib.load(f)
+              pl['NSLocalNetworkUsageDescription'] = 'AP IP Tool scans your local Wi-Fi network to discover CCTV cameras, DVRs, NVRs, and routers.'
+              pl['NSAppTransportSecurity'] = {'NSAllowsLocalNetworking': True, 'NSAllowsArbitraryLoads': True}
+              with open(plist_path, 'wb') as f:
+                  plistlib.dump(pl, f)
+          print('Applied iOS icon and local network Info.plist entries')
+          PY
+
+      - name: Build unsigned iOS app & package .ipa
+        run: |
+          cd ios/App
+          xcodebuild -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CONFIGURATION_BUILD_DIR=build \
+            build
+          mkdir -p Payload
+          cp -r build/App.app Payload/App.app
+          zip -qry ../../AP-Enterprises-IP-Tool-iOS-Unsigned.ipa Payload
+
+      - name: Upload iOS IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: AP-Enterprises-IP-Tool-iOS-IPA
+          path: mobile/AP-Enterprises-IP-Tool-iOS-Unsigned.ipa
+
+      - name: Publish iOS IPA to release (ap-ip-tool-ios-latest)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete ap-ip-tool-ios-latest --yes 2>/dev/null || true
+          gh release create ap-ip-tool-ios-latest AP-Enterprises-IP-Tool-iOS-Unsigned.ipa \
+            --title "A.P. Enterprises — IP & CCTV Tool iOS App (.ipa, Unsigned)" \
+            --notes "Standalone iOS app built with Capacitor + real A.P. Enterprises icon + local Wi-Fi scanning permission (NSLocalNetworkUsageDescription) + 390+ camera brands. Install unsigned .ipa using AltStore or Sideloadly (or re-sign with an Apple Developer account)." \
+            --latest=false

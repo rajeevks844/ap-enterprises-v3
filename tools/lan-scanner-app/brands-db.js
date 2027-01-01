@@ -246,4 +246,10 @@ function matchBrandName(text) {
   return '';
 }
 
-module.exports = { BRANDS, OUI_DB, SCAN_PORTS, matchBrandName, getProfile };
+if (typeof module !== 'undefined' && module.exports) {
+  module.exports = { BRANDS, OUI_DB, SCAN_PORTS, matchBrandName, getProfile };
+}
+if (typeof window !== 'undefined') {
+  window.AP_BRANDS_DB = { BRANDS, OUI_DB, SCAN_PORTS, matchBrandName, getProfile };
+  window.CAMERA_BRANDS = BRANDS;
+}
