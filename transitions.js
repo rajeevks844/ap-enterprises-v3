@@ -279,9 +279,68 @@
     sync();
   }
 
+  /* ── 11. BOUNCING LOADING LOOPS — Grids, busy buttons & scanner ── */
+  function createBounceMarkup(extraClass = '') {
+    return `<span class="ap-bounce-loader ${extraClass}" aria-hidden="true"><span></span><span></span><span></span></span>`;
+  }
+
+  function initBounceLoaders() {
+    // 1. Add compact bounce loop header inside skeleton grids while loading
+    ['servicesGrid', 'clientsGrid', 'testimonialsGrid', 'clientDirectoryGrid'].forEach((id) => {
+      const el = document.getElementById(id);
+      if (!el || !el.querySelector('.ap-skeleton-card') || el.querySelector('.ap-bounce-center')) return;
+      const row = document.createElement('div');
+      row.className = 'ap-bounce-center';
+      row.innerHTML = `${createBounceMarkup('accent')}<span>Loading…</span>`;
+      el.prepend(row);
+    });
+
+    // 2. Automatically show/hide bouncing dots on submit & action buttons while disabled (request in flight)
+    const btnSel = '.form-submit, .sr-btn, .rma-submit, .pg-btn, #mPhoneScanBtn, #bulkRunBtn';
+    const syncBtn = (btn) => {
+      const existing = btn.querySelector('.ap-btn-inline-loader');
+      if (btn.disabled) {
+        if (!existing) {
+          const sp = document.createElement('span');
+          sp.className = 'ap-bounce-loader ap-btn-inline-loader';
+          sp.setAttribute('aria-hidden', 'true');
+          sp.innerHTML = '<span></span><span></span><span></span>';
+          btn.appendChild(sp);
+        }
+      } else if (existing) {
+        existing.remove();
+      }
+    };
+    document.querySelectorAll(btnSel).forEach((btn) => {
+      if (btn.dataset.apLoaderBound) return;
+      btn.dataset.apLoaderBound = '1';
+      syncBtn(btn);
+      if ('MutationObserver' in window) {
+        new MutationObserver(() => syncBtn(btn)).observe(btn, { attributes: true, attributeFilter: ['disabled'] });
+      }
+    });
+
+    // 3. Global reusable helper for any async block
+    window.APLoader = {
+      show(target, label = 'Loading…') {
+        const el = typeof target === 'string' ? document.querySelector(target) : target;
+        if (!el || el.querySelector('.ap-bounce-center')) return;
+        const wrap = document.createElement('div');
+        wrap.className = 'ap-bounce-center';
+        wrap.innerHTML = `${createBounceMarkup('lg accent')}<span>${String(label).replace(/</g, '&lt;')}</span>`;
+        el.appendChild(wrap);
+      },
+      hide(target) {
+        const el = typeof target === 'string' ? document.querySelector(target) : target;
+        el?.querySelectorAll('.ap-bounce-center').forEach((n) => n.remove());
+      }
+    };
+  }
+
   function init() {
     initMobileSideDrawer();
     injectSkeletons();
+    initBounceLoaders();
     bindGrowingCards();
     bindShrinkingHeadline();
     bindMobileUnderlineTap();
@@ -294,5 +353,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.APTransitions = { refresh: () => { initMobileSideDrawer(); bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
+  window.APTransitions = { refresh: () => { initMobileSideDrawer(); initBounceLoaders(); bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
 })();

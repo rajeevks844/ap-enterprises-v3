@@ -389,6 +389,64 @@ body.ap-drawer-open {
   }
 }
 
+/* 11. BOUNCING LOADING LOOPS — Transform & opacity only */
+@keyframes apDotBounce {
+  0%, 80%, 100% {
+    transform: translate3d(0, 0, 0) scale(0.85);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translate3d(0, -7px, 0) scale(1.08);
+    opacity: 1;
+  }
+}
+.ap-bounce-loader {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  vertical-align: middle;
+}
+.ap-bounce-loader span {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+  animation: apDotBounce 0.9s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+.ap-bounce-loader span:nth-child(2) {
+  animation-delay: 0.14s;
+}
+.ap-bounce-loader span:nth-child(3) {
+  animation-delay: 0.28s;
+}
+.ap-bounce-loader.lg span {
+  width: 10px;
+  height: 10px;
+}
+.ap-bounce-loader.accent span {
+  background: var(--red, #c83228);
+}
+.ap-bounce-loader.accent span:nth-child(2) {
+  background: var(--accent, #0ea5e9);
+}
+.ap-bounce-center {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 10px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--muted, #94a3b8);
+}
+.ap-btn-inline-loader {
+  margin-left: 6px;
+}
+
 /* RESPECT PREFERS-REDUCED-MOTION */
 @media (prefers-reduced-motion: reduce) {
   .ap-grow-overlay,
@@ -412,7 +470,8 @@ body.ap-drawer-open {
   }
   .ap-skeleton-card,
   .ap-shake,
-  .ap-slide-in {
+  .ap-slide-in,
+  .ap-bounce-loader span {
     animation: none !important;
   }
   .ap-shrunk-title {

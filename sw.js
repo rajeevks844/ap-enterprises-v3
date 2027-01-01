@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ap-enterprises-v39';
+const CACHE_NAME = 'ap-enterprises-v40';
 const API_CACHE_NAME = 'ap-enterprises-api-v36';
 const OFFLINE_URL = '/offline.html';
 
@@ -28,8 +28,8 @@ const APP_SHELL = [
   '/quick-nav.js?v=20261231v36',
   '/festive-fx.js?v=20261231v36',
   '/pwa-install.js?v=20261231v36',
-  '/transitions.css?v=20270101t3',
-  '/transitions.js?v=20270101t3',
+  '/transitions.css?v=20270101t4',
+  '/transitions.js?v=20270101t4',
   '/scanner.js',
   '/manifest.webmanifest',
   '/assets/ap-logo.png',
