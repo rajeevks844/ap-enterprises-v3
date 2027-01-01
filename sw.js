@@ -1,5 +1,5 @@
-const CACHE_NAME = 'ap-enterprises-v36';
-const API_CACHE_NAME = 'ap-enterprises-api-v36';
+const CACHE_NAME = 'ap-enterprises-v37';
+const API_CACHE_NAME = 'ap-enterprises-api-v37';
 const OFFLINE_URL = '/offline.html';
 
 const APP_SHELL = [
@@ -17,17 +17,17 @@ const APP_SHELL = [
   '/ip-scanner.html',
   '/setup.html',
   '/features-guide.html',
-  '/glass-ui.css?v=20261231v36',
-  '/arc-theme.css?v=20261231v36',
-  '/admin-pages.css?v=20261231v36',
-  '/auth.js?v=20261231v36',
-  '/site-data.js?v=20261231v36',
-  '/tech-fx.js?v=20261231v36',
-  '/scroll-fx.js?v=20261231v36',
-  '/page-common.js?v=20261231v36',
-  '/quick-nav.js?v=20261231v36',
-  '/festive-fx.js?v=20261231v36',
-  '/pwa-install.js?v=20261231v36',
+  '/glass-ui.css?v=20270101v37',
+  '/arc-theme.css?v=20270101v37',
+  '/admin-pages.css?v=20270101v37',
+  '/auth.js?v=20270101v37',
+  '/site-data.js?v=20270101v37',
+  '/tech-fx.js?v=20270101v37',
+  '/scroll-fx.js?v=20270101v37',
+  '/page-common.js?v=20270101v37',
+  '/quick-nav.js?v=20270101v37',
+  '/festive-fx.js?v=20270101v37',
+  '/pwa-install.js?v=20270101v37',
   '/scanner.js',
   '/manifest.webmanifest',
   '/assets/ap-logo.png',

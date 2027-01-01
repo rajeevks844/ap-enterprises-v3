@@ -23,10 +23,10 @@
     brandTitle: 'A.P.',
     brandAccent: 'Enterprises',
     brandSub: 'IT Solutions Since 2016',
-    heroTag: '🏭 MSME Certified | Govt. Registered | 20+ Clients',
+    heroTag: 'MSME Registered | Govt. Certified | Est. 2016',
     heroSub: 'IT Repair • Networking • Surveillance Systems',
     heroDesc:
-      'Since 2016, we specialise in repairing networking products and surveillance systems — delivering end-to-end IT solutions, CCTV, AMC/CAMC contracts, IT rentals, and real-time RMA repair tracking across New Delhi.',
+      'Component-level networking repair, CCTV surveillance installation, AMC/CAMC maintenance, and IT hardware rentals for offices and institutions across Delhi NCR — backed by online RMA tracking and GST billing.',
     statProducts: '50K+',
     statCustomers: '100K+',
     statClients: '20+',
@@ -37,24 +37,24 @@
       'Founded in 2016 by Lalan Singh, A.P. Enterprises is a government-certified MSME company providing comprehensive IT services with primary focus on repairing networking products and surveillance systems.',
     aboutFocus:
       'Repair & maintenance of networking equipment (Cisco switches, routers, access points) and surveillance systems (CCTV, DVR/NVR, IP/PTZ cameras). Trading, AMC/CAMC, and IT product rent & leasing.',
-    aboutDesc2: 'Serving 100K+ satisfied customers with a catalogue of 50K+ products, operating on AMC/CAMC models across Delhi NCR.',
+    aboutDesc2: 'Serving 100K+ customers with a catalogue of 50K+ products, operating on AMC/CAMC models across Delhi NCR.',
     aboutCards: [
-      { icon: '🔧', title: 'Networking Repair', desc: 'Expert repair of switches, routers, access points & LAN infrastructure.' },
-      { icon: '📷', title: 'Surveillance', desc: 'CCTV, DVR/NVR, IP & PTZ camera repair, setup & maintenance.' },
-      { icon: '🔄', title: 'Rent & Leasing', desc: 'IT products on rent — laptops, desktops, cameras, networking gear.' },
-      { icon: '📋', title: 'AMC / CAMC', desc: 'Annual maintenance contracts for uninterrupted IT operations.' }
+      { icon: '01', title: 'Networking Repair', desc: 'Repair of switches, routers, access points & LAN infrastructure.' },
+      { icon: '02', title: 'Surveillance', desc: 'CCTV, DVR/NVR, IP & PTZ camera repair, setup & maintenance.' },
+      { icon: '03', title: 'Rent & Leasing', desc: 'IT products on rent — laptops, desktops, cameras, networking gear.' },
+      { icon: '04', title: 'AMC / CAMC', desc: 'Annual maintenance contracts for steady IT operations.' }
     ],
     founderName: 'Lalan Singh',
     founderTitle: 'Founder & CEO — A.P. Enterprises',
     founderPhotoUrl: '',
-    founderBio1: 'With over 8+ years of hands-on expertise in IT repair and infrastructure, Lalan Singh founded A.P. Enterprises in 2016 with a mission to provide reliable, affordable, and certified IT services to businesses across New Delhi.',
-    founderBio2: 'His core expertise lies in repairing networking products — Cisco switches, routers, access points — and surveillance systems including CCTV, DVR/NVR and IP cameras. Under his leadership, the company has grown to serve 20+ prestigious organisations with a catalogue of 50,000+ products and 100,000+ happy customers.',
-    founderBio3: "Lalan Singh's hands-on approach, integrity, and client-first philosophy have made A.P. Enterprises a trusted name in Delhi NCR's IT services sector.",
+    founderBio1: 'With over 8+ years of hands-on expertise in IT repair and infrastructure, Lalan Singh founded A.P. Enterprises in 2016 with a focus on dependable, fairly priced IT hardware service in New Delhi.',
+    founderBio2: 'His core work covers networking hardware repair — Cisco switches, routers, access points — and surveillance systems including CCTV, DVR/NVR and IP cameras. Today the business serves 20+ organisations with a catalogue of 50,000+ products and 100,000+ customers.',
+    founderBio3: "A direct, hands-on approach and transparent billing remain at the centre of every service engagement across Delhi NCR.",
     rmaEyebrow: 'RMA / Repair Support',
-    rmaHeading: 'Smart, fast support for every device and service request.',
-    rmaDesc: "Whether you're reporting a faulty router, tracking a repair ticket in real-time, or scheduling an AMC visit, our RMA portal keeps every request transparent and easy to follow.",
-    visionText: 'To be the preferred IT repair and solutions partner for organisations across Delhi NCR — delivering technology-driven results through integrity, expertise, and a client-first approach at every step.',
-    missionText: 'We deliver reliable, affordable, and certified IT repair, surveillance, and networking services. Our mission is to keep your IT infrastructure running flawlessly through AMC, on-site support, and rapid response — with complete transparency and trust.',
+    rmaHeading: 'Track every repair ticket from drop-off to dispatch.',
+    rmaDesc: "Report a faulty switch, check live bench status, or schedule an AMC visit. Every ticket keeps diagnosis notes, approvals, and GST bills in one place.",
+    visionText: 'To be the preferred IT repair and solutions partner for organisations across Delhi NCR — delivering dependable work through straightforward communication, technical skill, and fair pricing.',
+    missionText: 'We deliver reliable, affordable, and certified IT repair, surveillance, and networking services. Our focus is keeping your infrastructure running smoothly through AMC, on-site support, and clear GST billing.',
     office1Title: 'Office 1 — Nehru Place',
     office1Address: '208 Raja House, Nehru Place, New Delhi – 110019',
     office2Title: 'Office 2 — Sarita Vihar',
@@ -70,7 +70,7 @@
     seoDescription: 'A.P. Enterprises (Nehru Place, New Delhi) — Trusted IT repair, Cisco switch & router repair, CCTV surveillance, AMC/CAMC contracts, IT rentals & live RMA tracking since 2016.',
     seoKeywords: 'A.P. Enterprises, AP Enterprises Nehru Place, IT Repair New Delhi, Cisco Switch Repair, CCTV Surveillance AMC Delhi, RMA Portal, IT Equipment Rental Delhi NCR',
     festiveMode: 'winter',
-    festiveBadgeText: '✨ Year-End Festive Season • Priority AMC, Bulk IT & 24h RMA Offers',
+    festiveBadgeText: 'Nehru Place & Sarita Vihar • AMC, Rentals & 24h RMA Desk',
     services: [
       { icon: '🔧', name: 'Networking Repair', sub: 'Switches, Routers, AP' },
       { icon: '📷', name: 'CCTV Systems', sub: 'Install, Repair & AMC' },
@@ -504,7 +504,8 @@
 
     const footerMeta = document.getElementById('footerMeta');
     if (footerMeta) {
-      footerMeta.innerHTML = `© 2026 <span>${esc(cfg.brandTitle)} ${esc(cfg.brandAccent)}</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: ${esc(cfg.gstin)} &nbsp;|&nbsp; MSME: ${esc(cfg.msme)} &nbsp;|&nbsp; New Delhi, India`;
+      const yr = new Date().getFullYear();
+      footerMeta.innerHTML = `&copy; ${yr} <span>${esc(cfg.brandTitle)} ${esc(cfg.brandAccent)}</span>. All Rights Reserved &nbsp;|&nbsp; GSTIN: ${esc(cfg.gstin)} &nbsp;|&nbsp; MSME: ${esc(cfg.msme)} &nbsp;|&nbsp; New Delhi, India`;
     }
 
     // Dynamic SEO & Social Share Metadata update on Home page

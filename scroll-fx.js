@@ -424,24 +424,16 @@
       if (res.ok) {
         const d = await res.json();
         window.APUiPrefs = d;
-        currentStyle = d.scrollAnimation || 'slide-up';
+        currentStyle = d.scrollAnimation || 'fade-flow';
       }
     } catch {}
     applyScrollObserver();
     setupProgressBar();
-    setupHeroKinetic();
-    setupHeadingMorph();
-    setupManifestoScrub();
-    setupVelocityMarquee();
-    setupPosterBand();
-    setupMagneticButtons();
-    setupTelemetryChip();
-    setupHoverTooltips();
   }
 
   window.APScrollFx = {
     setStyle(style) {
-      currentStyle = style || 'slide-up';
+      currentStyle = style || 'fade-flow';
       document.querySelectorAll('.ap-sr-init').forEach((el) => el.classList.remove('ap-sr-in'));
       applyScrollObserver();
     },

@@ -1,494 +1,101 @@
-/* A.P. Enterprises — Carbon Telemetry Theme & Kinetic Typography (World Air Race Championship-inspired) */
-:root {
-  --arc-red: #e11d48;
-  --arc-red-deep: #ce171e;
-  --arc-red-glow: rgba(225, 29, 72, 0.28);
-  --arc-cyan: #38bdf8;
-  --arc-carbon: #05070c;
-  --arc-panel: #0b0f18;
-  --arc-hairline: rgba(255, 255, 255, 0.12);
-  --arc-display: 'Barlow Condensed', 'Rajdhani', 'Arial Black', sans-serif;
-  --arc-tech: 'Chakra Petch', 'Rajdhani', sans-serif;
-}
+/* A.P. Enterprises — Editorial Polish Layer
+   Replaces legacy italic racing fonts, hollow-stroke morphs,
+   grid backgrounds, and telemetry HUD gimmicks with clean,
+   restrained typographic hierarchy. */
 
-/* ── 1. Kinetic Italic Racing Typography (matches ARC Venus 700 italic feel) ── */
-.hero-title,
-.section-title,
-.founder-info h2,
-.offerings-title,
-.contact-form-box h3,
-.map-info h3 {
-  font-family: var(--arc-display) !important;
-  font-style: italic !important;
-  font-weight: 800 !important;
-  letter-spacing: 0.02em !important;
-  text-transform: uppercase;
-}
-
-.hero-title {
-  line-height: 0.94 !important;
-  letter-spacing: 0.015em !important;
-}
-
-.hero-sub {
-  font-family: var(--arc-tech) !important;
-  letter-spacing: 0.16em !important;
-  text-transform: uppercase;
-  font-size: 13px !important;
-}
-
-/* Masked Word / Line Rise (ARC .row > span > i pattern) */
-.arc-mask {
-  display: inline-block;
-  overflow: hidden;
-  vertical-align: bottom;
-  padding-right: 0.08em;
-}
-.arc-mask-inner {
-  display: inline-block;
-  transform: translate3d(0, 108%, 0) skewX(-6deg);
-  opacity: 0;
-  transition:
-    transform 0.85s cubic-bezier(0.16, 1, 0.3, 1),
-    opacity 0.55s ease,
-    color 0.65s ease,
-    -webkit-text-stroke-color 0.65s ease,
-    font-style 0.4s ease;
-  transition-delay: var(--arc-d, 0ms);
-  will-change: transform, opacity;
-}
-.arc-mask.arc-in .arc-mask-inner {
-  transform: translate3d(0, 0, 0) skewX(0deg);
-  opacity: 1;
-}
-
-/* Dynamic Hollow Outline -> Solid Italic Font Morph on Scroll! */
-.arc-morph-title {
-  font-family: var(--arc-display) !important;
-  font-style: italic !important;
-  font-weight: 800 !important;
-  text-transform: uppercase;
-  color: transparent !important;
-  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.48);
-  letter-spacing: 0.08em !important;
-  transform: translate3d(0, 16px, 0) skewX(-4deg);
-  transition:
-    color 0.72s cubic-bezier(0.22, 1, 0.36, 1),
-    -webkit-text-stroke-color 0.72s ease,
-    letter-spacing 0.78s cubic-bezier(0.16, 1, 0.3, 1),
-    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1);
-}
-.arc-morph-title.arc-morph-in {
-  color: var(--heading, #f8fafc) !important;
-  -webkit-text-stroke: 0px transparent !important;
-  letter-spacing: 0.02em !important;
-  transform: translate3d(0, 0, 0) skewX(0deg);
-}
-.arc-morph-title.arc-morph-in span {
-  color: var(--arc-red) !important;
-}
-body[data-theme="light"] .arc-morph-title {
-  -webkit-text-stroke: 1.5px rgba(9, 13, 22, 0.42);
-}
-body[data-theme="light"] .arc-morph-title.arc-morph-in {
-  color: #090d16 !important;
-  -webkit-text-stroke: 0px transparent !important;
-}
-
-/* ── 2. Manifesto Word-by-Word Scroll Opacity Scrub (ARC .manifesto) ── */
 .arc-manifesto-strip {
   position: relative;
-  padding: clamp(46px, 7vw, 88px) 5%;
-  background: #070a12;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.09);
-  overflow: hidden;
+  padding: clamp(44px, 6vw, 76px) 5%;
+  background: var(--ap-bg-alt, #f1f0ec);
+  border-bottom: 1px solid var(--ap-border, #e2e1dc);
 }
-body[data-theme="light"] .arc-manifesto-strip {
-  background: #f1f5f9;
-  border-bottom-color: rgba(15, 23, 42, 0.12);
+
+.arc-grid-lines {
+  display: none !important;
 }
+
 .arc-manifesto-inner {
-  max-width: 1020px;
-  margin: 0 auto;
-  text-align: center;
-  font-family: var(--arc-display);
-  font-style: italic;
-  font-weight: 800;
-  text-transform: uppercase;
-  font-size: clamp(26px, 4.1vw, 56px);
-  line-height: 1.1;
-  letter-spacing: 0.015em;
-  color: #f8fafc;
+  max-width: 920px;
+  margin: 0;
+  text-align: left;
+  font-family: var(--ap-font-sans, 'Plus Jakarta Sans', sans-serif);
+  font-style: normal;
+  font-weight: 700;
+  text-transform: none;
+  font-size: clamp(22px, 3vw, 34px);
+  line-height: 1.32;
+  letter-spacing: -0.02em;
+  color: var(--ap-ink, #111315);
 }
-body[data-theme="light"] .arc-manifesto-inner {
-  color: #090d16;
-}
+
 .arc-manifesto-kicker {
   display: inline-block;
-  margin-bottom: 14px;
-  font-family: var(--arc-tech);
+  margin-bottom: 12px;
+  font-family: var(--ap-font-mono, 'IBM Plex Mono', monospace);
   font-style: normal;
   font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.24em;
+  font-weight: 500;
+  letter-spacing: 0.12em;
   text-transform: uppercase;
-  color: #fb7185;
+  color: var(--ap-crimson, #b91c1c);
 }
-body[data-theme="light"] .arc-manifesto-kicker { color: #be123c; }
+
+.arc-manifesto-text em {
+  font-style: normal;
+  color: var(--ap-crimson, #b91c1c);
+}
+
+/* Keep words immediately legible — no dim 0.14 opacity scrubbing */
 .arc-mw {
-  display: inline-block;
-  opacity: 0.14;
-  transition: opacity 0.18s linear, transform 0.22s ease-out;
-  transform: translate3d(0, 6px, 0);
+  display: inline;
+  opacity: 1 !important;
+  transform: none !important;
   margin-right: 0.22em;
 }
 .arc-mw.arc-hl {
-  color: var(--arc-red);
-}
-.arc-mw.arc-lit {
-  opacity: 1;
-  transform: translate3d(0, 0, 0);
+  color: var(--ap-crimson, #b91c1c);
 }
 
-/* ── 3. Section Tags, Vertical Hairlines & Racing Theme ── */
-.section-tag {
-  font-family: var(--arc-tech) !important;
-  letter-spacing: 0.22em !important;
-  text-transform: uppercase !important;
-  border-radius: 2px !important;
-  border: 1px solid rgba(225, 29, 72, 0.45) !important;
-  background: rgba(225, 29, 72, 0.09) !important;
-  color: #fb7185 !important;
-  padding: 4px 12px !important;
-  font-size: 11px !important;
-  font-weight: 700 !important;
+/* Disable hollow-stroke morph titles & masked racing rise */
+.arc-morph-title {
+  color: var(--ap-ink, #111315) !important;
+  -webkit-text-stroke: 0 !important;
+  letter-spacing: -0.025em !important;
+  transform: none !important;
 }
-body[data-theme="light"] .section-tag {
-  color: #be123c !important;
-  background: rgba(225, 29, 72, 0.07) !important;
-  border-color: rgba(225, 29, 72, 0.35) !important;
+.arc-mask {
+  display: inline;
+  overflow: visible;
+  padding-right: 0;
 }
-
-body[data-theme="dark"] {
-  background: #05070c !important;
-}
-
-body[data-theme="dark"] #home {
-  background:
-    radial-gradient(ellipse 68% 50% at 75% 22%, rgba(225, 29, 72, 0.17), transparent 62%),
-    radial-gradient(ellipse 56% 44% at 18% 82%, rgba(56, 189, 248, 0.12), transparent 60%),
-    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px),
-    #05070c !important;
-  background-size: auto, auto, 56px 56px, 56px 56px, auto !important;
-}
-
-/* Subtle vertical grid hairlines behind manifesto & poster */
-.arc-grid-lines {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  opacity: 0.45;
-}
-.arc-grid-lines i {
-  border-right: 1px solid rgba(255, 255, 255, 0.05);
-  height: 0%;
-  transition: height 1.1s cubic-bezier(0.22, 1, 0.36, 1);
-}
-body[data-theme="light"] .arc-grid-lines i {
-  border-right-color: rgba(15, 23, 42, 0.06);
-}
-.arc-lines-in .arc-grid-lines i {
-  height: 100%;
-}
-
-/* Nav & Sharp Buttons (Zero heavy backdrop-filter = locked 120fps scroll!) */
-body[data-theme="dark"] nav {
-  background: rgba(5, 7, 12, 0.94) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-body[data-theme="dark"] .nav-links a {
-  font-family: var(--arc-tech) !important;
-  font-size: 11px !important;
-  letter-spacing: 0.09em !important;
-  border-radius: 2px !important;
-}
-body[data-theme="dark"] .nav-links a:hover,
-body[data-theme="dark"] .nav-links a.nav-active {
-  color: #f8fafc !important;
-  background: rgba(225, 29, 72, 0.22) !important;
-  box-shadow: inset 0 -2px 0 var(--arc-red);
-}
-
-.btn-primary,
-.hero .btn-red {
-  border-radius: 3px !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.12em !important;
-  font-family: var(--arc-tech) !important;
-  font-weight: 700 !important;
-  background: linear-gradient(135deg, #e11d48 0%, #be123c 100%) !important;
-  border: 1px solid rgba(255, 255, 255, 0.16) !important;
-  box-shadow: 0 10px 26px rgba(225, 29, 72, 0.30) !important;
-  will-change: transform;
-}
-.btn-primary:hover,
-.hero .btn-red:hover {
-  box-shadow: 0 14px 32px rgba(225, 29, 72, 0.48) !important;
-}
-.btn-outline,
-.btn-secondary,
-.btn-rma-hero {
-  border-radius: 3px !important;
-  text-transform: uppercase !important;
-  letter-spacing: 0.1em !important;
-  font-family: var(--arc-tech) !important;
-  font-weight: 700 !important;
-  will-change: transform;
-}
-
-/* Telemetry Stats Bar */
-body[data-theme="dark"] #stats-bar {
-  background: #060911 !important;
-  border-top: 1px solid rgba(225, 29, 72, 0.48) !important;
-  border-bottom: 1px solid rgba(255, 255, 255, 0.10) !important;
-}
-#stats-bar .sb-num {
-  font-family: var(--arc-display) !important;
-  font-style: italic !important;
-  font-weight: 800 !important;
-  font-variant-numeric: tabular-nums !important;
-  letter-spacing: 0.03em !important;
-}
-
-/* Cards with Hairline Border + Hollow Stroke Numerals (ARC .pc .n) */
-body[data-theme="dark"] .service-card,
-body[data-theme="dark"] .about-card,
-body[data-theme="dark"] .vm-card,
-body[data-theme="dark"] .cert-card,
-body[data-theme="dark"] .testi-card,
-body[data-theme="dark"] .client-card,
-body[data-theme="dark"] .offer-card {
-  border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.11) !important;
-  background: linear-gradient(180deg, rgba(13, 18, 30, 0.94) 0%, rgba(7, 10, 18, 0.96) 100%) !important;
-  position: relative;
-  overflow: hidden;
-}
-body[data-theme="dark"] .service-card::before,
-body[data-theme="dark"] .vm-card::before {
-  content: '';
-  position: absolute;
-  top: 0; left: 0; right: 0;
-  height: 2px;
-  background: linear-gradient(90deg, var(--arc-red), transparent 65%);
-  opacity: 0.45;
-  transition: opacity .22s ease;
-}
-body[data-theme="dark"] .service-card:hover::before,
-body[data-theme="dark"] .vm-card:hover::before { opacity: 1; }
-
-.services-grid { counter-reset: arc-svc; }
-.services-grid .service-card { counter-increment: arc-svc; }
-.services-grid .service-card::after {
-  content: '0' counter(arc-svc) !important;
-  position: absolute !important;
-  inset: auto !important;
-  top: 6px !important;
-  right: 11px !important;
-  font-family: var(--arc-display) !important;
-  font-style: italic !important;
-  font-size: 36px !important;
-  font-weight: 800 !important;
-  line-height: 1 !important;
-  background: none !important;
+.arc-mask-inner {
+  display: inline;
+  transform: none !important;
   opacity: 1 !important;
-  color: transparent !important;
-  -webkit-text-stroke: 1.25px rgba(225, 29, 72, 0.42) !important;
-  pointer-events: none !important;
-  transition: color 0.3s ease, -webkit-text-stroke-color 0.3s ease, transform 0.3s ease !important;
-}
-body[data-theme="light"] .services-grid .service-card::after {
-  -webkit-text-stroke: 1.25px rgba(190, 18, 60, 0.38) !important;
-}
-.services-grid .service-card:hover::after {
-  color: rgba(225, 29, 72, 0.92) !important;
-  -webkit-text-stroke-color: transparent !important;
-  transform: translate3d(-4px, 2px, 0) scale(1.06) !important;
-}
-.services-grid .service-card:nth-child(n+10)::after {
-  content: counter(arc-svc) !important;
 }
 
-/* Velocity-Reactive Marquee Strip (ARC .marquee / "SMOKE ON") */
-#ap-marquee-strip {
-  background: linear-gradient(90deg, #0b0d14, #14080c, #0b0d14) !important;
-  border-top: 1px solid rgba(225, 29, 72, 0.52) !important;
-  border-bottom: 1px solid rgba(56, 189, 248, 0.25) !important;
-  overflow: hidden !important;
-}
-#ap-marquee-strip.arc-vel-on .ap-marquee-track {
-  animation: none !important;
-  will-change: transform;
-}
-#ap-marquee-strip .ap-mq-item {
-  font-family: var(--arc-tech) !important;
-  font-style: italic !important;
-  letter-spacing: 0.08em !important;
-  text-transform: uppercase !important;
-}
-
-/* ── 4. Giant Staggered Outlined Display Poster Before Footer (ARC #ftBig) ── */
-.arc-poster-band {
-  position: relative;
-  padding: clamp(34px, 6vw, 72px) 3% clamp(26px, 5vw, 56px);
-  background: #04060b;
-  border-top: 1px solid rgba(225, 29, 72, 0.35);
-  overflow: hidden;
-  text-align: center;
-}
-body[data-theme="light"] .arc-poster-band {
-  background: #e2e8f0;
-  border-top-color: rgba(225, 29, 72, 0.4);
-}
-.arc-poster-sub {
-  font-family: var(--arc-tech);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.28em;
-  text-transform: uppercase;
-  color: rgba(248, 250, 252, 0.56);
-  margin-bottom: 12px;
-}
-body[data-theme="light"] .arc-poster-sub { color: rgba(15, 23, 42, 0.6); }
-.arc-poster-word {
-  display: flex;
-  justify-content: center;
-  flex-wrap: nowrap;
-  gap: 0.02em;
-  font-family: var(--arc-display);
-  font-style: italic;
-  font-weight: 900;
-  font-size: clamp(38px, 11vw, 152px);
-  line-height: 0.9;
-  letter-spacing: -0.01em;
-  text-transform: uppercase;
-  white-space: nowrap;
-  user-select: none;
-}
-.arc-poster-ch {
-  display: inline-block;
-  overflow: hidden;
-  padding: 0 0.03em;
-}
-.arc-poster-ch b {
-  display: inline-block;
-  font-weight: 900;
-  color: transparent;
-  -webkit-text-stroke: 1.5px rgba(255, 255, 255, 0.34);
-  transform: translate3d(0, 108%, 0);
-  transition:
-    transform 0.78s cubic-bezier(0.16, 1, 0.3, 1),
-    color 0.55s ease,
-    -webkit-text-stroke-color 0.55s ease;
-  transition-delay: var(--arc-cd, 0ms);
-}
-body[data-theme="light"] .arc-poster-ch b {
-  -webkit-text-stroke: 1.5px rgba(9, 13, 22, 0.32);
-}
-.arc-poster-band.arc-poster-in .arc-poster-ch b {
-  transform: translate3d(0, 0, 0);
-}
-.arc-poster-band.arc-poster-fill .arc-poster-ch b {
-  color: #f8fafc;
-  -webkit-text-stroke-color: transparent;
-}
-.arc-poster-band.arc-poster-fill .arc-poster-ch.arc-ch-red b {
-  color: var(--arc-red);
-}
-body[data-theme="light"] .arc-poster-band.arc-poster-fill .arc-poster-ch b {
-  color: #090d16;
-}
-body[data-theme="light"] .arc-poster-band.arc-poster-fill .arc-poster-ch.arc-ch-red b {
-  color: var(--arc-red);
-}
-
-/* Brand logos & editorial spacing */
-body[data-theme="dark"] .brand-card {
-  border-radius: 4px !important;
-  border: 1px solid rgba(255, 255, 255, 0.10) !important;
-}
+/* Generous editorial vertical rhythm on desktop */
 @media (min-width: 1024px) {
-  #about, #services, #founder, #brands, #vision, #testimonials, #clients, #contact {
-    padding-top: 76px;
-    padding-bottom: 76px;
+  #about,
+  #why-ap,
+  #services,
+  #founder,
+  #brands,
+  #vision,
+  #testimonials,
+  #clients,
+  #certifications,
+  #faq,
+  #location,
+  #contact {
+    padding-top: 84px;
+    padding-bottom: 84px;
   }
 }
 
-/* Desktop Corner Telemetry Chip (positioned beside scroll-to-top button — zero overlap!) */
+/* Completely suppress legacy racing poster & corner HUD chip */
+.arc-poster-band,
+#arcPosterBand,
 #arcTelemetryChip {
-  display: none;
-  position: fixed;
-  left: 72px;
-  bottom: 20px;
-  z-index: 860;
-  pointer-events: none;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 13px;
-  border-radius: 3px;
-  background: rgba(5, 7, 12, 0.94);
-  border: 1px solid rgba(225, 29, 72, 0.36);
-  backdrop-filter: none;
-  color: #e2e8f0;
-  font-family: var(--arc-tech);
-  font-size: 10.5px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  font-variant-numeric: tabular-nums;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
-}
-body[data-theme="light"] #arcTelemetryChip {
-  background: rgba(255, 255, 255, 0.94);
-  color: #0f172a;
-  border-color: rgba(225, 29, 72, 0.3);
-}
-#arcTelemetryChip .arc-tc-dot {
-  width: 6px; height: 6px; border-radius: 50%; background: var(--arc-red);
-  box-shadow: 0 0 8px var(--arc-red);
-}
-#arcTelemetryChip b { color: var(--arc-cyan); font-weight: 700; }
-body[data-theme="light"] #arcTelemetryChip b { color: #0284c7; }
-@media (min-width: 1080px) {
-  body.arc-has-telemetry #arcTelemetryChip { display: inline-flex; }
-}
-
-/* Reduced Motion Safety */
-@media (prefers-reduced-motion: reduce) {
-  .arc-mask-inner,
-  .arc-morph-title,
-  .arc-mw,
-  .arc-poster-ch b,
-  .arc-grid-lines i {
-    opacity: 1 !important;
-    transform: none !important;
-    transition: none !important;
-    height: auto !important;
-  }
-  .arc-morph-title { color: var(--heading, #f8fafc) !important; -webkit-text-stroke: 0 !important; letter-spacing: 0.02em !important; }
-  .arc-poster-ch b { color: var(--heading, #f8fafc) !important; -webkit-text-stroke: 0 !important; }
-  #arcTelemetryChip { display: none !important; }
-}
-
-@media (max-width: 640px) {
-  .section-title { font-size: 30px !important; line-height: 1.08 !important; }
-  .arc-manifesto-inner { font-size: 24px !important; }
-  .services-grid .service-card::after { font-size: 24px !important; top: 5px !important; right: 7px !important; }
-  .arc-poster-word { font-size: clamp(30px, 9.8vw, 56px); }
+  display: none !important;
 }

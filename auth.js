@@ -1792,7 +1792,7 @@
         btn.classList.add('logged-in');
         btn.dataset.apLogged = '1';
       } else {
-        btn.textContent = '🔐 Login';
+        btn.textContent = 'Sign In';
         btn.title = 'Login or Sign Up';
         btn.dataset.apLogged = '0';
       }
