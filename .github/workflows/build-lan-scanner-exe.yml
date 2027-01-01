@@ -52,11 +52,21 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Build native desktop app (${{ matrix.name }})
-        run: ${{ matrix.cmd }}
+        shell: bash
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: ${{ secrets.WIN_CSC_LINK != '' && 'true' || 'false' }}
-          CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
-          CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+          HAS_WIN_CERT: ${{ secrets.WIN_CSC_LINK != '' }}
+          RAW_WIN_CSC_LINK: ${{ secrets.WIN_CSC_LINK }}
+          RAW_WIN_CSC_KEY_PASSWORD: ${{ secrets.WIN_CSC_KEY_PASSWORD }}
+        run: |
+          if [ "${{ matrix.os }}" = "windows-latest" ] && [ "$HAS_WIN_CERT" = "true" ]; then
+            export CSC_IDENTITY_AUTO_DISCOVERY=true
+            export CSC_LINK="$RAW_WIN_CSC_LINK"
+            export CSC_KEY_PASSWORD="$RAW_WIN_CSC_KEY_PASSWORD"
+          else
+            export CSC_IDENTITY_AUTO_DISCOVERY=false
+            unset CSC_LINK CSC_KEY_PASSWORD
+          fi
+          ${{ matrix.cmd }}
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
