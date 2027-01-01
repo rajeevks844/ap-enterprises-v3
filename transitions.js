@@ -248,6 +248,26 @@
     mm.prepend(closeBtn);
     mm.prepend(head);
 
+    // Dark / Light mode toggle inside the mobile side navbar
+    const themeBtn = document.createElement('button');
+    themeBtn.type = 'button';
+    themeBtn.className = 'ap-drawer-theme-btn';
+    const syncThemeLabel = () => {
+      const dark = document.body.getAttribute('data-theme') === 'dark';
+      themeBtn.innerHTML = `<span>${dark ? '🌙 Dark Mode' : '☀️ Light Mode'}</span><span style="opacity:.75;font-size:11.5px">${dark ? 'Switch to Light' : 'Switch to Dark'}</span>`;
+    };
+    themeBtn.addEventListener('click', () => {
+      const next = document.body.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+      document.body.setAttribute('data-theme', next);
+      try { localStorage.setItem('ap_theme', next); } catch {}
+      const topToggle = document.getElementById('themeToggle');
+      if (topToggle && topToggle.textContent.trim().length <= 2) topToggle.textContent = next === 'dark' ? '☀️' : '🌙';
+      else if (topToggle) topToggle.textContent = next === 'dark' ? '☀️ Light' : '🌙 Dark';
+      syncThemeLabel();
+    });
+    mm.appendChild(themeBtn);
+    syncThemeLabel();
+
     const closeDrawer = () => {
       mm.classList.remove('open');
       const hb = document.querySelector('.hamburger');
@@ -262,6 +282,7 @@
       const isOpen = mm.classList.contains('open');
       overlay.classList.toggle('is-open', isOpen);
       document.body.classList.toggle('ap-drawer-open', isOpen);
+      if (isOpen) syncThemeLabel();
     };
 
     overlay.addEventListener('click', closeDrawer);
@@ -277,6 +298,78 @@
       new MutationObserver(sync).observe(mm, { attributes: true, attributeFilter: ['class'] });
     }
     sync();
+  }
+
+  /* ── Active Page Highlight (desktop & mobile drawer) ── */
+  function highlightActiveNav() {
+    const curPath = (location.pathname.split('/').pop() || 'index.html').toLowerCase();
+    const curHash = location.hash.toLowerCase();
+    document.querySelectorAll('.nav-links a[href], .mobile-menu a[href]').forEach((a) => {
+      const href = a.getAttribute('href') || '';
+      if (!href || href.startsWith('http') || href.startsWith('tel:') || href.startsWith('mailto:')) return;
+      try {
+        const u = new URL(href, location.href);
+        const linkPath = (u.pathname.split('/').pop() || 'index.html').toLowerCase();
+        const linkHash = u.hash.toLowerCase();
+        const isCurrent = linkPath === curPath && (!linkHash || linkHash === curHash || (curPath === 'index.html' && !curHash && linkHash === '#home'));
+        if (isCurrent) {
+          a.classList.add('nav-active');
+          a.setAttribute('aria-current', 'page');
+        } else if (linkPath !== curPath) {
+          a.classList.remove('nav-active');
+          a.removeAttribute('aria-current');
+        }
+      } catch {}
+    });
+  }
+  window.addEventListener('hashchange', highlightActiveNav);
+
+  /* ── Cookie Consent Banner (honest, transparent, user-controlled) ── */
+  function initCookieConsent() {
+    const KEY = 'ap_cookie_consent_v1';
+    try { if (localStorage.getItem(KEY)) return; } catch {}
+    if (document.getElementById('apCookieBanner')) return;
+
+    const banner = document.createElement('div');
+    banner.id = 'apCookieBanner';
+    banner.className = 'ap-cookie-banner';
+    banner.setAttribute('role', 'dialog');
+    banner.setAttribute('aria-label', 'Cookie preferences');
+    banner.innerHTML = `
+      <div><strong>Cookie Preferences</strong> — We use cookies to keep login sessions working, remember your theme/settings, and improve site performance. Choose what you allow below.</div>
+      <div class="ap-cookie-prefs" id="apCookiePrefs">
+        <label><input type="checkbox" checked disabled> Essential cookies (login, security, CSRF) — always required</label>
+        <label><input type="checkbox" id="apCkPref" checked> Preferences (dark/light mode, saved filters)</label>
+        <label><input type="checkbox" id="apCkAna" checked> Analytics (anonymous page usage counts)</label>
+      </div>
+      <div class="ap-cookie-actions">
+        <button type="button" class="ap-cookie-btn primary" id="apCkAcceptAll">Accept All</button>
+        <button type="button" class="ap-cookie-btn" id="apCkEssential">Essential Only</button>
+        <button type="button" class="ap-cookie-btn" id="apCkToggle">Customize</button>
+        <button type="button" class="ap-cookie-btn" id="apCkSave" style="display:none">Save Choice</button>
+      </div>
+    `;
+    document.body.appendChild(banner);
+    requestAnimationFrame(() => banner.classList.add('is-open'));
+
+    const save = (prefs, ana) => {
+      const payload = { essential: true, preferences: Boolean(prefs), analytics: Boolean(ana), at: new Date().toISOString() };
+      try { localStorage.setItem(KEY, JSON.stringify(payload)); } catch {}
+      try { document.cookie = `ap_cookie_consent=${encodeURIComponent(JSON.stringify({ p: payload.preferences ? 1 : 0, a: payload.analytics ? 1 : 0 }))}; Max-Age=31536000; Path=/; SameSite=Lax`; } catch {}
+      window.APCookieConsent = payload;
+      banner.classList.remove('is-open');
+      setTimeout(() => banner.remove(), 320);
+    };
+
+    banner.querySelector('#apCkAcceptAll').onclick = () => save(true, true);
+    banner.querySelector('#apCkEssential').onclick = () => save(false, false);
+    banner.querySelector('#apCkToggle').onclick = () => {
+      banner.querySelector('#apCookiePrefs').classList.toggle('is-open');
+      banner.querySelector('#apCkSave').style.display = 'inline-block';
+    };
+    banner.querySelector('#apCkSave').onclick = () => {
+      save(banner.querySelector('#apCkPref').checked, banner.querySelector('#apCkAna').checked);
+    };
   }
 
   /* ── 11. BOUNCING LOADING LOOPS — Grids, busy buttons & scanner ── */
@@ -339,6 +432,8 @@
 
   function init() {
     initMobileSideDrawer();
+    highlightActiveNav();
+    initCookieConsent();
     injectSkeletons();
     initBounceLoaders();
     bindGrowingCards();
@@ -353,5 +448,5 @@
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();
 
-  window.APTransitions = { refresh: () => { initMobileSideDrawer(); initBounceLoaders(); bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
+  window.APTransitions = { refresh: () => { initMobileSideDrawer(); highlightActiveNav(); initBounceLoaders(); bindGrowingCards(); initTabGlide(); bindFormFeedback(); } };
 })();

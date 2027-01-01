@@ -340,17 +340,17 @@ body.ap-drawer-open {
     display: flex !important;
     top: 0 !important;
     bottom: 0 !important;
-    left: 0 !important;
-    right: auto !important;
-    width: min(296px, 84vw) !important;
+    right: 0 !important;
+    left: auto !important;
+    width: min(300px, 84vw) !important;
     max-height: 100vh !important;
     height: 100dvh !important;
-    padding: 76px 14px 28px !important;
+    padding: 72px 14px 28px !important;
     z-index: 999 !important;
     border-top: none !important;
-    border-right: 1px solid rgba(56, 189, 248, 0.22) !important;
-    box-shadow: 12px 0 40px rgba(0, 0, 0, 0.45) !important;
-    transform: translate3d(-105%, 0, 0);
+    border-left: 1px solid rgba(56, 189, 248, 0.22) !important;
+    box-shadow: -12px 0 40px rgba(0, 0, 0, 0.45) !important;
+    transform: translate3d(105%, 0, 0);
     opacity: 0;
     pointer-events: none;
     transition: transform 320ms cubic-bezier(0.22, 1, 0.36, 1), opacity 260ms ease-out;
@@ -363,12 +363,12 @@ body.ap-drawer-open {
   }
   .ap-drawer-close {
     position: absolute;
-    top: 16px;
+    top: 15px;
     right: 14px;
     width: 34px;
     height: 34px;
     border-radius: 50%;
-    border: 1px solid rgba(255, 255, 255, 0.2);
+    border: 1px solid rgba(255, 255, 255, 0.24);
     background: rgba(255, 255, 255, 0.08);
     color: #fff;
     font-size: 20px;
@@ -379,13 +379,123 @@ body.ap-drawer-open {
   }
   .ap-drawer-head {
     position: absolute;
-    top: 18px;
+    top: 20px;
     left: 16px;
-    font-size: 13px;
+    font-size: 12.5px;
     font-weight: 800;
-    letter-spacing: 0.6px;
+    letter-spacing: 0.7px;
     text-transform: uppercase;
     color: rgba(255, 255, 255, 0.72);
+  }
+}
+
+/* Current page / active nav highlight */
+.mobile-menu a.nav-active,
+.mobile-menu a[aria-current="page"] {
+  background: rgba(200, 50, 40, 0.26) !important;
+  border-left: 3px solid var(--red, #c83228) !important;
+  color: #fff !important;
+}
+.nav-links a[aria-current="page"] {
+  background: rgba(200, 50, 40, 0.24) !important;
+  color: #fff !important;
+}
+
+/* In-drawer Dark / Light Mode toggle */
+.ap-drawer-theme-btn {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  margin-top: 8px;
+  padding: 11px 14px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.ap-drawer-theme-btn:hover {
+  background: rgba(56, 189, 248, 0.16);
+  border-color: rgba(56, 189, 248, 0.4);
+}
+
+/* Cookie Consent Banner */
+.ap-cookie-banner {
+  position: fixed;
+  left: 14px;
+  right: 14px;
+  bottom: 14px;
+  max-width: 560px;
+  z-index: 4400;
+  padding: 14px 16px;
+  border-radius: 14px;
+  background: rgba(11, 18, 32, 0.96);
+  color: #f1f5f9;
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  display: grid;
+  gap: 10px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  transform: translate3d(0, 16px, 0);
+  opacity: 0;
+  transition: transform 300ms ease-out, opacity 260ms ease-out;
+}
+.ap-cookie-banner.is-open {
+  transform: translate3d(0, 0, 0);
+  opacity: 1;
+}
+body[data-theme="light"] .ap-cookie-banner {
+  background: rgba(255, 255, 255, 0.98);
+  color: #0f172a;
+  border-color: rgba(15, 23, 42, 0.16);
+}
+.ap-cookie-actions {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ap-cookie-btn {
+  padding: 7px 13px;
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: transparent;
+  color: inherit;
+}
+.ap-cookie-btn.primary {
+  background: #c83228;
+  border-color: #c83228;
+  color: #fff;
+}
+.ap-cookie-prefs {
+  display: none;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(148, 163, 184, 0.2);
+}
+.ap-cookie-prefs.is-open {
+  display: grid;
+}
+.ap-cookie-prefs label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+@media (max-width: 768px) {
+  .ap-cookie-banner {
+    bottom: 72px;
   }
 }
 
