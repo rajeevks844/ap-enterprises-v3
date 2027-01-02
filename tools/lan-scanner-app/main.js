@@ -756,24 +756,24 @@ ipcMain.handle('tool:add-subnet-alias', async (_ev, opts = {}) => {
 });
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.10';
-  const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
+  const currentVersion = app.getVersion() || '3.5.11';
+  const releasePage = 'https://apenterprises.store/ip-tool-mobile.html';
   let latestVersion = '', source = '', picked = null;
   try {
     const raw = await httpsGetText('https://api.github.com/repos/rajeevks844/ap-enterprises-v3/releases/tags/ap-ip-tool-latest', 8000);
     const j = JSON.parse(raw);
     const m = String(j.name || '').match(/v?(\d+\.\d+\.\d+)/);
-    if (m) { latestVersion = m[1]; source = 'github-release'; }
+    if (m) { latestVersion = m[1]; source = 'official'; }
     picked = pickBestAsset(j.assets || []);
   } catch {}
   if (!latestVersion) {
     try {
       const pkgText = await httpsGetText('https://raw.githubusercontent.com/rajeevks844/ap-enterprises-v3/main/tools/lan-scanner-app/package.json', 8000);
       const pkg = JSON.parse(pkgText);
-      if (pkg.version) { latestVersion = pkg.version; source = 'github-raw'; }
+      if (pkg.version) { latestVersion = pkg.version; source = 'official'; }
     } catch {}
   }
-  if (!latestVersion) return { ok: false, currentVersion, error: 'Could not reach GitHub — check internet connection.' };
+  if (!latestVersion) return { ok: false, currentVersion, error: 'Could not check for updates — please check your internet connection.' };
   return {
     ok: true, source, currentVersion, latestVersion,
     updateAvailable: cmpVer(latestVersion, currentVersion) > 0,
