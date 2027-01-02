@@ -108,7 +108,7 @@
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
       <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span></h1>
-      <span id="hostMeta">v3.5.4 • PTZ &amp; Camera Settings • Wi-Fi QR Pair • RTSP/RTSPS (TLS 322) • Local Background NVR</span>
+      <span id="hostMeta">v3.5.5 • Wi-Fi/LAN Pair &amp; Scan • PTZ &amp; Camera Settings • RTSP/RTSPS (TLS 322) • Local Background NVR</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -299,23 +299,62 @@
     </details>
   </section>
 
-  <!-- TAB 2B: OFFLINE WI-FI CAMERA QR PAIRING -->
+  <!-- TAB 2B: OFFLINE WI-FI & LAN CAMERA PAIRING + NEARBY SCAN -->
   <section class="pane" id="pWifiQr">
-    <div class="card" style="max-width:640px">
-      <strong>📷 Wi-Fi Camera QR Code Pairing (100% Offline)</strong>
-      <div class="muted" style="margin:6px 0 12px">Generate a standard Wi-Fi pairing QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of any Wi-Fi camera lens. Once the camera chimes/speaks "Connected to Wi-Fi", click <b>I Heard It → Scan Network</b>.</div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px">
-        <label class="muted">Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
-        <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
-        <label class="muted">Security Type<br><select id="wqEnc" style="width:100%"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></label>
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+          <strong>📷 Camera Pair (Wi-Fi QR or LAN)</strong>
+          <div style="display:flex;gap:6px">
+            <button id="pairModeWifiBtn" class="btn-b" onclick="setPairMode('wifi')">📶 Wi-Fi QR</button>
+            <button id="pairModeLanBtn" onclick="setPairMode('lan')">🔌 LAN Direct</button>
+          </div>
+        </div>
+
+        <div id="pairWifiWrap">
+          <div class="muted" style="margin:0 0 10px">Generate an offline Wi-Fi QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of the camera lens. Once it chimes "Connected to Wi-Fi", click <b>I Heard It → Scan LAN</b>.</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px">
+            <label class="muted">Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
+            <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
+            <label class="muted">Security Type<br><select id="wqEnc" style="width:100%"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+            <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show Password</label>
+            <button class="btn-b" onclick="genWifiQr()">📷 Generate Wi-Fi QR</button>
+            <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It → Scan LAN</button>
+          </div>
+          <div id="wqBox" style="display:none;background:#fff;padding:16px;border-radius:14px;width:fit-content;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
+          <div id="wqMsg" class="muted" style="margin-top:8px;text-align:center"></div>
+        </div>
+
+        <div id="pairLanWrap" style="display:none">
+          <div class="muted" style="margin:0 0 10px">Connect the camera directly to your router/switch or PC with an Ethernet (LAN) cable. Even without changing your PC's IP, AP Enterprises broadcasts SADP / DHIP / ONVIF discovery across all LAN interfaces.</div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn-g" onclick="scanNearbyLan()">🔌 Scan Nearby LAN / Cameras Now</button>
+            <button onclick="switchTab('scan')">📡 Open Full Scanner</button>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
-        <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show Password</label>
-        <button class="btn-b" onclick="genWifiQr()">📷 Generate Wi-Fi QR Code</button>
-        <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It (Connected) → Scan Network</button>
+
+      <div style="display:flex;flex-direction:column;gap:14px">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <strong>📶 Nearby Wi-Fi Networks</strong>
+            <button class="btn-b" id="btnScanWifi" onclick="scanNearbyWifi()">🔄 Scan Nearby Wi-Fi</button>
+          </div>
+          <div id="wifiListMsg" class="muted" style="margin-bottom:8px">Click Scan Nearby Wi-Fi to detect routers and click one to auto-fill SSID &amp; security.</div>
+          <div id="wifiListBox" style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        </div>
+
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+            <strong>🔌 Nearby LAN / Discovered Cameras</strong>
+            <button class="btn-g" id="btnScanLanPair" onclick="scanNearbyLan()">🔄 Scan Nearby LAN</button>
+          </div>
+          <div id="lanPairMsg" class="muted" style="margin-bottom:8px">Scan to find wired &amp; freshly paired Wi-Fi cameras on your network.</div>
+          <div id="lanPairBox" style="max-height:220px;overflow:auto;display:flex;flex-direction:column;gap:6px"></div>
+        </div>
       </div>
-      <div id="wqBox" style="display:none;background:#fff;padding:18px;border-radius:14px;width:fit-content;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
-      <div id="wqMsg" class="muted" style="margin-top:10px;text-align:center"></div>
     </div>
   </section>
 
@@ -478,8 +517,63 @@ function genWifiQr(){
   }
 }
 function heardWifiCam(){
-  switchTab('scan');
-  runScan('all');
+  setPairMode('lan');
+  scanNearbyLan();
+}
+function setPairMode(mode){
+  const isWifi = mode !== 'lan';
+  pairWifiWrap.style.display = isWifi ? 'block' : 'none';
+  pairLanWrap.style.display = isWifi ? 'none' : 'block';
+  pairModeWifiBtn.className = isWifi ? 'btn-b' : '';
+  pairModeLanBtn.className = isWifi ? '' : 'btn-b';
+}
+async function scanNearbyWifi(){
+  btnScanWifi.disabled = true;
+  wifiListMsg.textContent = '⏳ Scanning nearby Wi-Fi networks…';
+  wifiListBox.innerHTML = '';
+  try {
+    const r = await window.APTool.scanWifi();
+    const nets = r?.networks || [];
+    if (!nets.length) {
+      wifiListMsg.textContent = 'ℹ️ No Wi-Fi networks detected (ensure Wi-Fi adapter is enabled). You can still type SSID manually.';
+    } else {
+      wifiListMsg.textContent = `✅ Found ${nets.length} nearby Wi-Fi network(s). Click one to select it for the QR code.`;
+      wifiListBox.innerHTML = nets.map((n) => `
+        <button type="button" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#f1f5f9;cursor:pointer;text-align:left"
+          onclick="wqSsid.value=${JSON.stringify(n.ssid)};wqEnc.value=${JSON.stringify(n.enc||'WPA')};setPairMode('wifi');wqMsg.textContent='Selected '+${JSON.stringify(n.ssid)}+' — enter password & click Generate Wi-Fi QR.'">
+          <span><strong>📶 ${esc(n.ssid)}</strong> <small class="muted">(${esc(n.security||'WPA')})</small></span>
+          <span class="badge">${n.signal||0}%</span>
+        </button>`).join('');
+    }
+  } catch (e) {
+    wifiListMsg.textContent = '⚠️ Wi-Fi scan failed: ' + (e.message || e);
+  }
+  btnScanWifi.disabled = false;
+}
+async function scanNearbyLan(){
+  btnScanLanPair.disabled = true;
+  lanPairMsg.textContent = '⏳ Scanning LAN across all interfaces & IP series…';
+  lanPairBox.innerHTML = '';
+  try {
+    const r = await window.APTool.scan({ mode: 'all', allSeries: true });
+    const devs = (r?.devices || []).slice().sort((a, b) => (isCctv(b)?1:0) - (isCctv(a)?1:0));
+    allDevs = r?.devices || allDevs;
+    if (!devs.length) {
+      lanPairMsg.textContent = 'ℹ️ No LAN devices found yet. Check cable / Wi-Fi connection and retry.';
+    } else {
+      const camCount = devs.filter(isCctv).length;
+      lanPairMsg.textContent = `✅ Found ${devs.length} device(s) (${camCount} camera/NVR/DVR). Click any device to open in Live / PTZ.`;
+      lanPairBox.innerHTML = devs.map((d) => `
+        <button type="button" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid ${isCctv(d)?'#0284c7':'#334155'};background:#1e293b;color:#f1f5f9;cursor:pointer;text-align:left"
+          onclick="ovIp.value=${JSON.stringify(d.ip)};if(typeof refreshAutoRtsp==='function')refreshAutoRtsp();switchTab('onvif');">
+          <span><strong>${icon(d)} ${esc(d.ip)}</strong> <small class="muted">${esc(d.vendor||d.deviceType||'Device')}</small></span>
+          <span class="badge ${isCctv(d)?'c':''}">${isCctv(d)?'Open Live/PTZ':'Open'}</span>
+        </button>`).join('');
+    }
+  } catch (e) {
+    lanPairMsg.textContent = '⚠️ LAN scan failed: ' + (e.message || e);
+  }
+  btnScanLanPair.disabled = false;
 }
 document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x===b));renderScan();});

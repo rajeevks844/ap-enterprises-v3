@@ -41,5 +41,6 @@ contextBridge.exposeInMainWorld('APTool', {
     ipcRenderer.on('tool:update-progress', fn);
     return () => ipcRenderer.removeListener('tool:update-progress', fn);
   },
+  scanWifi: () => ipcRenderer.invoke('tool:scan-wifi'),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });

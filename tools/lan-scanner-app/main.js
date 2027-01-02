@@ -498,8 +498,82 @@ function pickBestAsset(assets = []) {
   return names.find((a) => /\.AppImage$/i.test(a.name)) || names.find((a) => /\.deb$/i.test(a.name));
 }
 
+function mapWifiEnc(sec) {
+  const s = String(sec || '').toUpperCase();
+  if (!s || s.includes('OPEN') || s === '--') return 'nopass';
+  if (s.includes('WEP')) return 'WEP';
+  return 'WPA';
+}
+
+ipcMain.handle('tool:scan-wifi', async () => {
+  const run = (cmd, args, timeout = 8000) => new Promise((resolve) => {
+    try {
+      const p = spawn(cmd, args, { windowsHide: true });
+      let out = '';
+      const timer = setTimeout(() => { try { p.kill(); } catch {} resolve(''); }, timeout);
+      p.stdout.on('data', (d) => { out += d.toString('utf8'); });
+      p.on('error', () => { clearTimeout(timer); resolve(''); });
+      p.on('close', () => { clearTimeout(timer); resolve(out); });
+    } catch { resolve(''); }
+  });
+  const map = new Map();
+  if (process.platform === 'win32') {
+    const txt = await run('netsh', ['wlan', 'show', 'networks', 'mode=bssid'], 10000);
+    let cur = null;
+    for (const line of txt.split(/\r?\n/)) {
+      const sm = line.match(/^\s*SSID\s+\d+\s*:\s*(.*)$/i);
+      if (sm) {
+        const ssid = sm[1].trim();
+        cur = ssid ? { ssid, signal: 0, security: 'WPA2' } : null;
+        if (cur && !map.has(ssid)) map.set(ssid, cur);
+        continue;
+      }
+      if (!cur) continue;
+      const am = line.match(/^\s*Authentication\s*:\s*(.*)$/i);
+      if (am) cur.security = am[1].trim();
+      const sgm = line.match(/^\s*Signal\s*:\s*(\d+)%/i);
+      if (sgm) {
+        const sig = parseInt(sgm[1], 10) || 0;
+        const prev = map.get(cur.ssid);
+        if (prev && sig > prev.signal) prev.signal = sig;
+      }
+    }
+  } else if (process.platform === 'linux') {
+    let txt = await run('nmcli', ['-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list', '--rescan', 'yes'], 10000);
+    if (!txt.trim()) txt = await run('nmcli', ['-t', '-f', 'SSID,SIGNAL,SECURITY', 'dev', 'wifi', 'list'], 6000);
+    for (const line of txt.split(/\r?\n/)) {
+      if (!line.trim()) continue;
+      const parts = line.split(':');
+      const ssid = (parts[0] || '').trim();
+      if (!ssid) continue;
+      const signal = parseInt(parts[1] || '0', 10) || 0;
+      const security = (parts.slice(2).join(':') || 'Open').trim() || 'Open';
+      const prev = map.get(ssid);
+      if (!prev || signal > prev.signal) map.set(ssid, { ssid, signal, security });
+    }
+  } else if (process.platform === 'darwin') {
+    const txt = await run('system_profiler', ['SPAirPortDataType'], 10000);
+    const otherIdx = txt.indexOf('Other Local Wi-Fi Networks:');
+    if (otherIdx >= 0) {
+      const sub = txt.slice(otherIdx);
+      let cur = null;
+      for (const line of sub.split(/\r?\n/)) {
+        const sm = line.match(/^\s{12}([^:]+):$/);
+        if (sm) { cur = { ssid: sm[1].trim(), signal: 50, security: 'WPA2' }; if (cur.ssid) map.set(cur.ssid, cur); continue; }
+        if (!cur) continue;
+        const am = line.match(/Security:\s*(.+)$/i);
+        if (am) cur.security = am[1].trim();
+      }
+    }
+  }
+  const networks = [...map.values()]
+    .map((n) => ({ ...n, enc: mapWifiEnc(n.security) }))
+    .sort((a, b) => (b.signal || 0) - (a.signal || 0));
+  return { ok: true, platform: process.platform, networks };
+});
+
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.4';
+  const currentVersion = app.getVersion() || '3.5.5';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
@@ -539,13 +613,13 @@ ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
   try {
     await downloadFileWithRedirect(url, dest, 6, sendProgress);
     if (process.platform === 'linux' && /\.deb$/i.test(dest)) {
-      spawn('pkexec', ['dpkg', '-i', dest], { detached: true, stdio: 'ignore' }).unref();
-      return { ok: true, path: dest, autoInstall: 'dpkg', message: 'Ubuntu installer launched — enter your password to finish upgrading in-place!' };
+      spawn('pkexec', ['sh', '-c', 'dpkg -i "$1" || apt-get install -f -y', '--', dest], { detached: true, stdio: 'ignore' }).unref();
+      return { ok: true, path: dest, autoInstall: 'dpkg', message: 'Ubuntu installer launched — enter your password once to finish upgrading in-place (auto-fixes any missing dependencies)!' };
     }
     if (process.platform === 'linux' && /\.AppImage$/i.test(dest)) {
       fs.chmodSync(dest, 0o755);
       spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
-      setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
+      setTimeout(() => { isQuitting = true; app.quit(); }, 1500);
       return { ok: true, path: dest, autoInstall: 'appimage', message: 'New AppImage launched — closing old version…' };
     }
     if (process.platform === 'win32' && /\.(exe|msi)$/i.test(dest)) {
@@ -553,15 +627,15 @@ ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
       if (openErr) {
         try {
           spawn('cmd.exe', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore' }).unref();
-          setTimeout(() => { isQuitting = true; app.quit(); }, 2500);
-          return { ok: true, path: dest, autoInstall: 'win-cmd', message: 'Windows Setup Wizard launched via shell — closing app to finish install…' };
+          setTimeout(() => { isQuitting = true; app.quit(); }, 4000);
+          return { ok: true, path: dest, autoInstall: 'win-cmd', message: 'Setup Wizard launched — finish the prompt and it will reopen automatically!' };
         } catch (spawnErr) {
           shell.showItemInFolder(dest);
-          return { ok: false, path: dest, error: `Downloaded to ${dest}, but Windows blocked auto-launch (${openErr || spawnErr.message}). The file is highlighted in Explorer — double-click it to install.` };
+          return { ok: false, path: dest, error: `Downloaded to ${dest}, but Windows blocked auto-launch (${openErr || spawnErr.message}). Highlighted in Explorer — double-click to install.` };
         }
       }
-      setTimeout(() => { isQuitting = true; app.quit(); }, 2500);
-      return { ok: true, path: dest, autoInstall: 'win-open', message: 'Windows Setup Wizard launched — follow the prompt to finish updating! Closing current app in 2s…' };
+      setTimeout(() => { isQuitting = true; app.quit(); }, 4000);
+      return { ok: true, path: dest, autoInstall: 'win-open', message: 'Windows Setup Wizard launched — follow the prompt to finish. The updated app will reopen automatically!' };
     }
     const openErr = await shell.openPath(dest);
     if (openErr) return { ok: false, path: dest, error: `Downloaded to ${dest}, but could not open installer: ${openErr}` };
