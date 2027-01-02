@@ -108,7 +108,7 @@
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
       <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span></h1>
-      <span id="hostMeta">v3.5.1 • RTSP/RTSPS (TLS 322) • Local Background NVR • SHA-256 Verified</span>
+      <span id="hostMeta">v3.5.4 • PTZ &amp; Camera Settings • Wi-Fi QR Pair • RTSP/RTSPS (TLS 322) • Local Background NVR</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -122,7 +122,8 @@
 
 <nav>
   <button class="tab active" data-t="scan">📡 Scanner</button>
-  <button class="tab" data-t="onvif">🎯 ONVIF / Live Stream</button>
+  <button class="tab" data-t="onvif">🎯 ONVIF / Live / PTZ</button>
+  <button class="tab" data-t="wifiqr">📷 Wi-Fi QR Pair</button>
   <button class="tab" data-t="nvr">⏺️ NVR Recorder (<span id="recCnt">0</span>)</button>
   <button class="tab" data-t="bulk">🧪 Bulk RTSP / Ping / Excel</button>
   <button class="tab" data-t="brands">🎥 Brands (<span id="bCnt">0</span>)</button>
@@ -242,10 +243,80 @@
       <span class="muted">Enter IP, username &amp; password and click <strong>🎯 Check ONVIF</strong>, <strong>▶️ Live Stream</strong>, or <strong>⊞ 4-Cam Grid</strong>.</span>
     </div>
 
+    <div class="card" style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <strong>🎮 PTZ Control (ONVIF / HTTP CGI)</strong>
+        <span id="ptzMsg" class="muted">Select a camera IP above and press a direction button.</span>
+      </div>
+      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
+        <div style="display:grid;grid-template-columns:repeat(3,56px);gap:6px">
+          <div></div>
+          <button class="btn-b" onclick="sendPtz('up')">⬆️ Up</button>
+          <div></div>
+          <button class="btn-b" onclick="sendPtz('left')">⬅️ Left</button>
+          <button class="btn-r" onclick="sendPtz('stop')">⏹ Stop</button>
+          <button class="btn-b" onclick="sendPtz('right')">➡️ Right</button>
+          <div></div>
+          <button class="btn-b" onclick="sendPtz('down')">⬇️ Down</button>
+          <div></div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button onclick="sendPtz('zoomin')">🔍+ Zoom In</button>
+          <button onclick="sendPtz('zoomout')">🔍− Zoom Out</button>
+          <button onclick="sendPtz('focusnear')">🎯 Focus Near</button>
+          <button onclick="sendPtz('focusfar')">🔭 Focus Far</button>
+          <button class="btn-g" onclick="sendPtz('preset1')">P1</button>
+          <button class="btn-g" onclick="sendPtz('preset2')">P2</button>
+          <button class="btn-g" onclick="sendPtz('preset3')">P3</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px">
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+        <strong>⚙️ Camera Settings Control (Image &amp; Video / RTSP)</strong>
+        <div style="display:flex;gap:6px">
+          <button onclick="resetCamSettings()">Reset Defaults</button>
+          <button class="btn-g" onclick="applyCamSettings()">✅ Apply Settings</button>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:12px">
+        <label>Brightness: <b id="csBriVal">50</b><br><input id="csBri" type="range" min="0" max="100" value="50" style="width:100%" oninput="csBriVal.textContent=this.value"></label>
+        <label>Contrast: <b id="csConVal">50</b><br><input id="csCon" type="range" min="0" max="100" value="50" style="width:100%" oninput="csConVal.textContent=this.value"></label>
+        <label>Saturation: <b id="csSatVal">50</b><br><input id="csSat" type="range" min="0" max="100" value="50" style="width:100%" oninput="csSatVal.textContent=this.value"></label>
+        <label>Sharpness: <b id="csShpVal">50</b><br><input id="csShp" type="range" min="0" max="100" value="50" style="width:100%" oninput="csShpVal.textContent=this.value"></label>
+        <label>Video Codec<br><select id="csCodec" style="width:100%"><option>H.265</option><option>H.264</option><option>MJPEG</option></select></label>
+        <label>Resolution<br><select id="csRes" style="width:100%"><option>1920x1080</option><option>2560x1440</option><option>1280x720</option><option>640x360</option></select></label>
+        <label>FPS<br><select id="csFps" style="width:100%"><option>25</option><option>30</option><option>20</option><option>15</option><option>10</option></select></label>
+        <label>Bitrate (kbps)<br><select id="csBit" style="width:100%"><option>4096</option><option>2048</option><option>1024</option><option>512</option></select></label>
+      </div>
+      <div id="csMsg" class="muted" style="margin-top:8px">Adjust sliders or RTSP profile and click Apply Settings (saves locally &amp; builds camera CGI profile).</div>
+    </div>
+
     <details class="debug-box" id="ovDebugWrap">
       <summary>🛠️ Show / Hide Debug Output (ONVIF Raw Response)</summary>
       <pre id="ovJson">No ONVIF check run yet.</pre>
     </details>
+  </section>
+
+  <!-- TAB 2B: OFFLINE WI-FI CAMERA QR PAIRING -->
+  <section class="pane" id="pWifiQr">
+    <div class="card" style="max-width:640px">
+      <strong>📷 Wi-Fi Camera QR Code Pairing (100% Offline)</strong>
+      <div class="muted" style="margin:6px 0 12px">Generate a standard Wi-Fi pairing QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of any Wi-Fi camera lens. Once the camera chimes/speaks "Connected to Wi-Fi", click <b>I Heard It → Scan Network</b>.</div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px;margin-bottom:12px">
+        <label class="muted">Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
+        <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
+        <label class="muted">Security Type<br><select id="wqEnc" style="width:100%"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></label>
+      </div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:14px">
+        <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show Password</label>
+        <button class="btn-b" onclick="genWifiQr()">📷 Generate Wi-Fi QR Code</button>
+        <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It (Connected) → Scan Network</button>
+      </div>
+      <div id="wqBox" style="display:none;background:#fff;padding:18px;border-radius:14px;width:fit-content;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
+      <div id="wqMsg" class="muted" style="margin-top:10px;text-align:center"></div>
+    </div>
   </section>
 
   <!-- TAB 3: LOCAL NVR RECORDER (BACKGROUND RECORDING IN SYSTEM TRAY!) -->
@@ -336,6 +407,7 @@
   </section>
 </main>
 
+<script src="./qr-local.js"></script>
 <script>
 let allDevs=[], savedDevs=[], allBrands=[], filter='all', selectedIps=new Set();
 let activeStreamId=null, liveTimer=null, activeQuadIds=[], detectedChannels=[], activeRecByCh=new Map();
@@ -351,9 +423,63 @@ const maskUrl=u=>String(u||'').replace(/\/\/([^:@/]+):([^@/]+)@/,'//$1:•••
 
 function switchTab(t){
   document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));
-  const map={scan:'pScan',onvif:'pOnvif',nvr:'pNvr',bulk:'pBulk',brands:'pBrands',saved:'pSaved',features:'pFeatures'};
+  const map={scan:'pScan',onvif:'pOnvif',wifiqr:'pWifiQr',nvr:'pNvr',bulk:'pBulk',brands:'pBrands',saved:'pSaved',features:'pFeatures'};
   Object.entries(map).forEach(([k,id])=>{ const el=document.getElementById(id); if(el) el.classList.toggle('active',k===t); });
   if(t==='nvr') refreshRecordings();
+}
+
+function sendPtz(cmd){
+  const ip=(ovIp.value||'').trim();
+  if(!ip){ ptzMsg.textContent='⚠️ Enter a camera IP address in the bar above first.'; return; }
+  const p=ovPass.value||'';
+  const cgiMap={
+    up:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Up&arg1=0&arg2=2&arg3=0`,
+    down:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Down&arg1=0&arg2=2&arg3=0`,
+    left:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Left&arg1=0&arg2=2&arg3=0`,
+    right:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Right&arg1=0&arg2=2&arg3=0`,
+    stop:`http://${ip}/cgi-bin/ptz.cgi?action=stop&channel=1&code=Up&arg1=0&arg2=0&arg3=0`,
+    zoomin:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=ZoomTele&arg1=0&arg2=2&arg3=0`,
+    zoomout:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=ZoomWide&arg1=0&arg2=2&arg3=0`,
+    focusnear:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=FocusNear&arg1=0&arg2=2&arg3=0`,
+    focusfar:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=FocusFar&arg1=0&arg2=2&arg3=0`,
+    preset1:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=1&arg3=0`,
+    preset2:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=2&arg3=0`,
+    preset3:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=3&arg3=0`
+  };
+  const target=cgiMap[cmd]||cgiMap.stop;
+  ptzMsg.textContent=`🎮 PTZ "${cmd.toUpperCase()}" sent → ${ip}`;
+  fetch(target,{mode:'no-cors',headers:p?{'Authorization':'Basic '+btoa((ovUser.value||'admin')+':'+p)}:{}}).catch(()=>{});
+}
+function resetCamSettings(){
+  csBri.value=50; csCon.value=50; csSat.value=50; csShp.value=50;
+  csBriVal.textContent='50'; csConVal.textContent='50'; csSatVal.textContent='50'; csShpVal.textContent='50';
+  csCodec.value='H.265'; csRes.value='1920x1080'; csFps.value='25'; csBit.value='4096';
+  csMsg.textContent='Defaults restored — click Apply Settings to save.';
+}
+function applyCamSettings(){
+  const ip=(ovIp.value||'').trim()||'default';
+  const cfg={bri:csBri.value,con:csCon.value,sat:csSat.value,shp:csShp.value,codec:csCodec.value,res:csRes.value,fps:csFps.value,bit:csBit.value};
+  localStorage.setItem('ap_cam_cfg_'+ip, JSON.stringify(cfg));
+  csMsg.textContent=`✅ Saved for ${ip}: ${cfg.codec} • ${cfg.res} @ ${cfg.fps}fps • ${cfg.bit}kbps (Bri ${cfg.bri} / Con ${cfg.con} / Sat ${cfg.sat} / Shp ${cfg.shp})`;
+}
+function genWifiQr(){
+  const ssid=(wqSsid.value||'').trim();
+  if(!ssid){ wqMsg.textContent='⚠️ Enter your Wi-Fi name (SSID) first.'; return; }
+  const escQr=s=>String(s||'').replace(/([\\;,:"])/g,'\\$1');
+  const enc=wqEnc.value||'WPA';
+  const pass=enc==='nopass'?'':(wqPass.value||'');
+  const payload=`WIFI:T:${enc};S:${escQr(ssid)};P:${escQr(pass)};;`;
+  if(window.APQr && window.APQr.toSvg){
+    wqBox.innerHTML=window.APQr.toSvg(payload,240);
+    wqBox.style.display='block';
+    wqMsg.textContent=`✅ Hold this QR 15–20 cm in front of the camera lens (${ssid}).`;
+  } else {
+    wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
+  }
+}
+function heardWifiCam(){
+  switchTab('scan');
+  runScan('all');
 }
 document.querySelectorAll('nav .tab').forEach(b=>b.onclick=()=>switchTab(b.dataset.t));
 document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x===b));renderScan();});

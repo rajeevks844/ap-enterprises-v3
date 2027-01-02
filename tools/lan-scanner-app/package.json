@@ -1,7 +1,7 @@
 {
   "name": "ap-enterprises-ip-tool",
-  "version": "3.5.3",
-  "description": "A.P. Enterprises IP Tool — 390+ Brands (CP Plus InstOn, EzCam, Royal Shield), P2P Live/Rec/Playback, In-App NVR Player, Background Tray & Auto-Install Updates",
+  "version": "3.5.4",
+  "description": "A.P. Enterprises IP Tool — 390+ Brands, PTZ Control, Camera Settings, Offline Wi-Fi QR Pairing, In-App NVR Player, Background Tray & Auto-Update Popup",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
   "homepage": "https://apenterprises.store",
   "license": "MIT",
@@ -35,6 +35,7 @@
       "stream-server.js",
       "brands-db.js",
       "xlsx-lite.js",
+      "qr-local.js",
       "integrity.json",
       "index.html",
       "assets/**/*"

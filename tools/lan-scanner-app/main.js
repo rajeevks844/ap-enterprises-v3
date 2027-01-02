@@ -499,7 +499,7 @@ function pickBestAsset(assets = []) {
 }
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.3';
+  const currentVersion = app.getVersion() || '3.5.4';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
@@ -551,10 +551,17 @@ ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
     if (process.platform === 'win32' && /\.(exe|msi)$/i.test(dest)) {
       const openErr = await shell.openPath(dest);
       if (openErr) {
-        return { ok: false, path: dest, error: `Downloaded to ${dest}, but Windows blocked auto-launch (${openErr}). Open it from Downloads to install.` };
+        try {
+          spawn('cmd.exe', ['/c', 'start', '', dest], { detached: true, stdio: 'ignore' }).unref();
+          setTimeout(() => { isQuitting = true; app.quit(); }, 2500);
+          return { ok: true, path: dest, autoInstall: 'win-cmd', message: 'Windows Setup Wizard launched via shell — closing app to finish install…' };
+        } catch (spawnErr) {
+          shell.showItemInFolder(dest);
+          return { ok: false, path: dest, error: `Downloaded to ${dest}, but Windows blocked auto-launch (${openErr || spawnErr.message}). The file is highlighted in Explorer — double-click it to install.` };
+        }
       }
-      setTimeout(() => { isQuitting = true; app.quit(); }, 1500);
-      return { ok: true, path: dest, autoInstall: 'win-open', message: 'Windows Setup Wizard launched — follow the prompt to finish updating!' };
+      setTimeout(() => { isQuitting = true; app.quit(); }, 2500);
+      return { ok: true, path: dest, autoInstall: 'win-open', message: 'Windows Setup Wizard launched — follow the prompt to finish updating! Closing current app in 2s…' };
     }
     const openErr = await shell.openPath(dest);
     if (openErr) return { ok: false, path: dest, error: `Downloaded to ${dest}, but could not open installer: ${openErr}` };
