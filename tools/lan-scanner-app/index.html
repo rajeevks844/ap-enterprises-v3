@@ -108,8 +108,8 @@
   <div class="brand">
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.9</span></h1>
-      <span id="hostMeta">v3.5.9 • Background Updates • Class A–D Camera Search • Auto-Subnet • Right-Side PTZ</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.10</span></h1>
+      <span id="hostMeta">v3.5.10 • Real SADP/DHIP/ONVIF Discovery • Clean UI • Right-Side PTZ • Background Updates</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -233,25 +233,21 @@
 <main>
   <!-- TAB 1: MULTI-SERIES SCANNER (CLICK ANYWHERE TO SELECT + LIVE PROGRESS/ETA) -->
   <section class="pane active" id="pScan">
-    <div class="bar">
-      <label class="muted"><strong>ipconfig:</strong></label>
-      <select id="adSel" style="min-width:190px"></select>
-      <input id="targetInp" style="flex:1;min-width:200px" placeholder="192.168.1.1-254, 192.168.0.1-254">
-      <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="allSeriesChk" checked> <strong>All IP Series</strong></label>
-      <button class="btn-r" onclick="runScan('cameras')">🎥 Scan Cameras</button>
-      <button class="btn-b" onclick="runScan('wifi')">📱 Scan Phones</button>
-      <button onclick="runScan('all')">📡 Scan All</button>
-      <button class="btn-g" onclick="quickAddSubnetAlias()" title="Add a secondary IP alias automatically without opening Network Manager">⚡ Auto-Subnet IP</button>
-      <button onclick="runScan('cameras')">🔄 Refresh</button>
+    <div class="bar" style="gap:6px">
+      <select id="adSel" style="min-width:155px" title="Network adapter"></select>
+      <input id="targetInp" style="flex:1;min-width:165px" placeholder="ALL or 192.168.1.1-254">
+      <select id="classSeriesSel" style="min-width:138px" title="IP Series Class" onchange="if(this.value)scanClassSeries(this.value)">
+        <option value="ALL">🌐 All Series (A–D)</option>
+        <option value="D">📡 Class D (No-IP)</option>
+        <option value="C">Class C (192.168.x)</option>
+        <option value="A">Class A (10.x)</option>
+        <option value="B">Class B (172.16.x)</option>
+      </select>
+      <label class="muted" style="display:none"><input type="checkbox" id="allSeriesChk" checked></label>
+      <button class="btn-r" onclick="runScan('cameras')">📡 Scan Cameras</button>
+      <button class="btn-b" onclick="runScan('wifi')">📱 Phones</button>
+      <button class="btn-g" onclick="quickAddSubnetAlias()" title="Add secondary subnet IP without Network Manager">⚡ Auto-Subnet</button>
       <button onclick="resetScanTab()">🧹 Reset</button>
-    </div>
-    <div class="bar" style="gap:6px;margin-top:-2px">
-      <span class="muted" style="font-size:12px"><strong>IP Series (No-IP / All Classes):</strong></span>
-      <button class="btn-r" onclick="scanClassSeries('ALL')" title="Class D Multicast + Common Class A, B, C camera subnets">🌐 All A–D</button>
-      <button onclick="scanClassSeries('D')" title="SADP/DHIP/ONVIF/SSDP Broadcast — finds cameras even with ZERO IP assigned">📡 Class D (No-IP Broadcast)</button>
-      <button onclick="scanClassSeries('A')" title="10.0.0.x, 10.0.1.x, 10.1.1.x">A (10.x)</button>
-      <button onclick="scanClassSeries('B')" title="172.16.0.x, 172.16.1.x, 172.20.0.x">B (172.16.x)</button>
-      <button onclick="scanClassSeries('C')" title="192.168.0/1/2/10/100/254.x">C (192.168.x)</button>
     </div>
     <div class="muted" id="rangePreview" style="margin-bottom:8px;color:#7dd3fc">Ranges: detecting…</div>
     <div class="prog-wrap" id="scanProgWrap">
@@ -358,47 +354,22 @@
     </details>
   </section>
 
-  <!-- TAB 2B: OFFLINE WI-FI & LAN CAMERA PAIRING + NEARBY SCAN -->
+  <!-- TAB 2B: OFFLINE AUTO-DHCP CAMERA QR PAIRING (WORKS ON LAN OR WI-FI) -->
   <section class="pane" id="pWifiQr">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
       <div class="card">
-        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-          <strong>📷 Camera Pair QR (Wi-Fi &amp; LAN)</strong>
-          <div style="display:flex;gap:6px">
-            <button id="pairModeWifiBtn" class="btn-b" onclick="setPairMode('wifi')">📶 Wi-Fi QR</button>
-            <button id="pairModeLanBtn" onclick="setPairMode('lan')">🔌 LAN QR</button>
-          </div>
+        <strong style="font-size:15px">📷 Camera Pair QR (Auto-DHCP — Works on LAN &amp; Wi-Fi)</strong>
+        <div class="muted" style="margin:6px 0 12px">Even if your PC is connected via <b>LAN cable</b>, enter your router's 2.4 GHz Wi-Fi name &amp; password (or click a nearby network on the right). Show the QR 15–20 cm in front of the camera — it automatically gets a <b>DHCP IP</b> and joins your network!</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px">
+          <label class="muted">Router Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
+          <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
+          <label class="muted">Security<br><select id="wqEnc" style="width:100%"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></label>
         </div>
-
-        <div id="pairWifiWrap">
-          <div class="muted" style="margin:0 0 10px">Works even when your PC is on LAN! Generate an offline Wi-Fi QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of the camera lens. Once it chimes "Connected", press <b>I Heard It → Add &amp; Live View</b>.</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px">
-            <label class="muted">Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
-            <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
-            <label class="muted">Security Type<br><select id="wqEnc" style="width:100%"><option value="WPA">WPA / WPA2 / WPA3</option><option value="WEP">WEP</option><option value="nopass">Open (No Password)</option></select></label>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
-            <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show Password</label>
-            <button class="btn-b" onclick="genWifiQr()">📷 Generate Wi-Fi QR</button>
-            <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It → Add &amp; Live View</button>
-          </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
+          <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show</label>
+          <button class="btn-b" onclick="genWifiQr()">📷 Generate Pairing QR</button>
+          <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It → Add &amp; Live View</button>
         </div>
-
-        <div id="pairLanWrap" style="display:none">
-          <div class="muted" style="margin:0 0 10px">Generate a <b>LAN Camera QR</b> (RTSP / Web Access link) to scan from phone or share with a technician — works directly on your wired LAN!</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px">
-            <label class="muted">Camera IP<br><input id="lqIp" placeholder="e.g. 192.168.1.108" style="width:100%"></label>
-            <label class="muted">RTSP / HTTP Port<br><input id="lqPort" value="554" style="width:100%"></label>
-            <label class="muted">Username<br><input id="lqUser" value="admin" style="width:100%"></label>
-            <label class="muted">Password<br><input id="lqPass" type="password" placeholder="Camera password" style="width:100%"></label>
-          </div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
-            <button class="btn-b" onclick="genLanQr()">📷 Generate LAN QR</button>
-            <button class="btn-g" onclick="heardWifiCam()">🔊 Add &amp; Live View</button>
-            <button onclick="setPairMode('wifi')">📶 Switch to Wi-Fi QR</button>
-          </div>
-        </div>
-
         <div id="wqBox" style="display:none;background:#fff;padding:16px;border-radius:14px;width:fit-content;margin:10px auto 0;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
         <div id="wqMsg" class="muted" style="margin-top:8px;text-align:center"></div>
       </div>
@@ -650,24 +621,10 @@ function genWifiQr(){
     wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
   }
 }
-function genLanQr(){
-  const ip=(lqIp.value||ovIp.value||'').trim();
-  if(!ip){ wqMsg.textContent='⚠️ Enter a Camera IP (or scan LAN first).'; return; }
-  const port=(lqPort.value||'554').trim();
-  const u=encodeURIComponent((lqUser.value||'admin').trim());
-  const p=encodeURIComponent(lqPass.value||'');
-  const payload=port==='80'||port==='443'
-    ? `http${port==='443'?'s':''}://${ip}:${port}/`
-    : `rtsp://${u}:${p}@${ip}:${port}/cam/realmonitor?channel=1&subtype=0`;
-  if(window.APQr && window.APQr.toSvg){
-    wqBox.innerHTML=window.APQr.toSvg(payload,240);
-    wqBox.style.display='block';
-    wqMsg.textContent=`✅ LAN QR generated for ${ip}:${port} — scan to open or share.`;
-  } else {
-    wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
-  }
+function heardWifiCam(){
+  return _heardWifiCamImpl();
 }
-async function heardWifiCam(){
+async function _heardWifiCamImpl(){
   wqMsg.textContent='⏳ Scanning network for camera, adding to your Vault, and launching Live View…';
   lanPairMsg.textContent='⏳ Scanning network for newly connected camera…';
   try{
@@ -685,7 +642,6 @@ async function heardWifiCam(){
       if(saved?.savedDevices){ savedDevs = saved.savedDevices; renderSaved(); }
     }catch{}
     ovIp.value = cam.ip;
-    if(lqIp) lqIp.value = cam.ip;
     if(typeof refreshAutoRtsp==='function') refreshAutoRtsp();
     wqMsg.textContent=`✅ Added ${cam.ip} to Vault & launching Live View!`;
     lanPairMsg.textContent=`✅ Added ${cam.ip} (${cam.vendor||cam.deviceType||'Camera'}) to Vault & opening Live View.`;
@@ -695,13 +651,7 @@ async function heardWifiCam(){
     wqMsg.textContent='⚠️ Scan failed: '+(e.message||e);
   }
 }
-function setPairMode(mode){
-  const isWifi = mode !== 'lan';
-  pairWifiWrap.style.display = isWifi ? 'block' : 'none';
-  pairLanWrap.style.display = isWifi ? 'none' : 'block';
-  pairModeWifiBtn.className = isWifi ? 'btn-b' : '';
-  pairModeLanBtn.className = isWifi ? '' : 'btn-b';
-}
+function setPairMode(){}
 async function scanNearbyWifi(){
   btnScanWifi.disabled = true;
   wifiListMsg.textContent = '⏳ Scanning nearby Wi-Fi networks…';
@@ -715,7 +665,7 @@ async function scanNearbyWifi(){
       wifiListMsg.textContent = `✅ Found ${nets.length} nearby Wi-Fi network(s). Click one to select it for the QR code.`;
       wifiListBox.innerHTML = nets.map((n) => `
         <button type="button" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#f1f5f9;cursor:pointer;text-align:left"
-          onclick="wqSsid.value=${JSON.stringify(n.ssid)};wqEnc.value=${JSON.stringify(n.enc||'WPA')};setPairMode('wifi');wqMsg.textContent='Selected '+${JSON.stringify(n.ssid)}+' — enter password & click Generate Wi-Fi QR.'">
+          onclick="wqSsid.value=${JSON.stringify(n.ssid)};wqEnc.value=${JSON.stringify(n.enc||'WPA')};wqMsg.textContent='Selected '+${JSON.stringify(n.ssid)}+' — enter password & click Generate Pairing QR.'">
           <span><strong>📶 ${esc(n.ssid)}</strong> <small class="muted">(${esc(n.security||'WPA')})</small></span>
           <span class="badge">${n.signal||0}%</span>
         </button>`).join('');

@@ -130,19 +130,33 @@ function discoverSadp(bindIps, ms = 2800) {
         snapshotUrl: prof.snap ? `http://${ip}${httpPort === 80 ? '' : ':' + httpPort}${prof.snap}` : ''
       });
     });
-    sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
-    try {
-      sock.bind(0, '0.0.0.0', () => {
-        try {
-          sock.setBroadcast(true);
-          sock.setMulticastTTL(4);
-          const buf = Buffer.from(xmlProbe, 'utf8');
-          const dests = ['239.255.255.250', '255.255.255.255'];
-          sendMultiInterface(sock, buf, 37020, dests, bindIps);
-          setTimeout(() => sendMultiInterface(sock, buf, 37020, dests, bindIps), 700);
-        } catch {}
-      });
-    } catch { return resolve([]); }
+    let triedFallback = false;
+    const sendProbes = (s) => {
+      try {
+        s.setBroadcast(true);
+        s.setMulticastTTL(4);
+        const buf = Buffer.from(xmlProbe, 'utf8');
+        const dests = ['239.255.255.250', '255.255.255.255'];
+        sendMultiInterface(s, buf, 37020, dests, bindIps);
+        setTimeout(() => sendMultiInterface(s, buf, 37020, dests, bindIps), 650);
+        setTimeout(() => sendMultiInterface(s, buf, 37020, dests, bindIps), 1300);
+      } catch {}
+    };
+    sock.on('error', () => {
+      if (!triedFallback) {
+        triedFallback = true;
+        try { sock.close(); } catch {}
+        const fb = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+        fb.on('message', (b, ri) => sock.emit('message', b, ri));
+        fb.on('error', () => { try { fb.close(); } catch {} resolve([...found.values()]); });
+        try { fb.bind(0, '0.0.0.0', () => sendProbes(fb)); } catch { return resolve([...found.values()]); }
+        setTimeout(() => { try { fb.close(); } catch {} resolve([...found.values()]); }, ms);
+        return;
+      }
+      try { sock.close(); } catch {}
+      resolve([...found.values()]);
+    });
+    try { sock.bind(37020, '0.0.0.0', () => sendProbes(sock)); } catch { return resolve([]); }
     setTimeout(() => { try { sock.close(); } catch {} resolve([...found.values()]); }, ms);
   });
 }
@@ -177,18 +191,31 @@ function discoverCpPlus(bindIps, ms = 2800) {
         });
       } catch {}
     });
-    sock.on('error', () => { try { sock.close(); } catch {} resolve([...found.values()]); });
-    try {
-      sock.bind(0, '0.0.0.0', () => {
-        try {
-          sock.setBroadcast(true);
-          sock.setMulticastTTL(4);
-          const dests = ['239.255.255.250', '255.255.255.255'];
-          sendMultiInterface(sock, pkt, 37810, dests, bindIps);
-          setTimeout(() => sendMultiInterface(sock, pkt, 37810, dests, bindIps), 700);
-        } catch {}
-      });
-    } catch { return resolve([]); }
+    let triedFallback = false;
+    const sendProbes = (s) => {
+      try {
+        s.setBroadcast(true);
+        s.setMulticastTTL(4);
+        const dests = ['239.255.255.250', '255.255.255.255'];
+        sendMultiInterface(s, pkt, 37810, dests, bindIps);
+        setTimeout(() => sendMultiInterface(s, pkt, 37810, dests, bindIps), 650);
+      } catch {}
+    };
+    sock.on('error', () => {
+      if (!triedFallback) {
+        triedFallback = true;
+        try { sock.close(); } catch {}
+        const fb = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+        fb.on('message', (b, ri) => sock.emit('message', b, ri));
+        fb.on('error', () => { try { fb.close(); } catch {} resolve([...found.values()]); });
+        try { fb.bind(0, '0.0.0.0', () => sendProbes(fb)); } catch { return resolve([...found.values()]); }
+        setTimeout(() => { try { fb.close(); } catch {} resolve([...found.values()]); }, ms);
+        return;
+      }
+      try { sock.close(); } catch {}
+      resolve([...found.values()]);
+    });
+    try { sock.bind(37810, '0.0.0.0', () => sendProbes(sock)); } catch { return resolve([]); }
     setTimeout(() => { try { sock.close(); } catch {} resolve([...found.values()]); }, ms);
   });
 }
