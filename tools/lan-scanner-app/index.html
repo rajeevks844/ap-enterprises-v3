@@ -98,6 +98,7 @@
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
       <button id="umLaterBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer">Later</button>
       <button id="umPageBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #0284c7;background:rgba(2,132,199,.18);color:#7dd3fc;cursor:pointer">🌐 Download Page</button>
+      <button id="umBgBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #6366f1;background:rgba(99,102,241,.22);color:#c7d2fe;cursor:pointer;font-weight:700">⬇️ Background</button>
       <button id="umInstallBtn" class="btn-g" style="padding:8px 14px;border-radius:9px;border:none;cursor:pointer;font-weight:700">⬇️ Update &amp; Install</button>
     </div>
   </div>
@@ -107,8 +108,8 @@
   <div class="brand">
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.8</span></h1>
-      <span id="hostMeta">v3.5.8 • Class A–D Multi-Series Camera Search • Auto-Subnet • Right-Side PTZ • A-to-Z Settings</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.9</span></h1>
+      <span id="hostMeta">v3.5.9 • Background Updates • Class A–D Camera Search • Auto-Subnet • Right-Side PTZ</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -1301,11 +1302,14 @@ if(window.APTool.onUpdateProgress){
     umProgPct.textContent=pct+'%';
     const got=(p?.received||0)/1048576;
     const tot=(p?.total||0)/1048576;
-    umProgLbl.textContent=tot>0?`Downloading… ${got.toFixed(1)} / ${tot.toFixed(1)} MB`:`Downloading… ${got.toFixed(1)} MB`;
+    const lbl=tot>0?`Downloading… ${got.toFixed(1)} / ${tot.toFixed(1)} MB (${pct}%)`:`Downloading… ${got.toFixed(1)} MB`;
+    umProgLbl.textContent=lbl;
+    if(updateBar.style.display!=='none') updateText.textContent=`⏳ Background update: ${lbl} — you can keep working or close the window`;
   });
 }
 umCloseBtn.onclick=hideUpdateModal;
 umLaterBtn.onclick=hideUpdateModal;
+umBgBtn.onclick=()=>{ hideUpdateModal(); updateBar.style.display='flex'; startUpdateInstall(); };
 umInstallBtn.onclick=startUpdateInstall;
 umPageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExternal(updateInfo.releaseUrl); };
 updateDlBtn.onclick=()=>{ if(updateInfo) showUpdateModal(updateInfo); startUpdateInstall(); };

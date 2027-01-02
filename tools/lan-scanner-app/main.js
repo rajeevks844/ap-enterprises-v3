@@ -23,6 +23,7 @@ const DATA_FILE = () => path.join(app.getPath('userData'), 'ap-scanner-vault.enc
 const KEY_FILE = () => path.join(app.getPath('userData'), '.ap-vault-key');
 
 let isQuitting = false;
+let bgUpdateActive = false;
 let tray = null;
 let mainWin = null;
 
@@ -248,10 +249,10 @@ function createWindow() {
   mainWin.webContents.on('will-navigate', (ev, url) => {
     if (!url.startsWith('file://')) ev.preventDefault();
   });
-  // Keep NVR recordings running in background when user closes window!
+  // Keep NVR recordings & background update downloads running in System Tray when window is closed!
   mainWin.on('close', (ev) => {
     const activeCount = streamServer.listActiveRecordings().length;
-    if (!isQuitting && activeCount > 0) {
+    if (!isQuitting && (activeCount > 0 || bgUpdateActive)) {
       ev.preventDefault();
       createTray();
       mainWin.hide();
@@ -755,7 +756,7 @@ ipcMain.handle('tool:add-subnet-alias', async (_ev, opts = {}) => {
 });
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.8';
+  const currentVersion = app.getVersion() || '3.5.9';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
@@ -790,8 +791,9 @@ ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
   }
   const dest = path.join(app.getPath('downloads'), assetName);
   const sendProgress = (p) => {
-    try { ev.sender.send('tool:update-progress', p); } catch {}
+    try { if (mainWin && !mainWin.isDestroyed()) ev.sender.send('tool:update-progress', p); } catch {}
   };
+  bgUpdateActive = true;
   try {
     await downloadFileWithRedirect(url, dest, 6, sendProgress);
     if (process.platform === 'linux' && /\.deb$/i.test(dest)) {
@@ -824,6 +826,8 @@ ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
     return { ok: true, path: dest, autoInstall: 'open', message: 'Installer opened — drag to Applications to complete update.' };
   } catch (e) {
     return { ok: false, error: e.message || String(e) };
+  } finally {
+    bgUpdateActive = false;
   }
 });
 
@@ -834,7 +838,7 @@ ipcMain.handle('tool:open-external', (_ev, url) => {
 app.whenReady().then(createWindow);
 app.on('before-quit', () => { isQuitting = true; streamServer.stopAllStreams(); streamServer.stopAllRecordings(); });
 app.on('window-all-closed', () => {
-  if (streamServer.listActiveRecordings().length > 0 && !isQuitting) return;
+  if ((streamServer.listActiveRecordings().length > 0 || bgUpdateActive) && !isQuitting) return;
   streamServer.stopAllStreams();
   streamServer.stopAllRecordings();
   if (process.platform !== 'darwin') app.quit();
