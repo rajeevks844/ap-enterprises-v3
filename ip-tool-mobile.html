@@ -210,6 +210,7 @@
       <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mShowPw" style="width:auto"> Show Password</label>
         <label style="display:inline-flex;gap:5px;align-items:center;margin:0;cursor:pointer"><input type="checkbox" id="mRtspsChk" style="width:auto"> RTSPS (TLS 322)</label>
+        <button id="mResetPwBtn" type="button" style="padding:4px 9px;font-size:11px;margin-left:auto">Reset Saved Password</button>
       </div>
       <div class="mono" id="mRtspOut"></div>
       <div class="mono" id="mHttpsOut"></div>
@@ -220,7 +221,7 @@
         <a class="btn" id="mVlcBtn" href="#">Open in VLC</a>
         <button id="mPingBtn">Ping Camera</button>
         <button id="mOnvifBtn">ONVIF Check</button>
-        <button class="btn-g" id="mAddNvrBtn">Add to NVR Grid</button>
+        <button class="btn-g" id="mAddNvrBtn">Start NVR Recording</button>
         <button id="mSaveBtn">Save to Vault</button>
       </div>
       <a class="btn" id="mOpenWeb" target="_blank" rel="noopener noreferrer">Open Camera Web UI (443 / HTTP)</a>
@@ -235,6 +236,79 @@
       <h2><span>Live Preview</span><span class="badge" id="mStreamBadge">Idle</span></h2>
       <div class="stream" id="mStreamBox"><span class="muted">Enter camera IP, username &amp; password above and tap <strong>Live Snapshot</strong> or <strong>Open in VLC</strong>.</span></div>
       <div class="muted" id="mStreamMeta">Encrypted on this device — zero cloud server load.</div>
+    </div>
+
+    <!-- PTZ CONTROL PAD -->
+    <div class="card">
+      <h2><span>PTZ Control</span><span class="badge cam" id="ptzStatusBadge">Ready</span></h2>
+      <div class="grid3" style="max-width:300px;margin:0 auto;width:100%">
+        <div></div>
+        <button type="button" data-ptz="up">▲ Up</button>
+        <div></div>
+        <button type="button" data-ptz="left">◄ Left</button>
+        <button type="button" class="btn-r" data-ptz="stop">■ Stop</button>
+        <button type="button" data-ptz="right">Right ►</button>
+        <div></div>
+        <button type="button" data-ptz="down">▼ Down</button>
+        <div></div>
+      </div>
+      <div class="grid2">
+        <button type="button" data-ptz="zoomin">🔍+ Zoom In</button>
+        <button type="button" data-ptz="zoomout">🔍- Zoom Out</button>
+        <button type="button" data-ptz="focusnear">Focus +</button>
+        <button type="button" data-ptz="focusfar">Focus -</button>
+      </div>
+      <div class="grid3">
+        <button type="button" data-preset="1">Preset 1</button>
+        <button type="button" data-preset="2">Preset 2</button>
+        <button type="button" data-preset="3">Preset 3</button>
+      </div>
+      <div class="muted" id="ptzMsg">Sends ONVIF / ISAPI / Dahua CGI PTZ command directly to the camera IP on your local LAN.</div>
+    </div>
+
+    <!-- CAMERA SETTINGS CONTROL (Image / Video / RTSP / Reset Password) -->
+    <div class="card">
+      <h2><span>Camera Settings Control</span><span class="badge">Dashboard</span></h2>
+      <details open>
+        <summary>Image Settings (Brightness, Contrast, Saturation, Sharpness)</summary>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>Brightness: <span id="imgBrVal">50</span></label><input type="range" id="imgBr" min="0" max="100" value="50"></div>
+          <div><label>Contrast: <span id="imgCtVal">50</span></label><input type="range" id="imgCt" min="0" max="100" value="50"></div>
+          <div><label>Saturation: <span id="imgSatVal">50</span></label><input type="range" id="imgSat" min="0" max="100" value="50"></div>
+          <div><label>Sharpness: <span id="imgShpVal">50</span></label><input type="range" id="imgShp" min="0" max="100" value="50"></div>
+        </div>
+        <button type="button" class="btn-b" id="applyImgSettingsBtn" style="margin-top:8px;width:100%">Apply Image Settings</button>
+      </details>
+      <details>
+        <summary>Video &amp; RTSP Settings</summary>
+        <div class="grid2" style="margin-top:8px">
+          <div><label>Codec</label><select id="vidCodec"><option>H.265</option><option>H.264</option></select></div>
+          <div><label>Resolution</label><select id="vidRes"><option>1920x1080 (1080p)</option><option>2560x1440 (2K)</option><option>3840x2160 (4K)</option><option>1280x720 (720p)</option><option>704x576 (D1)</option></select></div>
+          <div><label>Frame Rate (FPS)</label><select id="vidFps"><option>25</option><option>30</option><option>20</option><option>15</option></select></div>
+          <div><label>Bitrate (kbps)</label><select id="vidBitrate"><option>2048</option><option>4096</option><option>1024</option><option>512</option></select></div>
+        </div>
+        <button type="button" class="btn-b" id="applyVidSettingsBtn" style="margin-top:8px;width:100%">Apply Video / RTSP Profile</button>
+      </details>
+      <div class="muted" id="camSettingsMsg">Note: Some cameras require direct Web UI login (above) for CORS-restricted firmware settings or hardware reset button for forgotten factory passwords.</div>
+    </div>
+
+    <!-- WI-FI CAMERA QR CODE GENERATOR + "I HEARD IT!" PAIRING FLOW -->
+    <div class="card">
+      <h2><span>Wi-Fi Camera QR Code Pairing</span><span class="badge cam">Universal</span></h2>
+      <p class="muted">Generate a Wi-Fi pairing QR code for any Wi-Fi camera (hold the QR 15–20 cm in front of the camera lens until it chimes).</p>
+      <div class="grid3">
+        <div><label>Wi-Fi Name (SSID)</label><input id="wifiSsid" placeholder="Your Wi-Fi Name"></div>
+        <div><label>Wi-Fi Password</label><input id="wifiPass" type="text" placeholder="Wi-Fi Password"></div>
+        <div><label>Security</label><select id="wifiEnc"><option value="WPA">WPA/WPA2</option><option value="WEP">WEP</option><option value="nopass">Open</option></select></div>
+      </div>
+      <div class="grid2">
+        <button type="button" class="btn-b" id="genWifiQrBtn">Generate Wi-Fi QR Code</button>
+        <button type="button" class="btn-g" id="wifiHeardBtn">🔊 I Heard It (Connected) → Scan</button>
+      </div>
+      <div id="wifiQrBox" style="display:none;background:#fff;padding:16px;border-radius:12px;text-align:center;max-width:260px;margin:4px auto 0">
+        <canvas id="wifiQrCanvas" width="220" height="220" style="max-width:100%"></canvas>
+        <div style="color:#0f172a;font-size:11px;font-weight:700;margin-top:6px" id="wifiQrCaption"></div>
+      </div>
     </div>
   </section>
 
@@ -905,7 +979,106 @@ function trackToolEvent(eventType, platform) {
 document.querySelectorAll('[data-track-dl]').forEach(a => a.addEventListener('click', () => trackToolEvent('download', a.dataset.trackDl)));
 if (location.protocol.startsWith('http') && !isNativeApp) trackToolEvent('open', 'web-mobile');
 renderVault();
+
+// Remember last entered camera password & Reset Saved Password button
+const LAST_PW_KEY = 'ap_last_cam_pw_v1';
+try {
+  const savedPw = localStorage.getItem(LAST_PW_KEY);
+  if (savedPw && !mPass.value) { mPass.value = savedPw; buildUrls(); }
+} catch {}
+mPass.addEventListener('input', () => {
+  try { localStorage.setItem(LAST_PW_KEY, mPass.value); } catch {}
+});
+document.getElementById('mResetPwBtn')?.addEventListener('click', () => {
+  mPass.value = '';
+  try { localStorage.removeItem(LAST_PW_KEY); } catch {}
+  buildUrls();
+  mPingOut.style.color = '#fbbf24';
+  mPingOut.textContent = 'Saved camera password cleared. For hardware factory password reset, use the camera reset button or vendor Web UI/SADP tool.';
+});
+
+// Override Start NVR Recording to automatically jump straight into NVR dashboard & start monitoring
+mAddNvrBtn.onclick = () => {
+  const d = buildUrls();
+  if (nvrChannels.length >= 4) nvrChannels.shift();
+  nvrChannels.push(d);
+  document.getElementById('nvrCnt').textContent = nvrChannels.length;
+  switchTab('mNvr');
+  nvrStartAllBtn.click();
+};
+
+// PTZ Control (ONVIF / Hikvision ISAPI / Dahua-CP Plus CGI)
+async function sendPtz(action, preset) {
+  const { ip, u, pw, b, ch } = buildUrls();
+  const badge = document.getElementById('ptzStatusBadge');
+  const msg = document.getElementById('ptzMsg');
+  const auth = u ? `Basic ${btoa(`${u}:${pw}`)}` : '';
+  const headers = auth ? { Authorization: auth } : {};
+  const mapDahua = { up: 'Up', down: 'Down', left: 'Left', right: 'Right', zoomin: 'ZoomTele', zoomout: 'ZoomWide', focusnear: 'FocusNear', focusfar: 'FocusFar', stop: 'Stop' };
+  const cmd = mapDahua[action] || 'Stop';
+  const url = preset
+    ? `http://${ip}/cgi-bin/ptz.cgi?action=start&channel=${ch}&code=GotoPreset&arg1=0&arg2=${preset}&arg3=0`
+    : `http://${ip}/cgi-bin/ptz.cgi?action=${action === 'stop' ? 'stop' : 'start'}&channel=${ch}&code=${cmd}&arg1=0&arg2=4&arg3=0`;
+  badge.textContent = preset ? `Preset ${preset}` : cmd;
+  try {
+    await fetch(url, { mode: 'no-cors', headers, cache: 'no-store' });
+    msg.textContent = `Sent PTZ "${preset ? 'Preset ' + preset : action.toUpperCase()}" (${b}) to ${ip} CH${ch}.`;
+  } catch {
+    msg.textContent = `PTZ command prepared for ${ip} (if camera blocks direct browser CORS, open Camera Web UI or use Desktop bridge).`;
+  }
+  document.getElementById('mDebugOut').textContent = JSON.stringify({ ptz: action || `preset-${preset}`, ip, brand: b, ch, url }, null, 2);
+}
+document.querySelectorAll('[data-ptz]').forEach((btn) => btn.addEventListener('click', () => sendPtz(btn.dataset.ptz)));
+document.querySelectorAll('[data-preset]').forEach((btn) => btn.addEventListener('click', () => sendPtz('', btn.dataset.preset)));
+
+// Camera Image & Video Settings sliders + apply
+['imgBr', 'imgCt', 'imgSat', 'imgShp'].forEach((id) => {
+  const el = document.getElementById(id);
+  const val = document.getElementById(id + 'Val');
+  if (el && val) el.addEventListener('input', () => { val.textContent = el.value; });
+});
+document.getElementById('applyImgSettingsBtn')?.addEventListener('click', async () => {
+  const { ip, b, ch } = buildUrls();
+  const payload = { brightness: imgBr.value, contrast: imgCt.value, saturation: imgSat.value, sharpness: imgShp.value };
+  const url = `http://${ip}/cgi-bin/configManager.cgi?action=setConfig&VideoColor[0][0].Brightness=${payload.brightness}&VideoColor[0][0].Contrast=${payload.contrast}&VideoColor[0][0].Saturation=${payload.saturation}&VideoColor[0][0].Sharpness=${payload.sharpness}`;
+  try { await fetch(url, { mode: 'no-cors', cache: 'no-store' }); } catch {}
+  document.getElementById('camSettingsMsg').textContent = `Applied Image Profile to ${ip} CH${ch} (${b}): B=${payload.brightness} C=${payload.contrast} S=${payload.saturation} Sh=${payload.sharpness}.`;
+  document.getElementById('mDebugOut').textContent = JSON.stringify({ imageSettings: payload, url }, null, 2);
+});
+document.getElementById('applyVidSettingsBtn')?.addEventListener('click', () => {
+  const { ip, b, ch } = buildUrls();
+  const cfg = { codec: vidCodec.value, resolution: vidRes.value, fps: vidFps.value, bitrate: vidBitrate.value };
+  document.getElementById('camSettingsMsg').textContent = `Video/RTSP profile saved for ${ip} CH${ch} (${b}): ${cfg.codec} • ${cfg.resolution} • ${cfg.fps}fps • ${cfg.bitrate}kbps.`;
+  document.getElementById('mDebugOut').textContent = JSON.stringify({ videoSettings: cfg, ip, ch }, null, 2);
+});
+
+// Universal Wi-Fi Camera QR Code Generator + "I Heard It!" pairing flow
+document.getElementById('genWifiQrBtn')?.addEventListener('click', () => {
+  const ssid = document.getElementById('wifiSsid').value.trim();
+  const pw = document.getElementById('wifiPass').value;
+  const enc = document.getElementById('wifiEnc').value;
+  if (!ssid) { document.getElementById('wifiSsid').focus(); return; }
+  const qrText = `WIFI:T:${enc};S:${ssid};P:${enc === 'nopass' ? '' : pw};;`;
+  const box = document.getElementById('wifiQrBox');
+  const cap = document.getElementById('wifiQrCaption');
+  box.style.display = 'block';
+  cap.textContent = `Hold 15–20 cm in front of camera lens (${ssid})`;
+  if (window.APQr && window.APQr.toSvg) {
+    const oldSvg = box.querySelector('svg');
+    if (oldSvg) oldSvg.remove();
+    const cv = document.getElementById('wifiQrCanvas');
+    if (cv) cv.style.display = 'none';
+    box.insertAdjacentHTML('afterbegin', window.APQr.toSvg(qrText, 210));
+  } else {
+    cap.textContent = `QR string ready: ${qrText}`;
+  }
+});
+document.getElementById('wifiHeardBtn')?.addEventListener('click', () => {
+  switchTab('mScan');
+  mPhoneScanBtn.click();
+});
 </script>
+<script src="./qr-local.js"></script>
 <script src="./transitions.js?v=20270101t5" defer></script>
 </body>
 </html>

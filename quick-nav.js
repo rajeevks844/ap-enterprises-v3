@@ -202,7 +202,6 @@
         ${isSuper ? `<a class="ap-qb-btn${isAct('setup.html')}" href="./setup.html">🛠️ Setup</a>` : ''}
         ${isSuper ? `<a class="ap-qb-btn${isAct('admin-settings.html')}" href="./admin-settings.html">⚙️ Settings</a>` : ''}
         <a class="ap-qb-btn${isAct('security.html')}" href="./security.html">🛡️ Security</a>
-        <a class="ap-qb-btn${isAct('architecture-docs.html')}" href="./architecture-docs.html">📘 Docs</a>
         <button type="button" class="ap-qb-btn" data-fx-toggle="1" title="Toggle Snow / Festival FX">❄️ FX</button>
       `;
     } else if ((sess && sess.isEmployee) || empTok) {

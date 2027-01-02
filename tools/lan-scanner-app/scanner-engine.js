@@ -62,15 +62,17 @@ function getAdapters() {
   const out = [];
   for (const [iface, addrs] of Object.entries(os.networkInterfaces())) {
     for (const a of addrs || []) {
-      if (a.family !== 'IPv4' || a.internal || a.address.startsWith('169.254.')) continue;
+      if (a.family !== 'IPv4' || a.internal) continue;
+      const isApipa = a.address.startsWith('169.254.');
       const p = a.address.split('.');
       const pref = `${p[0]}.${p[1]}.${p[2]}`;
       const virtual = skip.test(iface);
       const priority = (!virtual && a.address.startsWith('192.168.')) ? 1
         : (!virtual && a.address.startsWith('10.')) ? 2
         : (!virtual && /^172\.(1[6-9]|2\d|3[01])\./.test(a.address)) ? 3
+        : (!virtual && isApipa) ? 5
         : 9;
-      out.push({ iface, ip: a.address, mac: normMac(a.mac), netmask: a.netmask, rangeFull: `${pref}.1-254`, cidr24: `${pref}.0/24`, virtual, priority });
+      out.push({ iface, ip: a.address, mac: normMac(a.mac), netmask: a.netmask, rangeFull: `${pref}.1-254`, cidr24: `${pref}.0/24`, virtual, apipa: isApipa, priority });
     }
   }
   return out.sort((a, b) => a.priority - b.priority);
