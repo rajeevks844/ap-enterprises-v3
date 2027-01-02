@@ -72,9 +72,34 @@
 <div id="updateBar">
   <span id="updateText">⬆️ A new version of A.P. Enterprises IP Tool is available!</span>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="btn-g" id="updateDlBtn">⬇️ Auto-Update &amp; Install</button>
+    <button class="btn-g" id="updateDlBtn">⬇️ Update &amp; Install</button>
     <button id="updatePageBtn">🌐 Release Page</button>
     <button onclick="updateBar.style.display='none'">Later</button>
+  </div>
+</div>
+<div id="updateModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:9999;align-items:center;justify-content:center;padding:18px">
+  <div style="width:100%;max-width:440px;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.55);color:#f1f5f9">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
+      <h3 style="margin:0;font-size:17px;color:#38bdf8">⬆️ Update Available</h3>
+      <button id="umCloseBtn" style="background:transparent;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer">✕</button>
+    </div>
+    <p id="umMsg" style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#cbd5e1">A new version of A.P. Enterprises IP Tool is ready to install.</p>
+    <div id="umMeta" style="font-size:11.5px;color:#94a3b8;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:8px 10px;margin-bottom:12px;word-break:break-all"></div>
+    <div id="umProgWrap" style="display:none;margin-bottom:12px">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#94a3b8;margin-bottom:5px">
+        <span id="umProgLbl">Downloading update…</span>
+        <span id="umProgPct">0%</span>
+      </div>
+      <div style="height:8px;background:#1e293b;border-radius:99px;overflow:hidden">
+        <div id="umProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .15s"></div>
+      </div>
+    </div>
+    <div id="umErr" style="display:none;font-size:12px;color:#fecaca;background:rgba(127,29,29,.45);border:1px solid #991b1b;border-radius:10px;padding:8px 10px;margin-bottom:12px;line-height:1.45"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+      <button id="umLaterBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer">Later</button>
+      <button id="umPageBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #0284c7;background:rgba(2,132,199,.18);color:#7dd3fc;cursor:pointer">🌐 Download Page</button>
+      <button id="umInstallBtn" class="btn-g" style="padding:8px 14px;border-radius:9px;border:none;cursor:pointer;font-weight:700">⬇️ Update &amp; Install</button>
+    </div>
   </div>
 </div>
 
@@ -782,34 +807,84 @@ function renderBrands(){
 }
 async function exportCsv(){ const r=await window.APTool.exportCsv(); if(r?.ok) msg.textContent='✅ Exported CSV: '+r.path; }
 
-let autoUpdateStarted=false;
+let updateInProgress=false;
+function showUpdateModal(r){
+  umMsg.textContent=`A new version v${r.latestVersion} is available (you currently have v${r.currentVersion}).`;
+  umMeta.textContent=`Installer: ${r.assetName}`;
+  umErr.style.display='none';
+  umErr.textContent='';
+  umProgWrap.style.display='none';
+  umProgFill.style.width='0%';
+  umProgPct.textContent='0%';
+  umInstallBtn.disabled=false;
+  umInstallBtn.textContent='⬇️ Update & Install';
+  updateModal.style.display='flex';
+}
+function hideUpdateModal(){
+  updateModal.style.display='none';
+}
+async function startUpdateInstall(){
+  if(!updateInfo || updateInProgress) return;
+  updateInProgress=true;
+  umErr.style.display='none';
+  umProgWrap.style.display='block';
+  umProgLbl.textContent='Downloading update…';
+  umProgPct.textContent='0%';
+  umProgFill.style.width='0%';
+  umInstallBtn.disabled=true;
+  umInstallBtn.textContent='⏳ Downloading…';
+  updateDlBtn.textContent='⏳ Downloading…';
+  const r=await window.APTool.downloadUpdate({url:updateInfo.directUrl, assetName:updateInfo.assetName});
+  updateInProgress=false;
+  if(r && r.ok){
+    umProgFill.style.width='100%';
+    umProgPct.textContent='100%';
+    umProgLbl.textContent=r.message||'Installer launched!';
+    umInstallBtn.textContent='✓ Launched';
+    updateDlBtn.textContent='✓ Ready!';
+    msg.textContent=r.message||'Downloaded: '+r.path;
+  } else {
+    const errText=r?.error||'Update download or launch failed.';
+    umProgLbl.textContent='Update failed';
+    umErr.textContent='⚠️ '+errText;
+    umErr.style.display='block';
+    umInstallBtn.disabled=false;
+    umInstallBtn.textContent='🔄 Retry Update';
+    updateDlBtn.textContent='🔄 Retry';
+    msg.textContent='⚠️ '+errText;
+  }
+}
 async function checkUpdates(manual=false){
   const r=await window.APTool.checkUpdate();
   if(r && r.ok && r.updateAvailable){
     updateInfo=r;
     updateText.textContent=`⬆️ New version v${r.latestVersion} available (you have v${r.currentVersion}) — ${r.assetName}`;
     updateBar.style.display='flex';
-    const autoOn = localStorage.getItem('ap_auto_update_v1') !== '0';
     const activeRecs = await window.APTool.recList().catch(()=>[]);
-    if(autoOn && !autoUpdateStarted && !(Array.isArray(activeRecs) && activeRecs.length)){
-      autoUpdateStarted=true;
-      updateText.textContent=`⏳ Auto-installing update v${r.latestVersion}…`;
-      updateDlBtn.click();
-    } else if(Array.isArray(activeRecs) && activeRecs.length){
+    if(Array.isArray(activeRecs) && activeRecs.length){
       updateText.textContent=`⬆️ v${r.latestVersion} ready (auto-install paused while NVR recording is active)`;
     }
+    showUpdateModal(r);
   } else if(manual){
     msg.textContent=r?.ok?`✅ Up to date! v${r.currentVersion} (${r.source})`:`ℹ️ ${r?.error||'Could not check updates.'}`;
   }
 }
-updateDlBtn.onclick=async()=>{
-  if(!updateInfo) return;
-  updateDlBtn.textContent='⏳ Installing Update…';
-  const r=await window.APTool.downloadUpdate({url:updateInfo.directUrl, assetName:updateInfo.assetName});
-  updateDlBtn.textContent=r?.ok?'✓ Ready!':'⚠️ Failed';
-  msg.textContent=r?.ok?(r.message||'Downloaded: '+r.path):('⚠️ '+(r?.error||'Update failed'));
-  if(!r?.ok) autoUpdateStarted=false;
-};
+if(window.APTool.onUpdateProgress){
+  window.APTool.onUpdateProgress((p)=>{
+    umProgWrap.style.display='block';
+    const pct=Math.max(0,Math.min(100,p?.pct||0));
+    umProgFill.style.width=pct+'%';
+    umProgPct.textContent=pct+'%';
+    const got=(p?.received||0)/1048576;
+    const tot=(p?.total||0)/1048576;
+    umProgLbl.textContent=tot>0?`Downloading… ${got.toFixed(1)} / ${tot.toFixed(1)} MB`:`Downloading… ${got.toFixed(1)} MB`;
+  });
+}
+umCloseBtn.onclick=hideUpdateModal;
+umLaterBtn.onclick=hideUpdateModal;
+umInstallBtn.onclick=startUpdateInstall;
+umPageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExternal(updateInfo.releaseUrl); };
+updateDlBtn.onclick=()=>{ if(updateInfo) showUpdateModal(updateInfo); startUpdateInstall(); };
 updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExternal(updateInfo.releaseUrl); };
 
 (async function boot(){

@@ -113,44 +113,98 @@ function csvSafe(val) {
   return `"${safe.replace(/"/g, '""')}"`;
 }
 
-function httpsGetText(urlStr, timeoutMs = 6000, redirects = 3) {
+function httpsGetText(urlStr, timeoutMs = 8000, redirects = 5) {
   return new Promise((resolve, reject) => {
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.5.1'), Accept: '*/*' },
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.5.3'), Accept: '*/*' },
       timeout: timeoutMs
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
-        return resolve(httpsGetText(res.headers.location, timeoutMs, redirects - 1));
+        const nextUrl = new URL(res.headers.location, urlStr).toString();
+        return resolve(httpsGetText(nextUrl, timeoutMs, redirects - 1));
       }
       if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
       let body = '';
       res.on('data', (c) => { if (body.length < 512 * 1024) body += c.toString('utf8'); });
       res.on('end', () => resolve(body));
     });
-    req.on('timeout', () => { req.destroy(); reject(new Error('timeout')); });
+    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
     req.on('error', reject);
   });
 }
 
-function downloadFileWithRedirect(urlStr, destPath, redirects = 5) {
+function downloadFileWithRedirect(urlStr, destPath, redirects = 6, onProgress = null) {
   return new Promise((resolve, reject) => {
+    const partPath = destPath + '.part';
+    let settled = false;
+    let idleTimer = null;
+    const done = (err, val) => {
+      if (settled) return;
+      settled = true;
+      if (idleTimer) clearTimeout(idleTimer);
+      if (err) {
+        try { fs.unlinkSync(partPath); } catch {}
+        reject(err);
+      } else {
+        resolve(val);
+      }
+    };
     const req = https.get(urlStr, {
-      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/3.5.1' },
-      timeout: 45000
+      headers: { 'User-Agent': 'AP-Enterprises-IP-Tool/' + (app.getVersion() || '3.5.3'), Accept: '*/*' }
     }, (res) => {
       if ([301, 302, 303, 307, 308].includes(res.statusCode) && res.headers.location && redirects > 0) {
         res.resume();
-        return resolve(downloadFileWithRedirect(res.headers.location, destPath, redirects - 1));
+        const nextUrl = new URL(res.headers.location, urlStr).toString();
+        return downloadFileWithRedirect(nextUrl, destPath, redirects - 1, onProgress).then(
+          (v) => done(null, v),
+          (e) => done(e)
+        );
       }
-      if (res.statusCode !== 200) { res.resume(); return reject(new Error(`HTTP ${res.statusCode}`)); }
-      const out = fs.createWriteStream(destPath);
+      if (res.statusCode !== 200) {
+        res.resume();
+        return done(new Error(`Download failed (HTTP ${res.statusCode})`));
+      }
+      const total = parseInt(res.headers['content-length'] || '0', 10) || 0;
+      let received = 0;
+      let lastEmit = 0;
+      const resetIdle = () => {
+        if (idleTimer) clearTimeout(idleTimer);
+        idleTimer = setTimeout(() => { req.destroy(); done(new Error('Download stalled (60s idle timeout)')); }, 60000);
+      };
+      resetIdle();
+      const out = fs.createWriteStream(partPath);
+      res.on('data', (chunk) => {
+        resetIdle();
+        received += chunk.length;
+        const now = Date.now();
+        if (onProgress && (now - lastEmit > 150 || (total && received >= total))) {
+          lastEmit = now;
+          onProgress({ received, total, pct: total ? Math.min(100, Math.round((received / total) * 100)) : 0 });
+        }
+      });
+      res.on('error', (e) => { out.destroy(); done(e); });
+      out.on('error', (e) => done(e));
+      out.on('finish', () => {
+        out.close((closeErr) => {
+          if (closeErr) return done(closeErr);
+          try {
+            const st = fs.statSync(partPath);
+            if (st.size < 100 * 1024) return done(new Error('Downloaded file is incomplete or too small.'));
+            if (fs.existsSync(destPath)) {
+              try { fs.unlinkSync(destPath); } catch {}
+            }
+            fs.renameSync(partPath, destPath);
+            if (onProgress) onProgress({ received: st.size, total: total || st.size, pct: 100 });
+            done(null, destPath);
+          } catch (e) {
+            done(e);
+          }
+        });
+      });
       res.pipe(out);
-      out.on('finish', () => out.close(() => resolve(destPath)));
-      out.on('error', (e) => { try { fs.unlinkSync(destPath); } catch {} reject(e); });
     });
-    req.on('timeout', () => { req.destroy(); reject(new Error('Download timeout')); });
-    req.on('error', reject);
+    req.on('error', (e) => done(e));
   });
 }
 
@@ -445,11 +499,11 @@ function pickBestAsset(assets = []) {
 }
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.2';
+  const currentVersion = app.getVersion() || '3.5.3';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
-    const raw = await httpsGetText('https://api.github.com/repos/rajeevks844/ap-enterprises-v3/releases/tags/ap-ip-tool-latest', 5000);
+    const raw = await httpsGetText('https://api.github.com/repos/rajeevks844/ap-enterprises-v3/releases/tags/ap-ip-tool-latest', 8000);
     const j = JSON.parse(raw);
     const m = String(j.name || '').match(/v?(\d+\.\d+\.\d+)/);
     if (m) { latestVersion = m[1]; source = 'github-release'; }
@@ -457,7 +511,7 @@ ipcMain.handle('tool:check-update', async () => {
   } catch {}
   if (!latestVersion) {
     try {
-      const pkgText = await httpsGetText('https://raw.githubusercontent.com/rajeevks844/ap-enterprises-v3/main/tools/lan-scanner-app/package.json', 5000);
+      const pkgText = await httpsGetText('https://raw.githubusercontent.com/rajeevks844/ap-enterprises-v3/main/tools/lan-scanner-app/package.json', 8000);
       const pkg = JSON.parse(pkgText);
       if (pkg.version) { latestVersion = pkg.version; source = 'github-raw'; }
     } catch {}
@@ -472,17 +526,19 @@ ipcMain.handle('tool:check-update', async () => {
   };
 });
 
-ipcMain.handle('tool:download-update', async (_ev, opts = {}) => {
+ipcMain.handle('tool:download-update', async (ev, opts = {}) => {
   const url = String(opts.url || opts || '');
-  const assetName = path.basename(String(opts.assetName || '') || (process.platform === 'win32' ? 'AP-Enterprises-IP-Tool-Update.exe' : process.platform === 'darwin' ? 'AP-Enterprises-IP-Tool-Update.dmg' : 'AP-Enterprises-IP-Tool-Update.deb'));
+  const assetName = path.basename(String(opts.assetName || '') || (process.platform === 'win32' ? 'AP-Enterprises-IP-Tool-Update-Setup.exe' : process.platform === 'darwin' ? 'AP-Enterprises-IP-Tool-Update.dmg' : 'AP-Enterprises-IP-Tool-Update.deb'));
   if (!/^https:\/\/github\.com\/rajeevks844\/ap-enterprises-v3\/releases\//i.test(url)) {
     return { ok: false, error: 'Blocked untrusted update URL.' };
   }
   const dest = path.join(app.getPath('downloads'), assetName);
+  const sendProgress = (p) => {
+    try { ev.sender.send('tool:update-progress', p); } catch {}
+  };
   try {
-    await downloadFileWithRedirect(url, dest);
+    await downloadFileWithRedirect(url, dest, 6, sendProgress);
     if (process.platform === 'linux' && /\.deb$/i.test(dest)) {
-      // Auto-upgrade in-place on Ubuntu/Debian (prompts sudo password once — no manual uninstall!)
       spawn('pkexec', ['dpkg', '-i', dest], { detached: true, stdio: 'ignore' }).unref();
       return { ok: true, path: dest, autoInstall: 'dpkg', message: 'Ubuntu installer launched — enter your password to finish upgrading in-place!' };
     }
@@ -492,15 +548,19 @@ ipcMain.handle('tool:download-update', async (_ev, opts = {}) => {
       setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
       return { ok: true, path: dest, autoInstall: 'appimage', message: 'New AppImage launched — closing old version…' };
     }
-    if (process.platform === 'win32' && /\.exe$/i.test(dest)) {
-      spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
-      setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
-      return { ok: true, path: dest, autoInstall: 'exe', message: 'New Windows installer started silently — restarting updated app…' };
+    if (process.platform === 'win32' && /\.(exe|msi)$/i.test(dest)) {
+      const openErr = await shell.openPath(dest);
+      if (openErr) {
+        return { ok: false, path: dest, error: `Downloaded to ${dest}, but Windows blocked auto-launch (${openErr}). Open it from Downloads to install.` };
+      }
+      setTimeout(() => { isQuitting = true; app.quit(); }, 1500);
+      return { ok: true, path: dest, autoInstall: 'win-open', message: 'Windows Setup Wizard launched — follow the prompt to finish updating!' };
     }
-    shell.openPath(dest);
+    const openErr = await shell.openPath(dest);
+    if (openErr) return { ok: false, path: dest, error: `Downloaded to ${dest}, but could not open installer: ${openErr}` };
     return { ok: true, path: dest, autoInstall: 'open', message: 'Installer opened — drag to Applications to complete update.' };
   } catch (e) {
-    return { ok: false, error: e.message };
+    return { ok: false, error: e.message || String(e) };
   }
 });
 

@@ -36,5 +36,10 @@ contextBridge.exposeInMainWorld('APTool', {
   launchPlayer: (opts) => ipcRenderer.invoke('tool:launch-player', opts),
   checkUpdate: () => ipcRenderer.invoke('tool:check-update'),
   downloadUpdate: (opts) => ipcRenderer.invoke('tool:download-update', opts),
+  onUpdateProgress: (cb) => {
+    const fn = (_ev, data) => cb(data);
+    ipcRenderer.on('tool:update-progress', fn);
+    return () => ipcRenderer.removeListener('tool:update-progress', fn);
+  },
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });
