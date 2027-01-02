@@ -12,6 +12,7 @@ const path = require('node:path');
 const fs = require('node:fs');
 const os = require('node:os');
 const crypto = require('node:crypto');
+const http = require('node:http');
 const https = require('node:https');
 const { spawn } = require('node:child_process');
 const engine = require('./scanner-engine');
@@ -572,8 +573,153 @@ ipcMain.handle('tool:scan-wifi', async () => {
   return { ok: true, platform: process.platform, networks };
 });
 
+function cameraHttpReq({ host, port = 80, method = 'GET', reqPath = '/', body = '', headers = {}, username = '', password = '', timeoutMs = 4500 }) {
+  const sendOnce = (authHeader) => new Promise((resolve) => {
+    const hdrs = { ...headers };
+    if (authHeader) hdrs.Authorization = authHeader;
+    if (body && !hdrs['Content-Length']) hdrs['Content-Length'] = Buffer.byteLength(body);
+    const req = http.request({ hostname: host, port: Number(port) || 80, method, path: reqPath, headers: hdrs, timeout: timeoutMs }, (res) => {
+      let data = '';
+      res.on('data', (c) => { if (data.length < 64 * 1024) data += c.toString('utf8'); });
+      res.on('end', () => resolve({ ok: res.statusCode >= 200 && res.statusCode < 300, status: res.statusCode, headers: res.headers, body: data }));
+    });
+    req.on('timeout', () => { req.destroy(); resolve({ ok: false, status: 0, error: 'timeout' }); });
+    req.on('error', (e) => resolve({ ok: false, status: 0, error: e.message }));
+    if (body) req.write(body);
+    req.end();
+  });
+  return (async () => {
+    const basic = username || password ? 'Basic ' + Buffer.from(`${username}:${password}`).toString('base64') : '';
+    let r = await sendOnce('');
+    if (r.status === 401 && r.headers?.['www-authenticate']) {
+      const www = String(r.headers['www-authenticate']);
+      if (/^Digest/i.test(www)) {
+        const pick = (k) => (www.match(new RegExp(k + '="([^"]*)"', 'i')) || www.match(new RegExp(k + '=([^,\\s]+)', 'i')) || [])[1] || '';
+        const realm = pick('realm'), nonce = pick('nonce'), qop = pick('qop').split(',')[0].trim();
+        const nc = '00000001', cnonce = crypto.randomBytes(6).toString('hex');
+        const ha1 = crypto.createHash('md5').update(`${username}:${realm}:${password}`).digest('hex');
+        const ha2 = crypto.createHash('md5').update(`${method}:${reqPath}`).digest('hex');
+        const resp = qop
+          ? crypto.createHash('md5').update(`${ha1}:${nonce}:${nc}:${cnonce}:${qop}:${ha2}`).digest('hex')
+          : crypto.createHash('md5').update(`${ha1}:${nonce}:${ha2}`).digest('hex');
+        const digestHdr = `Digest username="${username}", realm="${realm}", nonce="${nonce}", uri="${reqPath}", response="${resp}"${qop ? `, qop=${qop}, nc=${nc}, cnonce="${cnonce}"` : ''}`;
+        r = await sendOnce(digestHdr);
+      } else if (basic) {
+        r = await sendOnce(basic);
+      }
+    }
+    return r;
+  })();
+}
+
+ipcMain.handle('tool:ptz-cmd', async (_ev, opts = {}) => {
+  const host = String(opts.ip || '').trim();
+  const port = Number(opts.httpPort) || 80;
+  const username = String(opts.username || 'admin');
+  const password = String(opts.password || '');
+  const cmd = String(opts.cmd || 'stop').toLowerCase();
+  const speed = Math.max(1, Math.min(8, Number(opts.speed) || 4));
+  const ch = Math.max(1, Number(opts.channel) || 1);
+  if (!host) return { ok: false, error: 'Missing camera IP address.' };
+
+  const dahuaMap = {
+    up: `action=start&channel=${ch}&code=Up&arg1=0&arg2=${speed}&arg3=0`,
+    down: `action=start&channel=${ch}&code=Down&arg1=0&arg2=${speed}&arg3=0`,
+    left: `action=start&channel=${ch}&code=Left&arg1=0&arg2=${speed}&arg3=0`,
+    right: `action=start&channel=${ch}&code=Right&arg1=0&arg2=${speed}&arg3=0`,
+    stop: `action=stop&channel=${ch}&code=Up&arg1=0&arg2=0&arg3=0`,
+    zoomin: `action=start&channel=${ch}&code=ZoomTele&arg1=0&arg2=${speed}&arg3=0`,
+    zoomout: `action=start&channel=${ch}&code=ZoomWide&arg1=0&arg2=${speed}&arg3=0`,
+    focusnear: `action=start&channel=${ch}&code=FocusNear&arg1=0&arg2=${speed}&arg3=0`,
+    focusfar: `action=start&channel=${ch}&code=FocusFar&arg1=0&arg2=${speed}&arg3=0`,
+    preset1: `action=start&channel=${ch}&code=GotoPreset&arg1=0&arg2=1&arg3=0`,
+    preset2: `action=start&channel=${ch}&code=GotoPreset&arg1=0&arg2=2&arg3=0`,
+    preset3: `action=start&channel=${ch}&code=GotoPreset&arg1=0&arg2=3&arg3=0`
+  };
+  const r1 = await cameraHttpReq({ host, port, reqPath: `/cgi-bin/ptz.cgi?${dahuaMap[cmd] || dahuaMap.stop}`, username, password });
+  if (r1.ok) return { ok: true, status: r1.status, protocol: 'Dahua/CP Plus CGI' };
+
+  const spd100 = speed * 12;
+  const hikMap = {
+    up: `<PTZData><pan>0</pan><tilt>${spd100}</tilt><zoom>0</zoom></PTZData>`,
+    down: `<PTZData><pan>0</pan><tilt>-${spd100}</tilt><zoom>0</zoom></PTZData>`,
+    left: `<PTZData><pan>-${spd100}</pan><tilt>0</tilt><zoom>0</zoom></PTZData>`,
+    right: `<PTZData><pan>${spd100}</pan><tilt>0</tilt><zoom>0</zoom></PTZData>`,
+    stop: `<PTZData><pan>0</pan><tilt>0</tilt><zoom>0</zoom></PTZData>`,
+    zoomin: `<PTZData><pan>0</pan><tilt>0</tilt><zoom>${spd100}</zoom></PTZData>`,
+    zoomout: `<PTZData><pan>0</pan><tilt>0</tilt><zoom>-${spd100}</zoom></PTZData>`
+  };
+  if (hikMap[cmd]) {
+    const r2 = await cameraHttpReq({
+      host, port, method: 'PUT',
+      reqPath: `/ISAPI/PTZCtrl/channels/${ch}/continuous`,
+      body: hikMap[cmd], headers: { 'Content-Type': 'application/xml' }, username, password
+    });
+    if (r2.ok) return { ok: true, status: r2.status, protocol: 'Hikvision ISAPI' };
+    return { ok: false, status: r2.status || r1.status, error: r2.status === 401 || r1.status === 401 ? 'HTTP 401 — Wrong camera username/password.' : (r2.error || r1.error || `Camera returned HTTP ${r2.status || r1.status}`) };
+  }
+  return { ok: false, status: r1.status, error: r1.status === 401 ? 'HTTP 401 — Wrong camera username/password.' : (r1.error || `Camera returned HTTP ${r1.status}`) };
+});
+
+ipcMain.handle('tool:apply-cam-settings', async (_ev, opts = {}) => {
+  const host = String(opts.ip || '').trim();
+  const port = Number(opts.httpPort) || 80;
+  const username = String(opts.username || 'admin');
+  const password = String(opts.password || '');
+  const s = opts.settings || {};
+  const chIdx = Math.max(0, (Number(opts.channel) || 1) - 1);
+  if (!host) return { ok: false, error: 'Missing camera IP address.' };
+
+  const results = {};
+  const imgPairs = [];
+  if (s.bri !== undefined) imgPairs.push(`VideoColor[${chIdx}][0].Brightness=${encodeURIComponent(s.bri)}`);
+  if (s.con !== undefined) imgPairs.push(`VideoColor[${chIdx}][0].Contrast=${encodeURIComponent(s.con)}`);
+  if (s.sat !== undefined) imgPairs.push(`VideoColor[${chIdx}][0].Saturation=${encodeURIComponent(s.sat)}`);
+  if (s.shp !== undefined) imgPairs.push(`VideoColor[${chIdx}][0].Sharpness=${encodeURIComponent(s.shp)}`);
+  if (s.mirror === 'mirror') imgPairs.push(`VideoInOptions[${chIdx}].Mirror=true`, `VideoInOptions[${chIdx}].Flip=false`);
+  if (s.mirror === 'flip') imgPairs.push(`VideoInOptions[${chIdx}].Mirror=false`, `VideoInOptions[${chIdx}].Flip=true`);
+  if (s.mirror === 'both') imgPairs.push(`VideoInOptions[${chIdx}].Mirror=true`, `VideoInOptions[${chIdx}].Flip=true`);
+  if (s.mirror === 'normal') imgPairs.push(`VideoInOptions[${chIdx}].Mirror=false`, `VideoInOptions[${chIdx}].Flip=false`);
+  if (imgPairs.length) {
+    const rImg = await cameraHttpReq({ host, port, reqPath: `/cgi-bin/configManager.cgi?action=setConfig&${imgPairs.join('&')}`, username, password });
+    results.image = rImg.ok ? `HTTP ${rImg.status} OK (applied)` : (rImg.status === 401 ? 'HTTP 401 Auth Required' : (rImg.error || `HTTP ${rImg.status}`));
+  }
+
+  const [w, h] = String(s.res || '1920x1080').split('x');
+  const vidPairs = [
+    `Encode[${chIdx}].MainFormat[0].Video.Compression=${encodeURIComponent(s.codec || 'H.265')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.Width=${encodeURIComponent(w || '1920')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.Height=${encodeURIComponent(h || '1080')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.FPS=${encodeURIComponent(s.fps || '25')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.BitRate=${encodeURIComponent(s.bit || '4096')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.BitRateControl=${encodeURIComponent(s.rc || 'CBR')}`,
+    `Encode[${chIdx}].MainFormat[0].Video.GOP=${encodeURIComponent(s.gop || '50')}`
+  ];
+  const rVid = await cameraHttpReq({ host, port, reqPath: `/cgi-bin/configManager.cgi?action=setConfig&${vidPairs.join('&')}`, username, password });
+  results.video = rVid.ok ? `HTTP ${rVid.status} OK (applied)` : (rVid.status === 401 ? 'HTTP 401 Auth Required' : (rVid.error || `HTTP ${rVid.status}`));
+
+  if (opts.applyNetwork) {
+    const netPairs = [
+      `Network.eth0.DhcpEnable=${s.netMode === 'dhcp' ? 'true' : 'false'}`
+    ];
+    if (s.netMode !== 'dhcp') {
+      if (s.netIp) netPairs.push(`Network.eth0.IPAddress=${encodeURIComponent(s.netIp)}`);
+      if (s.netMask) netPairs.push(`Network.eth0.SubnetMask=${encodeURIComponent(s.netMask)}`);
+      if (s.netGw) netPairs.push(`Network.eth0.DefaultGateway=${encodeURIComponent(s.netGw)}`);
+      if (s.netDns) netPairs.push(`Network.eth0.DnsServers[0]=${encodeURIComponent(s.netDns)}`);
+    }
+    if (s.rtspPort) netPairs.push(`RTSP.Port=${encodeURIComponent(s.rtspPort)}`);
+    if (s.httpPort) netPairs.push(`Network.HTTP.Port=${encodeURIComponent(s.httpPort)}`);
+    const rNet = await cameraHttpReq({ host, port, reqPath: `/cgi-bin/configManager.cgi?action=setConfig&${netPairs.join('&')}`, username, password });
+    results.network = rNet.ok ? `HTTP ${rNet.status} OK (applied)` : (rNet.status === 401 ? 'HTTP 401 Auth Required' : (rNet.error || `HTTP ${rNet.status}`));
+  }
+
+  const anyOk = Object.values(results).some((v) => /OK/.test(String(v)));
+  return { ok: anyOk, results, message: anyOk ? 'Camera settings applied!' : 'Camera rejected or did not respond — check IP/credentials/CGI support.' };
+});
+
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.5';
+  const currentVersion = app.getVersion() || '3.5.6';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {

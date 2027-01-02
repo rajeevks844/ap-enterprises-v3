@@ -108,10 +108,12 @@
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
       <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span></h1>
-      <span id="hostMeta">v3.5.5 • Wi-Fi/LAN Pair &amp; Scan • PTZ &amp; Camera Settings • RTSP/RTSPS (TLS 322) • Local Background NVR</span>
+      <span id="hostMeta">v3.5.6 • Right-Side PTZ Nav • A-to-Z Camera Settings • Wi-Fi/LAN QR Pair • Local Background NVR</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+    <button class="btn-b" onclick="togglePtzDrawer()">🎮 PTZ</button>
+    <button class="btn-g" onclick="openCamSettingsModal()">⚙️ Camera Settings</button>
     <button onclick="window.APTool.openExternal('https://apenterprises.store/')">🏠 Website Home</button>
     <button onclick="checkUpdates(true)">🔄 Check Update</button>
     <button onclick="exportCsv()">⬇️ Export CSV</button>
@@ -119,6 +121,103 @@
     <span class="badge c" id="brandBadge">Brands</span>
   </div>
 </header>
+
+<!-- Persistent Right-Side PTZ Drawer Handle -->
+<button id="ptzTabHandle" onclick="togglePtzDrawer()" title="Open PTZ Control Side Nav" style="position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:920;background:linear-gradient(180deg,#0284c7,#1d4ed8);color:#fff;border:none;border-radius:10px 0 0 10px;padding:12px 7px;cursor:pointer;font-size:12px;font-weight:700;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:-4px 0 18px rgba(0,0,0,.4)">🎮 PTZ</button>
+
+<!-- Right-Side PTZ Side Nav Drawer -->
+<aside id="ptzSideNav" style="position:fixed;top:0;right:0;bottom:0;width:270px;max-width:92vw;background:#0f172a;border-left:1px solid #334155;box-shadow:-12px 0 40px rgba(0,0,0,.6);z-index:950;transform:translateX(100%);transition:transform .25s ease-out;display:flex;flex-direction:column;padding:16px;gap:12px;overflow-y:auto">
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:10px">
+    <strong style="color:#38bdf8;font-size:15px">🎮 PTZ Side Control</strong>
+    <button onclick="togglePtzDrawer(false)" style="padding:4px 9px">✕</button>
+  </div>
+  <div style="font-size:12px;color:#94a3b8">Target Camera: <b id="ptzTargetLbl" style="color:#f1f5f9">Not set</b></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+    <div></div>
+    <button class="btn-b" onclick="sendPtz('up')">⬆️</button>
+    <div></div>
+    <button class="btn-b" onclick="sendPtz('left')">⬅️</button>
+    <button class="btn-r" onclick="sendPtz('stop')">⏹</button>
+    <button class="btn-b" onclick="sendPtz('right')">➡️</button>
+    <div></div>
+    <button class="btn-b" onclick="sendPtz('down')">⬇️</button>
+    <div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <button onclick="sendPtz('zoomin')">🔍+ Zoom In</button>
+    <button onclick="sendPtz('zoomout')">🔍− Zoom Out</button>
+    <button onclick="sendPtz('focusnear')">🎯 Focus +</button>
+    <button onclick="sendPtz('focusfar')">🔭 Focus −</button>
+  </div>
+  <label style="font-size:12px;color:#cbd5e1">PTZ Speed: <b id="ptzSpdVal">4</b>
+    <input id="ptzSpeed" type="range" min="1" max="8" value="4" style="width:100%" oninput="ptzSpdVal.textContent=this.value">
+  </label>
+  <div style="display:flex;gap:6px">
+    <button class="btn-g" style="flex:1" onclick="sendPtz('preset1')">P1</button>
+    <button class="btn-g" style="flex:1" onclick="sendPtz('preset2')">P2</button>
+    <button class="btn-g" style="flex:1" onclick="sendPtz('preset3')">P3</button>
+  </div>
+  <div id="ptzMsg" class="muted" style="font-size:11.5px;line-height:1.4;background:#1e293b;border:1px solid #334155;border-radius:9px;padding:8px">Select a camera IP and click any direction or preset.</div>
+  <button class="btn-g" style="margin-top:auto" onclick="togglePtzDrawer(false);openCamSettingsModal()">⚙️ Full Camera Settings</button>
+</aside>
+
+<!-- Top-Right A-to-Z Camera Settings Modal (Network / Image / Video) -->
+<div id="camSettingsModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:960;align-items:center;justify-content:center;padding:16px">
+  <div style="width:100%;max-width:680px;max-height:92vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);color:#f1f5f9">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #1e293b;padding-bottom:10px;margin-bottom:12px">
+      <div>
+        <strong style="font-size:16px;color:#38bdf8">⚙️ Camera A-to-Z Settings</strong>
+        <div class="muted" id="csTargetLbl" style="font-size:11.5px">Camera: —</div>
+      </div>
+      <button onclick="closeCamSettingsModal()" style="padding:4px 10px">✕</button>
+    </div>
+
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
+      <button id="csTabImg" class="btn-b" onclick="switchCsTab('img')">🎨 Image</button>
+      <button id="csTabVid" onclick="switchCsTab('vid')">🎬 Video / RTSP</button>
+      <button id="csTabNet" onclick="switchCsTab('net')">🌐 Network</button>
+    </div>
+
+    <div id="csPaneImg" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
+      <label>Brightness: <b id="csBriVal">50</b><br><input id="csBri" type="range" min="0" max="100" value="50" style="width:100%" oninput="csBriVal.textContent=this.value"></label>
+      <label>Contrast: <b id="csConVal">50</b><br><input id="csCon" type="range" min="0" max="100" value="50" style="width:100%" oninput="csConVal.textContent=this.value"></label>
+      <label>Saturation: <b id="csSatVal">50</b><br><input id="csSat" type="range" min="0" max="100" value="50" style="width:100%" oninput="csSatVal.textContent=this.value"></label>
+      <label>Sharpness: <b id="csShpVal">50</b><br><input id="csShp" type="range" min="0" max="100" value="50" style="width:100%" oninput="csShpVal.textContent=this.value"></label>
+      <label>Mirror / Flip<br><select id="csMirror" style="width:100%"><option value="normal">Normal</option><option value="mirror">Mirror (Horizontal)</option><option value="flip">Flip (Vertical)</option><option value="both">Mirror + Flip (180°)</option></select></label>
+      <label>IR / Night Vision<br><select id="csIr" style="width:100%"><option value="auto">Auto</option><option value="on">Force On (B&amp;W)</option><option value="off">Off (Color)</option></select></label>
+      <label>WDR<br><select id="csWdr" style="width:100%"><option value="off">Off</option><option value="low">Low</option><option value="mid">Medium</option><option value="high">High</option></select></label>
+    </div>
+
+    <div id="csPaneVid" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
+      <label>Video Codec<br><select id="csCodec" style="width:100%"><option>H.265</option><option>H.264</option><option>MJPEG</option></select></label>
+      <label>Resolution<br><select id="csRes" style="width:100%"><option>3840x2160</option><option>2560x1440</option><option>1920x1080</option><option>1280x720</option><option>640x360</option></select></label>
+      <label>Frame Rate (FPS)<br><select id="csFps" style="width:100%"><option>30</option><option>25</option><option>20</option><option>15</option><option>10</option></select></label>
+      <label>Bitrate (kbps)<br><select id="csBit" style="width:100%"><option>8192</option><option>4096</option><option>2048</option><option>1024</option><option>512</option></select></label>
+      <label>Rate Control<br><select id="csRc" style="width:100%"><option value="CBR">CBR (Constant)</option><option value="VBR">VBR (Variable)</option></select></label>
+      <label>I-Frame (GOP)<br><input id="csGop" type="number" min="1" max="200" value="50" style="width:100%"></label>
+    </div>
+
+    <div id="csPaneNet" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
+      <label>IP Mode<br><select id="csNetMode" style="width:100%"><option value="static">Static IP</option><option value="dhcp">DHCP (Auto)</option></select></label>
+      <label>IP Address<br><input id="csNetIp" placeholder="192.168.1.108" style="width:100%"></label>
+      <label>Subnet Mask<br><input id="csNetMask" value="255.255.255.0" style="width:100%"></label>
+      <label>Default Gateway<br><input id="csNetGw" placeholder="192.168.1.1" style="width:100%"></label>
+      <label>Primary DNS<br><input id="csNetDns" value="8.8.8.8" style="width:100%"></label>
+      <label>HTTP Port<br><input id="csHttpPort" type="number" value="80" style="width:100%"></label>
+      <label>RTSP Port<br><input id="csRtspPort" type="number" value="554" style="width:100%"></label>
+      <label>ONVIF Port<br><input id="csOnvifPort" type="number" value="80" style="width:100%"></label>
+      <label style="grid-column:1/-1;display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="csApplyNetChk"> Also push Network IP/Port changes to camera (can disconnect current session if IP changes)</label>
+    </div>
+
+    <div id="csMsg" class="muted" style="margin-top:14px;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.45">Changes are sent directly to the camera via HTTP CGI (Basic/Digest Auth) and saved per camera IP.</div>
+
+    <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button onclick="resetCamSettings()">Reset Defaults</button>
+      <button onclick="closeCamSettingsModal()">Close</button>
+      <button class="btn-g" id="csApplyBtn" onclick="applyCamSettings()">✅ Apply to Camera</button>
+    </div>
+  </div>
+</div>
 
 <nav>
   <button class="tab active" data-t="scan">📡 Scanner</button>
@@ -243,56 +342,6 @@
       <span class="muted">Enter IP, username &amp; password and click <strong>🎯 Check ONVIF</strong>, <strong>▶️ Live Stream</strong>, or <strong>⊞ 4-Cam Grid</strong>.</span>
     </div>
 
-    <div class="card" style="margin-top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <strong>🎮 PTZ Control (ONVIF / HTTP CGI)</strong>
-        <span id="ptzMsg" class="muted">Select a camera IP above and press a direction button.</span>
-      </div>
-      <div style="display:flex;gap:18px;flex-wrap:wrap;align-items:center">
-        <div style="display:grid;grid-template-columns:repeat(3,56px);gap:6px">
-          <div></div>
-          <button class="btn-b" onclick="sendPtz('up')">⬆️ Up</button>
-          <div></div>
-          <button class="btn-b" onclick="sendPtz('left')">⬅️ Left</button>
-          <button class="btn-r" onclick="sendPtz('stop')">⏹ Stop</button>
-          <button class="btn-b" onclick="sendPtz('right')">➡️ Right</button>
-          <div></div>
-          <button class="btn-b" onclick="sendPtz('down')">⬇️ Down</button>
-          <div></div>
-        </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
-          <button onclick="sendPtz('zoomin')">🔍+ Zoom In</button>
-          <button onclick="sendPtz('zoomout')">🔍− Zoom Out</button>
-          <button onclick="sendPtz('focusnear')">🎯 Focus Near</button>
-          <button onclick="sendPtz('focusfar')">🔭 Focus Far</button>
-          <button class="btn-g" onclick="sendPtz('preset1')">P1</button>
-          <button class="btn-g" onclick="sendPtz('preset2')">P2</button>
-          <button class="btn-g" onclick="sendPtz('preset3')">P3</button>
-        </div>
-      </div>
-    </div>
-
-    <div class="card" style="margin-top:12px">
-      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-        <strong>⚙️ Camera Settings Control (Image &amp; Video / RTSP)</strong>
-        <div style="display:flex;gap:6px">
-          <button onclick="resetCamSettings()">Reset Defaults</button>
-          <button class="btn-g" onclick="applyCamSettings()">✅ Apply Settings</button>
-        </div>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;font-size:12px">
-        <label>Brightness: <b id="csBriVal">50</b><br><input id="csBri" type="range" min="0" max="100" value="50" style="width:100%" oninput="csBriVal.textContent=this.value"></label>
-        <label>Contrast: <b id="csConVal">50</b><br><input id="csCon" type="range" min="0" max="100" value="50" style="width:100%" oninput="csConVal.textContent=this.value"></label>
-        <label>Saturation: <b id="csSatVal">50</b><br><input id="csSat" type="range" min="0" max="100" value="50" style="width:100%" oninput="csSatVal.textContent=this.value"></label>
-        <label>Sharpness: <b id="csShpVal">50</b><br><input id="csShp" type="range" min="0" max="100" value="50" style="width:100%" oninput="csShpVal.textContent=this.value"></label>
-        <label>Video Codec<br><select id="csCodec" style="width:100%"><option>H.265</option><option>H.264</option><option>MJPEG</option></select></label>
-        <label>Resolution<br><select id="csRes" style="width:100%"><option>1920x1080</option><option>2560x1440</option><option>1280x720</option><option>640x360</option></select></label>
-        <label>FPS<br><select id="csFps" style="width:100%"><option>25</option><option>30</option><option>20</option><option>15</option><option>10</option></select></label>
-        <label>Bitrate (kbps)<br><select id="csBit" style="width:100%"><option>4096</option><option>2048</option><option>1024</option><option>512</option></select></label>
-      </div>
-      <div id="csMsg" class="muted" style="margin-top:8px">Adjust sliders or RTSP profile and click Apply Settings (saves locally &amp; builds camera CGI profile).</div>
-    </div>
-
     <details class="debug-box" id="ovDebugWrap">
       <summary>🛠️ Show / Hide Debug Output (ONVIF Raw Response)</summary>
       <pre id="ovJson">No ONVIF check run yet.</pre>
@@ -304,15 +353,15 @@
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:14px">
       <div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
-          <strong>📷 Camera Pair (Wi-Fi QR or LAN)</strong>
+          <strong>📷 Camera Pair QR (Wi-Fi &amp; LAN)</strong>
           <div style="display:flex;gap:6px">
             <button id="pairModeWifiBtn" class="btn-b" onclick="setPairMode('wifi')">📶 Wi-Fi QR</button>
-            <button id="pairModeLanBtn" onclick="setPairMode('lan')">🔌 LAN Direct</button>
+            <button id="pairModeLanBtn" onclick="setPairMode('lan')">🔌 LAN QR</button>
           </div>
         </div>
 
         <div id="pairWifiWrap">
-          <div class="muted" style="margin:0 0 10px">Generate an offline Wi-Fi QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of the camera lens. Once it chimes "Connected to Wi-Fi", click <b>I Heard It → Scan LAN</b>.</div>
+          <div class="muted" style="margin:0 0 10px">Works even when your PC is on LAN! Generate an offline Wi-Fi QR code (<code>WIFI:T:...;S:...;P:...;;</code>) and hold it 15–20 cm in front of the camera lens. Once it chimes "Connected", press <b>I Heard It → Add &amp; Live View</b>.</div>
           <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:10px;margin-bottom:10px">
             <label class="muted">Wi-Fi Name (SSID)<br><input id="wqSsid" placeholder="e.g. Office_2.4G" style="width:100%"></label>
             <label class="muted">Wi-Fi Password<br><input id="wqPass" type="password" placeholder="Wi-Fi Password" style="width:100%"></label>
@@ -321,19 +370,27 @@
           <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px">
             <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" onchange="wqPass.type=this.checked?'text':'password'"> Show Password</label>
             <button class="btn-b" onclick="genWifiQr()">📷 Generate Wi-Fi QR</button>
-            <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It → Scan LAN</button>
+            <button class="btn-g" onclick="heardWifiCam()">🔊 I Heard It → Add &amp; Live View</button>
           </div>
-          <div id="wqBox" style="display:none;background:#fff;padding:16px;border-radius:14px;width:fit-content;margin:0 auto;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
-          <div id="wqMsg" class="muted" style="margin-top:8px;text-align:center"></div>
         </div>
 
         <div id="pairLanWrap" style="display:none">
-          <div class="muted" style="margin:0 0 10px">Connect the camera directly to your router/switch or PC with an Ethernet (LAN) cable. Even without changing your PC's IP, AP Enterprises broadcasts SADP / DHIP / ONVIF discovery across all LAN interfaces.</div>
-          <div style="display:flex;gap:8px;flex-wrap:wrap">
-            <button class="btn-g" onclick="scanNearbyLan()">🔌 Scan Nearby LAN / Cameras Now</button>
-            <button onclick="switchTab('scan')">📡 Open Full Scanner</button>
+          <div class="muted" style="margin:0 0 10px">Generate a <b>LAN Camera QR</b> (RTSP / Web Access link) to scan from phone or share with a technician — works directly on your wired LAN!</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:10px">
+            <label class="muted">Camera IP<br><input id="lqIp" placeholder="e.g. 192.168.1.108" style="width:100%"></label>
+            <label class="muted">RTSP / HTTP Port<br><input id="lqPort" value="554" style="width:100%"></label>
+            <label class="muted">Username<br><input id="lqUser" value="admin" style="width:100%"></label>
+            <label class="muted">Password<br><input id="lqPass" type="password" placeholder="Camera password" style="width:100%"></label>
+          </div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px">
+            <button class="btn-b" onclick="genLanQr()">📷 Generate LAN QR</button>
+            <button class="btn-g" onclick="heardWifiCam()">🔊 Add &amp; Live View</button>
+            <button onclick="setPairMode('wifi')">📶 Switch to Wi-Fi QR</button>
           </div>
         </div>
+
+        <div id="wqBox" style="display:none;background:#fff;padding:16px;border-radius:14px;width:fit-content;margin:10px auto 0;box-shadow:0 8px 28px rgba(0,0,0,.35)"></div>
+        <div id="wqMsg" class="muted" style="margin-top:8px;text-align:center"></div>
       </div>
 
       <div style="display:flex;flex-direction:column;gap:14px">
@@ -467,39 +524,106 @@ function switchTab(t){
   if(t==='nvr') refreshRecordings();
 }
 
-function sendPtz(cmd){
+let ptzDrawerOpen=false;
+function togglePtzDrawer(force){
+  ptzDrawerOpen = (typeof force === 'boolean') ? force : !ptzDrawerOpen;
+  ptzSideNav.style.transform = ptzDrawerOpen ? 'translateX(0)' : 'translateX(100%)';
   const ip=(ovIp.value||'').trim();
-  if(!ip){ ptzMsg.textContent='⚠️ Enter a camera IP address in the bar above first.'; return; }
-  const p=ovPass.value||'';
-  const cgiMap={
-    up:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Up&arg1=0&arg2=2&arg3=0`,
-    down:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Down&arg1=0&arg2=2&arg3=0`,
-    left:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Left&arg1=0&arg2=2&arg3=0`,
-    right:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=Right&arg1=0&arg2=2&arg3=0`,
-    stop:`http://${ip}/cgi-bin/ptz.cgi?action=stop&channel=1&code=Up&arg1=0&arg2=0&arg3=0`,
-    zoomin:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=ZoomTele&arg1=0&arg2=2&arg3=0`,
-    zoomout:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=ZoomWide&arg1=0&arg2=2&arg3=0`,
-    focusnear:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=FocusNear&arg1=0&arg2=2&arg3=0`,
-    focusfar:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=FocusFar&arg1=0&arg2=2&arg3=0`,
-    preset1:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=1&arg3=0`,
-    preset2:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=2&arg3=0`,
-    preset3:`http://${ip}/cgi-bin/ptz.cgi?action=start&channel=1&code=GotoPreset&arg1=0&arg2=3&arg3=0`
-  };
-  const target=cgiMap[cmd]||cgiMap.stop;
-  ptzMsg.textContent=`🎮 PTZ "${cmd.toUpperCase()}" sent → ${ip}`;
-  fetch(target,{mode:'no-cors',headers:p?{'Authorization':'Basic '+btoa((ovUser.value||'admin')+':'+p)}:{}}).catch(()=>{});
+  ptzTargetLbl.textContent = ip || 'Not set (enter IP in ONVIF tab)';
+}
+function openCamSettingsModal(){
+  const ip=(ovIp.value||'').trim();
+  csTargetLbl.textContent = ip ? `Camera: ${ip} (CH ${ovChSel.value||1})` : 'Camera: No IP selected — enter IP in ONVIF tab';
+  if(ip){ csNetIp.value = csNetIp.value || ip; loadCamSettingsForIp(ip); }
+  camSettingsModal.style.display='flex';
+}
+function closeCamSettingsModal(){ camSettingsModal.style.display='none'; }
+function switchCsTab(t){
+  csPaneImg.style.display = t==='img'?'grid':'none';
+  csPaneVid.style.display = t==='vid'?'grid':'none';
+  csPaneNet.style.display = t==='net'?'grid':'none';
+  csTabImg.className = t==='img'?'btn-b':'';
+  csTabVid.className = t==='vid'?'btn-b':'';
+  csTabNet.className = t==='net'?'btn-b':'';
+}
+function loadCamSettingsForIp(ip){
+  try{
+    const raw=localStorage.getItem('ap_cam_cfg_'+ip);
+    if(!raw) return;
+    const c=JSON.parse(raw);
+    if(c.bri!=null){csBri.value=c.bri;csBriVal.textContent=c.bri;}
+    if(c.con!=null){csCon.value=c.con;csConVal.textContent=c.con;}
+    if(c.sat!=null){csSat.value=c.sat;csSatVal.textContent=c.sat;}
+    if(c.shp!=null){csShp.value=c.shp;csShpVal.textContent=c.shp;}
+    if(c.mirror) csMirror.value=c.mirror;
+    if(c.ir) csIr.value=c.ir;
+    if(c.wdr) csWdr.value=c.wdr;
+    if(c.codec) csCodec.value=c.codec;
+    if(c.res) csRes.value=c.res;
+    if(c.fps) csFps.value=c.fps;
+    if(c.bit) csBit.value=c.bit;
+    if(c.rc) csRc.value=c.rc;
+    if(c.gop) csGop.value=c.gop;
+    if(c.netMode) csNetMode.value=c.netMode;
+    if(c.netIp) csNetIp.value=c.netIp;
+    if(c.netMask) csNetMask.value=c.netMask;
+    if(c.netGw) csNetGw.value=c.netGw;
+    if(c.netDns) csNetDns.value=c.netDns;
+    if(c.httpPort) csHttpPort.value=c.httpPort;
+    if(c.rtspPort) csRtspPort.value=c.rtspPort;
+    if(c.onvifPort) csOnvifPort.value=c.onvifPort;
+  }catch{}
+}
+async function sendPtz(cmd){
+  const ip=(ovIp.value||'').trim();
+  if(!ip){ ptzMsg.textContent='⚠️ Enter a camera IP address in ONVIF / Live tab first.'; return; }
+  ptzTargetLbl.textContent = ip;
+  ptzMsg.textContent=`⏳ Sending PTZ "${cmd.toUpperCase()}" → ${ip}…`;
+  try{
+    const r = await window.APTool.ptzCmd({
+      ip, httpPort: Number(csHttpPort?.value)||80,
+      username: (ovUser.value||'admin').trim(), password: ovPass.value||'',
+      cmd, speed: Number(ptzSpeed?.value)||4, channel: Number(ovChSel?.value)||1
+    });
+    ptzMsg.textContent = r?.ok
+      ? `✅ PTZ "${cmd.toUpperCase()}" OK (${r.protocol||'HTTP '+r.status})`
+      : `⚠️ ${r?.error||'Camera did not accept PTZ command.'}`;
+  }catch(e){
+    ptzMsg.textContent='⚠️ PTZ error: '+(e.message||e);
+  }
 }
 function resetCamSettings(){
   csBri.value=50; csCon.value=50; csSat.value=50; csShp.value=50;
   csBriVal.textContent='50'; csConVal.textContent='50'; csSatVal.textContent='50'; csShpVal.textContent='50';
-  csCodec.value='H.265'; csRes.value='1920x1080'; csFps.value='25'; csBit.value='4096';
-  csMsg.textContent='Defaults restored — click Apply Settings to save.';
+  csMirror.value='normal'; csIr.value='auto'; csWdr.value='off';
+  csCodec.value='H.265'; csRes.value='1920x1080'; csFps.value='25'; csBit.value='4096'; csRc.value='CBR'; csGop.value='50';
+  csMsg.textContent='Defaults restored — click Apply to Camera to send.';
 }
-function applyCamSettings(){
-  const ip=(ovIp.value||'').trim()||'default';
-  const cfg={bri:csBri.value,con:csCon.value,sat:csSat.value,shp:csShp.value,codec:csCodec.value,res:csRes.value,fps:csFps.value,bit:csBit.value};
-  localStorage.setItem('ap_cam_cfg_'+ip, JSON.stringify(cfg));
-  csMsg.textContent=`✅ Saved for ${ip}: ${cfg.codec} • ${cfg.res} @ ${cfg.fps}fps • ${cfg.bit}kbps (Bri ${cfg.bri} / Con ${cfg.con} / Sat ${cfg.sat} / Shp ${cfg.shp})`;
+async function applyCamSettings(){
+  const ip=(ovIp.value||'').trim();
+  const cfg={
+    bri:csBri.value,con:csCon.value,sat:csSat.value,shp:csShp.value,mirror:csMirror.value,ir:csIr.value,wdr:csWdr.value,
+    codec:csCodec.value,res:csRes.value,fps:csFps.value,bit:csBit.value,rc:csRc.value,gop:csGop.value,
+    netMode:csNetMode.value,netIp:csNetIp.value.trim(),netMask:csNetMask.value.trim(),netGw:csNetGw.value.trim(),netDns:csNetDns.value.trim(),
+    httpPort:csHttpPort.value,rtspPort:csRtspPort.value,onvifPort:csOnvifPort.value
+  };
+  localStorage.setItem('ap_cam_cfg_'+(ip||'default'), JSON.stringify(cfg));
+  if(!ip){ csMsg.textContent='✅ Saved locally. Enter a camera IP in ONVIF tab to push settings to a real camera.'; return; }
+  csApplyBtn.disabled=true;
+  csMsg.textContent=`⏳ Pushing Image / Video${csApplyNetChk.checked?' / Network':''} settings to ${ip}…`;
+  try{
+    const r=await window.APTool.applyCamSettings({
+      ip, httpPort: Number(cfg.httpPort)||80,
+      username:(ovUser.value||'admin').trim(), password:ovPass.value||'',
+      channel: Number(ovChSel?.value)||1, settings:cfg, applyNetwork:csApplyNetChk.checked
+    });
+    const res=r?.results||{};
+    const parts=Object.entries(res).map(([k,v])=>`${k.toUpperCase()}: ${v}`).join(' • ');
+    csMsg.textContent=(r?.ok?'✅ ':'⚠️ ')+(parts||r?.message||r?.error||'No response from camera.');
+  }catch(e){
+    csMsg.textContent='⚠️ Apply failed: '+(e.message||e);
+  }
+  csApplyBtn.disabled=false;
 }
 function genWifiQr(){
   const ssid=(wqSsid.value||'').trim();
@@ -516,9 +640,50 @@ function genWifiQr(){
     wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
   }
 }
-function heardWifiCam(){
-  setPairMode('lan');
-  scanNearbyLan();
+function genLanQr(){
+  const ip=(lqIp.value||ovIp.value||'').trim();
+  if(!ip){ wqMsg.textContent='⚠️ Enter a Camera IP (or scan LAN first).'; return; }
+  const port=(lqPort.value||'554').trim();
+  const u=encodeURIComponent((lqUser.value||'admin').trim());
+  const p=encodeURIComponent(lqPass.value||'');
+  const payload=port==='80'||port==='443'
+    ? `http${port==='443'?'s':''}://${ip}:${port}/`
+    : `rtsp://${u}:${p}@${ip}:${port}/cam/realmonitor?channel=1&subtype=0`;
+  if(window.APQr && window.APQr.toSvg){
+    wqBox.innerHTML=window.APQr.toSvg(payload,240);
+    wqBox.style.display='block';
+    wqMsg.textContent=`✅ LAN QR generated for ${ip}:${port} — scan to open or share.`;
+  } else {
+    wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
+  }
+}
+async function heardWifiCam(){
+  wqMsg.textContent='⏳ Scanning network to find camera, add to your Vault, and launch Live View…';
+  lanPairMsg.textContent='⏳ Scanning network for newly connected camera…';
+  try{
+    const r = await window.APTool.scan({ mode: 'all', allSeries: true });
+    const devs = (r?.devices || []).slice().sort((a,b)=>(isCctv(b)?1:0)-(isCctv(a)?1:0));
+    allDevs = r?.devices || allDevs;
+    const cam = devs.find(isCctv) || devs[0];
+    if(!cam){
+      wqMsg.textContent='ℹ️ No camera detected yet — wait 10s after the chime and click again.';
+      lanPairMsg.textContent='ℹ️ No camera found yet. Check power / LAN cable / Wi-Fi.';
+      return;
+    }
+    try{
+      const saved = await window.APTool.saveDevice({ ...cam, label: cam.label || (cam.vendor||'Camera')+' '+cam.ip });
+      if(saved?.savedDevices){ savedDevs = saved.savedDevices; renderSaved(); }
+    }catch{}
+    ovIp.value = cam.ip;
+    if(lqIp) lqIp.value = cam.ip;
+    if(typeof refreshAutoRtsp==='function') refreshAutoRtsp();
+    wqMsg.textContent=`✅ Added ${cam.ip} to Vault & launching Live View!`;
+    lanPairMsg.textContent=`✅ Added ${cam.ip} (${cam.vendor||cam.deviceType||'Camera'}) to Vault & opening Live View.`;
+    switchTab('onvif');
+    if(!activeStreamId && !liveTimer && typeof toggleLiveStream==='function') toggleLiveStream();
+  }catch(e){
+    wqMsg.textContent='⚠️ Scan failed: '+(e.message||e);
+  }
 }
 function setPairMode(mode){
   const isWifi = mode !== 'lan';

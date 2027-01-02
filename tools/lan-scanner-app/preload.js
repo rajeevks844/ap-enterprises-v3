@@ -42,5 +42,7 @@ contextBridge.exposeInMainWorld('APTool', {
     return () => ipcRenderer.removeListener('tool:update-progress', fn);
   },
   scanWifi: () => ipcRenderer.invoke('tool:scan-wifi'),
+  ptzCmd: (opts) => ipcRenderer.invoke('tool:ptz-cmd', opts),
+  applyCamSettings: (opts) => ipcRenderer.invoke('tool:apply-cam-settings', opts),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });
