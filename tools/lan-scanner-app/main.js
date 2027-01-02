@@ -436,7 +436,7 @@ function cmpVer(a, b) {
 
 function pickBestAsset(assets = []) {
   const names = assets.map((a) => ({ name: String(a.name || ''), url: String(a.browser_download_url || '') }));
-  if (process.platform === 'win32') return names.find((a) => /\.exe$/i.test(a.name));
+  if (process.platform === 'win32') return names.find((a) => /Setup\.exe$/i.test(a.name)) || names.find((a) => /\.exe$/i.test(a.name)) || names.find((a) => /\.msi$/i.test(a.name));
   if (process.platform === 'darwin') return names.find((a) => /\.dmg$/i.test(a.name)) || names.find((a) => /\.zip$/i.test(a.name));
   // Prefer .deb on Ubuntu/Debian for clean in-place upgrade via pkexec dpkg -i
   const isDebSys = fs.existsSync('/usr/bin/dpkg');
@@ -445,7 +445,7 @@ function pickBestAsset(assets = []) {
 }
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.1';
+  const currentVersion = app.getVersion() || '3.5.2';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {
@@ -493,9 +493,9 @@ ipcMain.handle('tool:download-update', async (_ev, opts = {}) => {
       return { ok: true, path: dest, autoInstall: 'appimage', message: 'New AppImage launched — closing old version…' };
     }
     if (process.platform === 'win32' && /\.exe$/i.test(dest)) {
-      spawn(dest, [], { detached: true, stdio: 'ignore' }).unref();
+      spawn(dest, ['/S'], { detached: true, stdio: 'ignore' }).unref();
       setTimeout(() => { isQuitting = true; app.quit(); }, 1000);
-      return { ok: true, path: dest, autoInstall: 'exe', message: 'New Windows installer launched — closing old version…' };
+      return { ok: true, path: dest, autoInstall: 'exe', message: 'New Windows installer started silently — restarting updated app…' };
     }
     shell.openPath(dest);
     return { ok: true, path: dest, autoInstall: 'open', message: 'Installer opened — drag to Applications to complete update.' };

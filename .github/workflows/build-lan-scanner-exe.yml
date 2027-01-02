@@ -51,6 +51,19 @@ jobs:
       - name: Install Electron 45 & electron-builder 26
         run: npm install --no-audit --no-fund
 
+      - name: Regenerate SHA-256 integrity manifest
+        run: |
+          node -e '
+            const fs=require("fs"), crypto=require("crypto");
+            const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
+            const targets=["main.js","preload.js","scanner-engine.js","stream-server.js","brands-db.js","xlsx-lite.js","index.html","assets/icon.png"];
+            const files={};
+            for(const f of targets){ if(fs.existsSync(f)) files[f]=crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); }
+            const manifest={app:"A.P. Enterprises IP Tool",version:pkg.version,algorithm:"SHA-256",generatedAt:new Date().toISOString(),files};
+            fs.writeFileSync("integrity.json", JSON.stringify(manifest,null,2)+"\n");
+            console.log("Generated integrity.json for v"+pkg.version);
+          '
+
       - name: Build native desktop app (${{ matrix.name }})
         shell: bash
         env:
@@ -78,26 +91,35 @@ jobs:
     needs: build-desktop
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository (for version & notes)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 10
+
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4
         with:
           path: release-assets
           merge-multiple: true
 
-      - name: Publish cross-platform release (ap-ip-tool-latest & lan-scanner-latest)
+      - name: Publish dynamic cross-platform release (versioned + ap-ip-tool-latest + lan-scanner-latest)
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          APP_VER=$(node -p "require('./tools/lan-scanner-app/package.json').version")
+          COMMIT_MSG=$(git log -1 --pretty=%s)
           (cd release-assets && sha256sum * > SHA256SUMS.txt)
           ls -lh release-assets/
           cat release-assets/SHA256SUMS.txt
-          for TAG in ap-ip-tool-latest lan-scanner-latest; do
+          NOTES="v${APP_VER} (${{ github.sha }}): ${COMMIT_MSG} — Auto-install update enabled (Windows NSIS/MSI, Ubuntu .deb/AppImage, macOS .dmg/.zip) + SHA256SUMS.txt."
+          TITLE="A.P. Enterprises IP Tool v${APP_VER} (Windows / Linux / macOS)"
+          for TAG in "ap-ip-tool-v${APP_VER}" ap-ip-tool-latest lan-scanner-latest; do
             gh release delete "$TAG" --repo "$GH_REPO" --yes 2>/dev/null || true
             gh release create "$TAG" release-assets/* \
               --repo "$GH_REPO" \
               --target "${{ github.sha }}" \
-              --title "A.P. Enterprises IP Tool v3.5.1 (Windows / Linux / macOS)" \
-              --notes "v3.5.1: In-app update release — RTSPS (TLS port 322) support across desktop & mobile, Instant Online / P2P removed, In-App MP4 Video Playback in NVR tab, Hide 2x2 Grid when stopped, Features PDF guide, copyright footer, 393+ camera brands, Auto-Install Updates & SHA256SUMS.txt." \
+              --title "$TITLE" \
+              --notes "$NOTES" \
               --latest=false
           done

@@ -782,12 +782,22 @@ function renderBrands(){
 }
 async function exportCsv(){ const r=await window.APTool.exportCsv(); if(r?.ok) msg.textContent='✅ Exported CSV: '+r.path; }
 
+let autoUpdateStarted=false;
 async function checkUpdates(manual=false){
   const r=await window.APTool.checkUpdate();
   if(r && r.ok && r.updateAvailable){
     updateInfo=r;
     updateText.textContent=`⬆️ New version v${r.latestVersion} available (you have v${r.currentVersion}) — ${r.assetName}`;
     updateBar.style.display='flex';
+    const autoOn = localStorage.getItem('ap_auto_update_v1') !== '0';
+    const activeRecs = await window.APTool.recList().catch(()=>[]);
+    if(autoOn && !autoUpdateStarted && !(Array.isArray(activeRecs) && activeRecs.length)){
+      autoUpdateStarted=true;
+      updateText.textContent=`⏳ Auto-installing update v${r.latestVersion}…`;
+      updateDlBtn.click();
+    } else if(Array.isArray(activeRecs) && activeRecs.length){
+      updateText.textContent=`⬆️ v${r.latestVersion} ready (auto-install paused while NVR recording is active)`;
+    }
   } else if(manual){
     msg.textContent=r?.ok?`✅ Up to date! v${r.currentVersion} (${r.source})`:`ℹ️ ${r?.error||'Could not check updates.'}`;
   }
@@ -798,6 +808,7 @@ updateDlBtn.onclick=async()=>{
   const r=await window.APTool.downloadUpdate({url:updateInfo.directUrl, assetName:updateInfo.assetName});
   updateDlBtn.textContent=r?.ok?'✓ Ready!':'⚠️ Failed';
   msg.textContent=r?.ok?(r.message||'Downloaded: '+r.path):('⚠️ '+(r?.error||'Update failed'));
+  if(!r?.ok) autoUpdateStarted=false;
 };
 updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExternal(updateInfo.releaseUrl); };
 
@@ -829,6 +840,7 @@ updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExterna
   savedDevs=db.savedDevices||[]; allDevs=db.lastScan||[];
   renderSaved(); renderScan(); startRecTicker();
   checkUpdates(false);
+  setInterval(()=>checkUpdates(false), 30*60*1000);
 })();
 </script>
 </body>
