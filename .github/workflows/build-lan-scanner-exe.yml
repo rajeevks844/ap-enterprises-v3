@@ -56,7 +56,7 @@ jobs:
           node -e '
             const fs=require("fs"), crypto=require("crypto");
             const pkg=JSON.parse(fs.readFileSync("package.json","utf8"));
-            const targets=["main.js","preload.js","scanner-engine.js","stream-server.js","brands-db.js","xlsx-lite.js","qr-local.js","index.html","assets/icon.png"];
+            const targets=["main.js","preload.js","scanner-engine.js","stream-server.js","brands-db.js","xlsx-lite.js","qr-local.js","design-system.css","index.html","assets/icon.png"];
             const files={};
             for(const f of targets){ if(fs.existsSync(f)) files[f]=crypto.createHash("sha256").update(fs.readFileSync(f)).digest("hex"); }
             const manifest={app:"A.P. Enterprises IP Tool",version:pkg.version,algorithm:"SHA-256",generatedAt:new Date().toISOString(),files};

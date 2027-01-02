@@ -1,7 +1,7 @@
 {
   "name": "ap-enterprises-ip-tool",
-  "version": "3.5.11",
-  "description": "A.P. Enterprises IP Tool — 390+ Brands, Wi-Fi/LAN Camera Pairing, Nearby Wi-Fi Scan, PTZ, Camera Settings, NVR & Auto-Update",
+  "version": "3.6.0",
+  "description": "A.P. Enterprises IP Tool — Professional Cross-Platform CCTV, ONVIF, NVR & Wi-Fi/LAN Camera Manager",
   "author": "A.P. Enterprises <apenterprises333@gmail.com>",
   "homepage": "https://apenterprises.store",
   "license": "MIT",
@@ -36,6 +36,7 @@
       "brands-db.js",
       "xlsx-lite.js",
       "qr-local.js",
+      "design-system.css",
       "integrity.json",
       "index.html",
       "assets/**/*"

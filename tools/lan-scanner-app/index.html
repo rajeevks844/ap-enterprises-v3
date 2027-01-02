@@ -4,233 +4,230 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: http://127.0.0.1:*; media-src 'self' file: data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'">
-<title>A.P. Enterprises IP Tool v3.5.1</title>
-<style>
-  *{box-sizing:border-box;margin:0;padding:0}
-  body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;background:#05070c;color:#f1f5f9;min-height:100vh;display:flex;flex-direction:column}
-  header{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px 18px;background:linear-gradient(90deg,#080e1c,#14080e);border-bottom:1px solid rgba(225,29,72,.42);flex-wrap:wrap}
-  .brand{display:flex;align-items:center;gap:12px}
-  .brand img{width:48px;height:48px;border-radius:50%;border:2px solid #e11d48;box-shadow:0 4px 16px rgba(225,29,72,.32);background:#fff;padding:2px;object-fit:contain}
-  .brand h1{font-size:18px;letter-spacing:.3px}.brand span{font-size:11px;color:#94a3b8;display:block}
-  #updateBar{display:none;background:linear-gradient(90deg,#0369a1,#be123c);padding:8px 18px;font-size:12.5px;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-  nav{display:flex;gap:6px;flex-wrap:wrap;padding:10px 18px;background:#070b14;border-bottom:1px solid rgba(255,255,255,.08)}
-  .tab{background:#0f172a;color:#cbd5e1;border:1px solid rgba(255,255,255,.12);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-  .tab.active{background:linear-gradient(135deg,#e11d48,#be123c);color:#fff;border-color:rgba(255,255,255,.22)}
-  main{flex:1;padding:14px 18px;max-width:1380px;width:100%;margin:0 auto}
-  .pane{display:none}.pane.active{display:block}
-  .bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
-  input,select,textarea{background:#0b101b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:8px 11px;font:inherit;font-size:12.5px}
-  textarea{width:100%;min-height:110px;font-family:ui-monospace,Consolas,monospace;font-size:12px;resize:vertical}
-  button{background:#1e293b;color:#f8fafc;border:1px solid rgba(255,255,255,.16);border-radius:8px;padding:7px 11px;font:inherit;font-size:12px;font-weight:700;cursor:pointer}
-  button:hover{border-color:#38bdf8}
-  .btn-r{background:linear-gradient(135deg,#e11d48,#be123c);border-color:rgba(255,255,255,.2)}
-  .btn-b{background:linear-gradient(135deg,#0284c7,#2563eb);border-color:#38bdf8}
-  .btn-g{background:linear-gradient(135deg,#15803d,#16a34a);border-color:#4ade80}
-  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
-  .card{background:#0b101b;border:1.5px solid rgba(255,255,255,.1);border-radius:10px;padding:12px;display:grid;gap:6px;overflow-wrap:anywhere;transition:border-color .15s,background .15s}
-  .card.selectable{cursor:pointer}
-  .card.selected{border-color:#38bdf8;background:rgba(2,132,199,.14);box-shadow:0 0 0 1px rgba(56,189,248,.35)}
-  .badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:10.5px;font-weight:700;background:rgba(34,197,94,.16);color:#4ade80;border:1px solid rgba(34,197,94,.38)}
-  .badge.c{background:rgba(56,189,248,.16);color:#38bdf8;border-color:rgba(56,189,248,.38)}
-  .badge.w{background:rgba(245,158,11,.18);color:#fbbf24;border-color:rgba(245,158,11,.4)}
-  .badge.r{background:rgba(225,29,72,.2);color:#fb7185;border-color:rgba(225,29,72,.45)}
-  .mono{font-family:ui-monospace,Consolas,monospace;font-size:11.5px;color:#38bdf8;word-break:break-all}
-  .url-box{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:7px 10px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
-  .muted{font-size:12px;color:#94a3b8}
-  .prog-wrap{display:none;background:#0b101b;border:1px solid rgba(56,189,248,.32);border-radius:10px;padding:10px 12px;margin-bottom:10px}
-  .prog-bar{height:8px;background:#1e293b;border-radius:999px;overflow:hidden;margin-top:6px}
-  .prog-fill{height:100%;width:0%;background:linear-gradient(90deg,#0284c7,#e11d48);transition:width .25s ease}
-  .bgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:8px}
-  .bcard{background:#0b101b;border:1px solid rgba(255,255,255,.09);border-radius:9px;padding:10px;cursor:pointer;display:grid;gap:3px}
-  .bcard:hover{border-color:#e11d48}
-  .stream-box{margin-top:10px;background:#020617;border:1.5px solid rgba(56,189,248,.38);border-radius:12px;padding:10px;min-height:290px;display:grid;place-items:center;text-align:center;overflow:hidden}
-  .stream-box img{max-width:100%;max-height:500px;border-radius:8px;background:#000}
-  .ch-bar{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:4px}
-  .ch-chip{padding:5px 10px;border-radius:8px;background:#0f172a;border:1px solid rgba(56,189,248,.3);font-size:11.5px;font-weight:700;cursor:pointer;color:#e2e8f0}
-  .ch-chip.active{background:linear-gradient(135deg,#0284c7,#2563eb);color:#fff;border-color:#7dd3fc}
-  .quad-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-  .quad-tile{background:#000;border:1px solid rgba(56,189,248,.35);border-radius:8px;overflow:hidden;position:relative;min-height:195px;display:grid;place-items:center;cursor:zoom-in}
-  .quad-tile img{width:100%;height:100%;max-height:280px;object-fit:contain}
-  .quad-tile.enlarged{position:fixed;inset:14px;z-index:999;border:2px solid #38bdf8;border-radius:14px;box-shadow:0 0 0 9999px rgba(0,0,0,.85);cursor:zoom-out;min-height:0}
-  .quad-tile.enlarged img{max-height:92vh;max-width:96vw}
-  .quad-label{position:absolute;top:6px;left:6px;background:rgba(2,6,23,.85);color:#38bdf8;font-size:10.5px;font-weight:800;padding:2px 7px;border-radius:6px;border:1px solid rgba(56,189,248,.4);z-index:2}
-  .quad-rec{position:absolute;top:6px;right:6px;background:rgba(225,29,72,.92);color:#fff;font-size:10px;font-weight:800;padding:2px 7px;border-radius:6px;z-index:2;border:none;cursor:pointer}
-  .odm-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:8px;margin-top:6px}
-  .odm-kv{background:#05070c;border:1px solid rgba(255,255,255,.09);border-radius:8px;padding:8px 10px}
-  .odm-kv small{display:block;font-size:10px;color:#94a3b8;text-transform:uppercase;letter-spacing:.5px}
-  .odm-kv strong{font-size:12.5px;color:#f8fafc}
-  details.debug-box{margin-top:10px;background:#0b101b;border:1px solid rgba(255,255,255,.12);border-radius:10px;padding:8px 12px}
-  details.debug-box summary{cursor:pointer;font-size:12px;font-weight:700;color:#94a3b8}
-  table{width:100%;border-collapse:collapse;font-size:12px;margin-top:8px}
-  th,td{border:1px solid rgba(255,255,255,.1);padding:7px 8px;text-align:left;vertical-align:top}
-  th{background:#0f172a;color:#38bdf8;font-size:11px;text-transform:uppercase}
-  .tbl-wrap{overflow-x:auto}
-  pre{background:#020617;border:1px solid rgba(56,189,248,.28);border-radius:8px;padding:10px;color:#38bdf8;font-size:11.5px;white-space:pre-wrap;word-break:break-word;margin-top:8px}
-</style>
+<title>A.P. Enterprises IP Tool v3.6.0</title>
+<script>
+(function(){
+  try {
+    var pref = localStorage.getItem('ap_theme_v1') || 'system';
+    var dark = pref === 'dark' || (pref === 'system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+    document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  } catch (e) {}
+})();
+</script>
+<link rel="stylesheet" href="./design-system.css">
 </head>
 <body>
 <div id="updateBar">
-  <span id="updateText">⬆️ A new version of A.P. Enterprises IP Tool is available!</span>
+  <span id="updateText">A new version of A.P. Enterprises IP Tool is available.</span>
   <div style="display:flex;gap:8px;flex-wrap:wrap">
-    <button class="btn-g" id="updateDlBtn">⬇️ Update &amp; Install</button>
-    <button id="updatePageBtn" style="display:none">🌐 Website</button>
+    <button class="btn-b" id="updateDlBtn">Update &amp; Install</button>
+    <button id="updatePageBtn" style="display:none">Website</button>
     <button onclick="updateBar.style.display='none'">Later</button>
   </div>
 </div>
-<div id="updateModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:9999;align-items:center;justify-content:center;padding:18px">
-  <div style="width:100%;max-width:440px;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:22px;box-shadow:0 24px 60px rgba(0,0,0,.55);color:#f1f5f9">
+
+<!-- Update Modal -->
+<div id="updateModal" class="ds-modal-backdrop" style="z-index:9999">
+  <div class="ds-modal ds-modal-sm">
     <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px">
-      <h3 style="margin:0;font-size:17px;color:#38bdf8">⬆️ Update Available</h3>
-      <button id="umCloseBtn" style="background:transparent;border:1px solid #334155;color:#cbd5e1;border-radius:8px;padding:4px 10px;cursor:pointer">✕</button>
+      <h3 style="margin:0;font-size:15px;font-weight:600">Update Available</h3>
+      <button id="umCloseBtn" style="height:28px;width:28px;padding:0">×</button>
     </div>
-    <p id="umMsg" style="margin:0 0 12px;font-size:13px;line-height:1.5;color:#cbd5e1">A new version of A.P. Enterprises IP Tool is ready to install.</p>
-    <div id="umMeta" style="font-size:11.5px;color:#94a3b8;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:8px 10px;margin-bottom:12px;word-break:break-all"></div>
+    <p id="umMsg" class="muted" style="margin:0 0 12px;font-size:13px;line-height:1.5">A new version of A.P. Enterprises IP Tool is ready to install.</p>
+    <div id="umMeta" style="font-size:11.5px;color:var(--color-text-secondary);background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:12px;word-break:break-all"></div>
     <div id="umProgWrap" style="display:none;margin-bottom:12px">
-      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:#94a3b8;margin-bottom:5px">
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--color-text-secondary);margin-bottom:4px">
         <span id="umProgLbl">Downloading update…</span>
         <span id="umProgPct">0%</span>
       </div>
-      <div style="height:8px;background:#1e293b;border-radius:99px;overflow:hidden">
-        <div id="umProgFill" style="height:100%;width:0%;background:linear-gradient(90deg,#0ea5e9,#22c55e);transition:width .15s"></div>
+      <div class="prog-bar" style="margin-top:0">
+        <div id="umProgFill" class="prog-fill"></div>
       </div>
     </div>
-    <div id="umErr" style="display:none;font-size:12px;color:#fecaca;background:rgba(127,29,29,.45);border:1px solid #991b1b;border-radius:10px;padding:8px 10px;margin-bottom:12px;line-height:1.45"></div>
+    <div id="umErr" style="display:none;font-size:12px;color:var(--color-error-text);background:var(--color-error-soft);border:1px solid var(--color-error);border-radius:var(--radius-sm);padding:8px 10px;margin-bottom:12px;line-height:1.45"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
-      <button id="umLaterBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #334155;background:#1e293b;color:#e2e8f0;cursor:pointer">Later</button>
-      <button id="umPageBtn" style="display:none;padding:8px 12px;border-radius:9px;border:1px solid #0284c7;background:rgba(2,132,199,.18);color:#7dd3fc;cursor:pointer">🌐 Website</button>
-      <button id="umBgBtn" style="padding:8px 12px;border-radius:9px;border:1px solid #6366f1;background:rgba(99,102,241,.22);color:#c7d2fe;cursor:pointer;font-weight:700">⬇️ Background</button>
-      <button id="umInstallBtn" class="btn-g" style="padding:8px 14px;border-radius:9px;border:none;cursor:pointer;font-weight:700">⬇️ Update &amp; Install</button>
+      <button id="umLaterBtn">Later</button>
+      <button id="umPageBtn" style="display:none">Website</button>
+      <button id="umBgBtn">Download in Background</button>
+      <button id="umInstallBtn" class="btn-b">Update &amp; Install</button>
     </div>
   </div>
 </div>
 
-<header>
-  <div class="brand">
-    <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
-    <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.11</span></h1>
-      <span id="hostMeta">v3.5.11 • Real SADP/DHIP/ONVIF Discovery • Clean UI • Right-Side PTZ • Background Updates</span>
-    </div>
-  </div>
-  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
-    <button class="btn-b" onclick="togglePtzDrawer()">🎮 PTZ</button>
-    <button class="btn-g" onclick="openCamSettingsModal()">⚙️ Camera Settings</button>
-    <button onclick="window.APTool.openExternal('https://apenterprises.store/')">🏠 Website Home</button>
-    <button onclick="checkUpdates(true)">🔄 Check Update</button>
-    <button onclick="exportCsv()">⬇️ Export CSV</button>
-    <span class="badge" id="integrityBadge">🛡️ Verifying…</span>
-    <span class="badge c" id="brandBadge">Brands</span>
-  </div>
-</header>
-
 <!-- Persistent Right-Side PTZ Drawer Handle -->
-<button id="ptzTabHandle" onclick="togglePtzDrawer()" title="Open PTZ Control Side Nav" style="position:fixed;right:0;top:50%;transform:translateY(-50%);z-index:920;background:linear-gradient(180deg,#0284c7,#1d4ed8);color:#fff;border:none;border-radius:10px 0 0 10px;padding:12px 7px;cursor:pointer;font-size:12px;font-weight:700;writing-mode:vertical-rl;letter-spacing:1px;box-shadow:-4px 0 18px rgba(0,0,0,.4)">🎮 PTZ</button>
+<button id="ptzTabHandle" onclick="togglePtzDrawer()" title="Open PTZ Control">PTZ</button>
 
 <!-- Right-Side PTZ Side Nav Drawer -->
-<aside id="ptzSideNav" style="position:fixed;top:0;right:0;bottom:0;width:270px;max-width:92vw;background:#0f172a;border-left:1px solid #334155;box-shadow:-12px 0 40px rgba(0,0,0,.6);z-index:950;transform:translateX(100%);transition:transform .25s ease-out;display:flex;flex-direction:column;padding:16px;gap:12px;overflow-y:auto">
-  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #1e293b;padding-bottom:10px">
-    <strong style="color:#38bdf8;font-size:15px">🎮 PTZ Side Control</strong>
-    <button onclick="togglePtzDrawer(false)" style="padding:4px 9px">✕</button>
+<aside id="ptzSideNav">
+  <div style="display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--color-divider);padding-bottom:10px">
+    <strong style="font-size:14px;font-weight:600">PTZ Control</strong>
+    <button onclick="togglePtzDrawer(false)" style="height:26px;width:26px;padding:0">×</button>
   </div>
-  <div style="font-size:12px;color:#94a3b8">Target Camera: <b id="ptzTargetLbl" style="color:#f1f5f9">Not set</b></div>
-  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+  <div class="muted" style="font-size:12px">Target: <b id="ptzTargetLbl" style="color:var(--color-text-primary)">Not set</b></div>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px">
     <div></div>
-    <button class="btn-b" onclick="sendPtz('up')">⬆️</button>
+    <button onclick="sendPtz('up')" title="Tilt Up">▲</button>
     <div></div>
-    <button class="btn-b" onclick="sendPtz('left')">⬅️</button>
-    <button class="btn-r" onclick="sendPtz('stop')">⏹</button>
-    <button class="btn-b" onclick="sendPtz('right')">➡️</button>
+    <button onclick="sendPtz('left')" title="Pan Left">◀</button>
+    <button class="btn-r" onclick="sendPtz('stop')" title="Stop">■</button>
+    <button onclick="sendPtz('right')" title="Pan Right">▶</button>
     <div></div>
-    <button class="btn-b" onclick="sendPtz('down')">⬇️</button>
+    <button onclick="sendPtz('down')" title="Tilt Down">▼</button>
     <div></div>
   </div>
-  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
-    <button onclick="sendPtz('zoomin')">🔍+ Zoom In</button>
-    <button onclick="sendPtz('zoomout')">🔍− Zoom Out</button>
-    <button onclick="sendPtz('focusnear')">🎯 Focus +</button>
-    <button onclick="sendPtz('focusfar')">🔭 Focus −</button>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+    <button onclick="sendPtz('zoomin')">Zoom +</button>
+    <button onclick="sendPtz('zoomout')">Zoom −</button>
+    <button onclick="sendPtz('focusnear')">Focus +</button>
+    <button onclick="sendPtz('focusfar')">Focus −</button>
   </div>
-  <label style="font-size:12px;color:#cbd5e1">PTZ Speed: <b id="ptzSpdVal">4</b>
-    <input id="ptzSpeed" type="range" min="1" max="8" value="4" style="width:100%" oninput="ptzSpdVal.textContent=this.value">
+  <label class="muted" style="font-size:12px">Speed: <b id="ptzSpdVal" style="color:var(--color-text-primary)">4</b>
+    <input id="ptzSpeed" type="range" min="1" max="8" value="4" style="width:100%;margin-top:4px" oninput="ptzSpdVal.textContent=this.value">
   </label>
   <div style="display:flex;gap:6px">
-    <button class="btn-g" style="flex:1" onclick="sendPtz('preset1')">P1</button>
-    <button class="btn-g" style="flex:1" onclick="sendPtz('preset2')">P2</button>
-    <button class="btn-g" style="flex:1" onclick="sendPtz('preset3')">P3</button>
+    <button style="flex:1" onclick="sendPtz('preset1')">P1</button>
+    <button style="flex:1" onclick="sendPtz('preset2')">P2</button>
+    <button style="flex:1" onclick="sendPtz('preset3')">P3</button>
   </div>
-  <div id="ptzMsg" class="muted" style="font-size:11.5px;line-height:1.4;background:#1e293b;border:1px solid #334155;border-radius:9px;padding:8px">Select a camera IP and click any direction or preset.</div>
-  <button class="btn-g" style="margin-top:auto" onclick="togglePtzDrawer(false);openCamSettingsModal()">⚙️ Full Camera Settings</button>
+  <div id="ptzMsg" class="muted" style="font-size:11.5px;line-height:1.45;background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:8px">Select a camera IP to send PTZ commands.</div>
+  <button class="btn-b" style="margin-top:auto" onclick="togglePtzDrawer(false);openCamSettingsModal()">Camera Settings</button>
 </aside>
 
-<!-- Top-Right A-to-Z Camera Settings Modal (Network / Image / Video) -->
-<div id="camSettingsModal" style="display:none;position:fixed;inset:0;background:rgba(2,6,23,.78);backdrop-filter:blur(6px);z-index:960;align-items:center;justify-content:center;padding:16px">
-  <div style="width:100%;max-width:680px;max-height:92vh;overflow-y:auto;background:#0f172a;border:1px solid #334155;border-radius:16px;padding:20px;box-shadow:0 24px 60px rgba(0,0,0,.6);color:#f1f5f9">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid #1e293b;padding-bottom:10px;margin-bottom:12px">
+<!-- Camera A-to-Z Settings Modal -->
+<div id="camSettingsModal" class="ds-modal-backdrop">
+  <div class="ds-modal">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;border-bottom:1px solid var(--color-divider);padding-bottom:12px;margin-bottom:12px">
       <div>
-        <strong style="font-size:16px;color:#38bdf8">⚙️ Camera A-to-Z Settings</strong>
+        <strong style="font-size:15px;font-weight:600">Camera Settings</strong>
         <div class="muted" id="csTargetLbl" style="font-size:11.5px">Camera: —</div>
       </div>
-      <button onclick="closeCamSettingsModal()" style="padding:4px 10px">✕</button>
+      <button onclick="closeCamSettingsModal()" style="height:28px;width:28px;padding:0">×</button>
     </div>
 
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px">
-      <button id="csTabImg" class="btn-b" onclick="switchCsTab('img')">🎨 Image</button>
-      <button id="csTabVid" onclick="switchCsTab('vid')">🎬 Video / RTSP</button>
-      <button id="csTabNet" onclick="switchCsTab('net')">🌐 Network</button>
+    <div class="bar" style="margin-bottom:14px">
+      <button id="csTabImg" class="btn-b" onclick="switchCsTab('img')">Image</button>
+      <button id="csTabVid" onclick="switchCsTab('vid')">Video / RTSP</button>
+      <button id="csTabNet" onclick="switchCsTab('net')">Network</button>
     </div>
 
-    <div id="csPaneImg" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
-      <label>Brightness: <b id="csBriVal">50</b><br><input id="csBri" type="range" min="0" max="100" value="50" style="width:100%" oninput="csBriVal.textContent=this.value"></label>
-      <label>Contrast: <b id="csConVal">50</b><br><input id="csCon" type="range" min="0" max="100" value="50" style="width:100%" oninput="csConVal.textContent=this.value"></label>
-      <label>Saturation: <b id="csSatVal">50</b><br><input id="csSat" type="range" min="0" max="100" value="50" style="width:100%" oninput="csSatVal.textContent=this.value"></label>
-      <label>Sharpness: <b id="csShpVal">50</b><br><input id="csShp" type="range" min="0" max="100" value="50" style="width:100%" oninput="csShpVal.textContent=this.value"></label>
-      <label>Mirror / Flip<br><select id="csMirror" style="width:100%"><option value="normal">Normal</option><option value="mirror">Mirror (Horizontal)</option><option value="flip">Flip (Vertical)</option><option value="both">Mirror + Flip (180°)</option></select></label>
-      <label>IR / Night Vision<br><select id="csIr" style="width:100%"><option value="auto">Auto</option><option value="on">Force On (B&amp;W)</option><option value="off">Off (Color)</option></select></label>
-      <label>WDR<br><select id="csWdr" style="width:100%"><option value="off">Off</option><option value="low">Low</option><option value="mid">Medium</option><option value="high">High</option></select></label>
+    <div id="csPaneImg" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12px">
+      <label class="muted">Brightness: <b id="csBriVal" style="color:var(--color-text-primary)">50</b><br><input id="csBri" type="range" min="0" max="100" value="50" style="width:100%" oninput="csBriVal.textContent=this.value"></label>
+      <label class="muted">Contrast: <b id="csConVal" style="color:var(--color-text-primary)">50</b><br><input id="csCon" type="range" min="0" max="100" value="50" style="width:100%" oninput="csConVal.textContent=this.value"></label>
+      <label class="muted">Saturation: <b id="csSatVal" style="color:var(--color-text-primary)">50</b><br><input id="csSat" type="range" min="0" max="100" value="50" style="width:100%" oninput="csSatVal.textContent=this.value"></label>
+      <label class="muted">Sharpness: <b id="csShpVal" style="color:var(--color-text-primary)">50</b><br><input id="csShp" type="range" min="0" max="100" value="50" style="width:100%" oninput="csShpVal.textContent=this.value"></label>
+      <label class="muted">Mirror / Flip<br><select id="csMirror" style="width:100%;margin-top:4px"><option value="normal">Normal</option><option value="mirror">Mirror (Horizontal)</option><option value="flip">Flip (Vertical)</option><option value="both">Mirror + Flip (180°)</option></select></label>
+      <label class="muted">IR / Night Vision<br><select id="csIr" style="width:100%;margin-top:4px"><option value="auto">Auto</option><option value="on">Force On (B&amp;W)</option><option value="off">Off (Color)</option></select></label>
+      <label class="muted">WDR<br><select id="csWdr" style="width:100%;margin-top:4px"><option value="off">Off</option><option value="low">Low</option><option value="mid">Medium</option><option value="high">High</option></select></label>
     </div>
 
-    <div id="csPaneVid" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
-      <label>Video Codec<br><select id="csCodec" style="width:100%"><option>H.265</option><option>H.264</option><option>MJPEG</option></select></label>
-      <label>Resolution<br><select id="csRes" style="width:100%"><option>3840x2160</option><option>2560x1440</option><option>1920x1080</option><option>1280x720</option><option>640x360</option></select></label>
-      <label>Frame Rate (FPS)<br><select id="csFps" style="width:100%"><option>30</option><option>25</option><option>20</option><option>15</option><option>10</option></select></label>
-      <label>Bitrate (kbps)<br><select id="csBit" style="width:100%"><option>8192</option><option>4096</option><option>2048</option><option>1024</option><option>512</option></select></label>
-      <label>Rate Control<br><select id="csRc" style="width:100%"><option value="CBR">CBR (Constant)</option><option value="VBR">VBR (Variable)</option></select></label>
-      <label>I-Frame (GOP)<br><input id="csGop" type="number" min="1" max="200" value="50" style="width:100%"></label>
+    <div id="csPaneVid" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12px">
+      <label class="muted">Video Codec<br><select id="csCodec" style="width:100%;margin-top:4px"><option>H.265</option><option>H.264</option><option>MJPEG</option></select></label>
+      <label class="muted">Resolution<br><select id="csRes" style="width:100%;margin-top:4px"><option>3840x2160</option><option>2560x1440</option><option>1920x1080</option><option>1280x720</option><option>640x360</option></select></label>
+      <label class="muted">Frame Rate (FPS)<br><select id="csFps" style="width:100%;margin-top:4px"><option>30</option><option>25</option><option>20</option><option>15</option><option>10</option></select></label>
+      <label class="muted">Bitrate (kbps)<br><select id="csBit" style="width:100%;margin-top:4px"><option>8192</option><option>4096</option><option>2048</option><option>1024</option><option>512</option></select></label>
+      <label class="muted">Rate Control<br><select id="csRc" style="width:100%;margin-top:4px"><option value="CBR">CBR (Constant)</option><option value="VBR">VBR (Variable)</option></select></label>
+      <label class="muted">I-Frame (GOP)<br><input id="csGop" type="number" min="1" max="200" value="50" style="width:100%;margin-top:4px"></label>
     </div>
 
-    <div id="csPaneNet" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12.5px">
-      <label>IP Mode<br><select id="csNetMode" style="width:100%"><option value="static">Static IP</option><option value="dhcp">DHCP (Auto)</option></select></label>
-      <label>IP Address<br><input id="csNetIp" placeholder="192.168.1.108" style="width:100%"></label>
-      <label>Subnet Mask<br><input id="csNetMask" value="255.255.255.0" style="width:100%"></label>
-      <label>Default Gateway<br><input id="csNetGw" placeholder="192.168.1.1" style="width:100%"></label>
-      <label>Primary DNS<br><input id="csNetDns" value="8.8.8.8" style="width:100%"></label>
-      <label>HTTP Port<br><input id="csHttpPort" type="number" value="80" style="width:100%"></label>
-      <label>RTSP Port<br><input id="csRtspPort" type="number" value="554" style="width:100%"></label>
-      <label>ONVIF Port<br><input id="csOnvifPort" type="number" value="80" style="width:100%"></label>
-      <label style="grid-column:1/-1;display:inline-flex;gap:6px;align-items:center;cursor:pointer"><input type="checkbox" id="csApplyNetChk"> Also push Network IP/Port changes to camera (can disconnect current session if IP changes)</label>
+    <div id="csPaneNet" style="display:none;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;font-size:12px">
+      <label class="muted">IP Mode<br><select id="csNetMode" style="width:100%;margin-top:4px"><option value="static">Static IP</option><option value="dhcp">DHCP (Auto)</option></select></label>
+      <label class="muted">IP Address<br><input id="csNetIp" placeholder="192.168.1.108" style="width:100%;margin-top:4px"></label>
+      <label class="muted">Subnet Mask<br><input id="csNetMask" value="255.255.255.0" style="width:100%;margin-top:4px"></label>
+      <label class="muted">Default Gateway<br><input id="csNetGw" placeholder="192.168.1.1" style="width:100%;margin-top:4px"></label>
+      <label class="muted">Primary DNS<br><input id="csNetDns" value="8.8.8.8" style="width:100%;margin-top:4px"></label>
+      <label class="muted">HTTP Port<br><input id="csHttpPort" type="number" value="80" style="width:100%;margin-top:4px"></label>
+      <label class="muted">RTSP Port<br><input id="csRtspPort" type="number" value="554" style="width:100%;margin-top:4px"></label>
+      <label class="muted">ONVIF Port<br><input id="csOnvifPort" type="number" value="80" style="width:100%;margin-top:4px"></label>
+      <label class="muted" style="grid-column:1/-1;display:inline-flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="csApplyNetChk"> Also push Network IP/Port changes to camera</label>
     </div>
 
-    <div id="csMsg" class="muted" style="margin-top:14px;background:#1e293b;border:1px solid #334155;border-radius:10px;padding:9px 11px;font-size:12px;line-height:1.45">Changes are sent directly to the camera via HTTP CGI (Basic/Digest Auth) and saved per camera IP.</div>
+    <div id="csMsg" class="muted" style="margin-top:14px;background:var(--color-bg);border:1px solid var(--color-border);border-radius:var(--radius-sm);padding:8px 10px;font-size:12px;line-height:1.45">Changes are sent directly to the camera via HTTP CGI (Basic/Digest Auth) and saved per camera IP.</div>
 
     <div style="display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;margin-top:14px">
       <button onclick="resetCamSettings()">Reset Defaults</button>
       <button onclick="closeCamSettingsModal()">Close</button>
-      <button class="btn-g" id="csApplyBtn" onclick="applyCamSettings()">✅ Apply to Camera</button>
+      <button class="btn-b" id="csApplyBtn" onclick="applyCamSettings()">Apply to Camera</button>
     </div>
   </div>
 </div>
 
-<nav>
-  <button class="tab active" data-t="scan">📡 Scanner</button>
-  <button class="tab" data-t="onvif">🎯 ONVIF / Live / PTZ</button>
-  <button class="tab" data-t="wifiqr">📷 Wi-Fi QR Pair</button>
-  <button class="tab" data-t="nvr">⏺️ NVR Recorder (<span id="recCnt">0</span>)</button>
-  <button class="tab" data-t="bulk">🧪 Bulk RTSP / Ping / Excel</button>
-  <button class="tab" data-t="brands">🎥 Brands (<span id="bCnt">0</span>)</button>
-  <button class="tab" data-t="saved">💾 Vault (<span id="sCnt">0</span>)</button>
-</nav>
+<!-- Main Desktop App Shell -->
+<div class="app-shell">
+  <nav class="sidebar" aria-label="Primary Navigation">
+    <div class="sb-brand">
+      <img src="./assets/icon.png" alt="A.P. Enterprises">
+      <div class="sb-brand-txt">
+        <strong>A.P. Enterprises</strong>
+        <span id="hdrVer">v3.6.0</span>
+      </div>
+    </div>
 
-<main>
+    <div class="sb-group">Discovery</div>
+    <button class="tab active" data-t="scan">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="2"/><path d="M16.24 7.76a6 6 0 0 1 0 8.49m-8.48-.01a6 6 0 0 1 0-8.49m11.31-2.82a10 10 0 0 1 0 14.14m-14.14 0a10 10 0 0 1 0-14.14"/></svg>
+      <span>Scanner</span>
+    </button>
+    <button class="tab" data-t="wifiqr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><path d="M14 14h3v3h-3zm4 4h3v3h-3zm0-4h3m-3 7"/></svg>
+      <span>Wi-Fi Pair QR</span>
+    </button>
+
+    <div class="sb-group">Monitoring</div>
+    <button class="tab" data-t="onvif">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><polygon points="23 7 16 12 23 17 23 7"/><rect x="1" y="5" width="15" height="14" rx="2"/></svg>
+      <span>Live &amp; PTZ</span>
+    </button>
+    <button class="tab" data-t="nvr">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3" fill="currentColor"/></svg>
+      <span>NVR Recorder</span>
+      <span class="cnt" id="recCnt">0</span>
+    </button>
+
+    <div class="sb-group">Tools</div>
+    <button class="tab" data-t="bulk">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+      <span>Bulk Tester</span>
+    </button>
+    <button class="tab" data-t="brands">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span>Brands</span>
+      <span class="cnt" id="bCnt">0</span>
+    </button>
+    <button class="tab" data-t="saved">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+      <span>Vault</span>
+      <span class="cnt" id="sCnt">0</span>
+    </button>
+
+    <div class="sb-footer">
+      <div class="theme-seg" role="group" aria-label="Theme">
+        <button type="button" data-theme-opt="light" onclick="setAppTheme('light')">Light</button>
+        <button type="button" data-theme-opt="dark" onclick="setAppTheme('dark')">Dark</button>
+        <button type="button" data-theme-opt="system" onclick="setAppTheme('system')">Auto</button>
+      </div>
+      <div style="display:flex;gap:6px">
+        <button style="flex:1;height:28px;font-size:11.5px" onclick="exportCsv()">Export CSV</button>
+        <button style="flex:1;height:28px;font-size:11.5px" onclick="window.APTool.openExternal('https://apenterprises.store/')">Website</button>
+      </div>
+    </div>
+  </nav>
+
+  <div class="content-col">
+    <header class="topbar">
+      <div class="tb-left">
+        <h1 id="pageTitle">IP Tool — Scanner</h1>
+        <span class="tb-sub" id="hostMeta">v3.6.0 • Multi-Series Discovery</span>
+      </div>
+      <div class="tb-right">
+        <span class="badge" id="integrityBadge">Verifying…</span>
+        <span class="badge c" id="brandBadge">Brands</span>
+        <button onclick="checkUpdates(true)">Check Update</button>
+        <button onclick="togglePtzDrawer()">PTZ</button>
+        <button class="btn-b" onclick="openCamSettingsModal()">Settings</button>
+      </div>
+    </header>
+
+    <main class="workspace">
   <!-- TAB 1: MULTI-SERIES SCANNER (CLICK ANYWHERE TO SELECT + LIVE PROGRESS/ETA) -->
   <section class="pane active" id="pScan">
     <div class="bar" style="gap:6px">
@@ -483,6 +480,8 @@
     <div class="grid" id="savedGrid"></div>
   </section>
 </main>
+  </div>
+</div>
 
 <script src="./qr-local.js"></script>
 <script>
@@ -498,11 +497,25 @@ const isCctv=d=>['camera','nvr','dvr'].includes(d.deviceType)||/SADP|CP\+|DHIP|O
 const icon=d=>({camera:'📹',nvr:'🗄️',dvr:'📼',phone:'📱',pc:'💻',router:'🌐',printer:'🖨️',iot:'📡'}[d.deviceType]||'🔌');
 const maskUrl=u=>String(u||'').replace(/\/\/([^:@/]+):([^@/]+)@/,'//$1:••••••@');
 
+function setAppTheme(pref){
+  const p = ['light','dark','system'].includes(pref) ? pref : 'system';
+  localStorage.setItem('ap_theme_v1', p);
+  const dark = p==='dark' || (p==='system' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+  document.querySelectorAll('[data-theme-opt]').forEach(b=>b.classList.toggle('active', b.dataset.themeOpt===p));
+}
+setAppTheme(localStorage.getItem('ap_theme_v1') || 'system');
+try { window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', ()=>{ if((localStorage.getItem('ap_theme_v1')||'system')==='system') setAppTheme('system'); }); } catch {}
+
+let wifiAutoScanned=false;
+const tabTitles={scan:'Scanner',onvif:'Live & PTZ',wifiqr:'Wi-Fi Pair QR',nvr:'NVR Recorder',bulk:'Bulk Tester',brands:'Brands',saved:'Vault'};
 function switchTab(t){
   document.querySelectorAll('nav .tab').forEach(x=>x.classList.toggle('active',x.dataset.t===t));
   const map={scan:'pScan',onvif:'pOnvif',wifiqr:'pWifiQr',nvr:'pNvr',bulk:'pBulk',brands:'pBrands',saved:'pSaved',features:'pFeatures'};
   Object.entries(map).forEach(([k,id])=>{ const el=document.getElementById(id); if(el) el.classList.toggle('active',k===t); });
+  if(typeof pageTitle!=='undefined'&&pageTitle) pageTitle.textContent='IP Tool — '+(tabTitles[t]||'Scanner');
   if(t==='nvr') refreshRecordings();
+  if(t==='wifiqr' && !wifiAutoScanned){ wifiAutoScanned=true; if(typeof scanNearbyWifi==='function') scanNearbyWifi(); }
 }
 
 let ptzDrawerOpen=false;
@@ -608,17 +621,22 @@ async function applyCamSettings(){
 }
 function genWifiQr(){
   const ssid=(wqSsid.value||'').trim();
-  if(!ssid){ wqMsg.textContent='⚠️ Enter your Wi-Fi name (SSID) first.'; return; }
+  if(!ssid){ wqMsg.textContent='Enter your Wi-Fi network name (SSID) first.'; wqSsid.focus(); return; }
   const escQr=s=>String(s||'').replace(/([\\;,:"])/g,'\\$1');
   const enc=wqEnc.value||'WPA';
   const pass=enc==='nopass'?'':(wqPass.value||'');
+  if(enc!=='nopass' && !pass){
+    wqMsg.textContent=`Password required for "${ssid}" (${enc}). Enter the Wi-Fi password and try again.`;
+    wqPass.focus();
+    return;
+  }
   const payload=`WIFI:T:${enc};S:${escQr(ssid)};P:${escQr(pass)};;`;
   if(window.APQr && window.APQr.toSvg){
-    wqBox.innerHTML=window.APQr.toSvg(payload,240);
+    wqBox.innerHTML=window.APQr.toSvg(payload,220);
     wqBox.style.display='block';
-    wqMsg.textContent=`✅ Hold this QR 15–20 cm in front of the camera lens (${ssid}).`;
+    wqMsg.textContent=`Ready: hold this QR 15–20 cm in front of the camera (${ssid}). Once it chimes connected, click "I Heard It → Add & Live View".`;
   } else {
-    wqMsg.textContent='⚠️ QR generator script (qr-local.js) not loaded.';
+    wqMsg.textContent='QR generator script (qr-local.js) not loaded.';
   }
 }
 function heardWifiCam(){

@@ -234,8 +234,9 @@ function createWindow() {
     height: 830,
     minWidth: 920,
     minHeight: 620,
-    title: 'A.P. Enterprises — IP, NVR & CCTV Tool',
-    backgroundColor: '#05070c',
+    title: 'A.P. Enterprises IP Tool',
+    backgroundColor: '#111214',
+    titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     icon: path.join(__dirname, 'assets', process.platform === 'win32' ? 'icon.ico' : 'icon.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
@@ -756,7 +757,7 @@ ipcMain.handle('tool:add-subnet-alias', async (_ev, opts = {}) => {
 });
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.11';
+  const currentVersion = app.getVersion() || '3.6.0';
   const releasePage = 'https://apenterprises.store/ip-tool-mobile.html';
   let latestVersion = '', source = '', picked = null;
   try {
