@@ -1,6 +1,7 @@
 const http = require('node:http');
 const fs = require('node:fs');
 const path = require('node:path');
+const zlib = require('node:zlib');
 const dns = require('node:dns/promises');
 const config = require('./config');
 const {
@@ -4592,11 +4593,29 @@ function serveStatic(req, res, urlObj) {
       return;
     }
     const ext = path.extname(safePath).toLowerCase();
+    const etag = `W/"${stat.size}-${Math.floor(stat.mtimeMs)}"`;
+    res.setHeader('ETag', etag);
     res.setHeader('Content-Type', MIME_TYPES[ext] || 'application/octet-stream');
-    if (['.html', '.js', '.css'].includes(ext)) {
+    if (ext === '.html') {
       res.setHeader('Cache-Control', 'no-cache');
+    } else if (['.js', '.css'].includes(ext)) {
+      res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=86400, stale-while-revalidate=3600');
     } else {
-      res.setHeader('Cache-Control', 'public, max-age=86400');
+      res.setHeader('Cache-Control', 'public, max-age=86400, s-maxage=604800');
+    }
+    if (req.headers['if-none-match'] === etag) {
+      res.writeHead(304);
+      res.end();
+      return;
+    }
+    const compressible = ['.html', '.js', '.css', '.svg', '.json', '.xml', '.txt'].includes(ext);
+    const acceptEnc = String(req.headers['accept-encoding'] || '');
+    if (compressible && stat.size > 1024 && /\bgzip\b/i.test(acceptEnc)) {
+      res.setHeader('Content-Encoding', 'gzip');
+      res.setHeader('Vary', 'Accept-Encoding');
+      res.writeHead(200);
+      fs.createReadStream(safePath).pipe(zlib.createGzip({ level: 6 })).pipe(res);
+      return;
     }
     res.writeHead(200);
     fs.createReadStream(safePath).pipe(res);

@@ -221,3 +221,20 @@ sudo tailscale funnel --bg 3000
 - Enable firewall on your server: `sudo ufw allow OpenSSH && sudo ufw enable` (no need to expose port 3000 externally).
 - Keep `.env` and `data/` permissions restricted (`chmod 600 .env`).
 - Regularly copy `data/backups/*.sqlite.gz` to Google Drive or an external USB drive.
+
+---
+
+## 12. Optimized for 100 Mbps Home Wi-Fi (GitHub + Home PC Setup)
+Your **100 Mbps home Wi-Fi** can easily handle hundreds of daily visitors when static load and big installers are offloaded properly:
+
+- **What runs on GitHub (0 Mbps used from your home):**
+  - Source code, CI/CD checks, and all heavy **~120–145 MB desktop/mobile installer builds** (Windows/Linux/macOS/Android/iOS) are served from GitHub's CDN — so big app downloads **never** slow down your home Wi-Fi!
+- **What runs on your Home PC:**
+  - Lightweight Node.js API + SQLite database (`server/index.js`, `data/ap-enterprises.db`).
+  - Now ships with built-in **Gzip compression** (~70% smaller HTML/CSS/JS), **`ETag` / `304 Not Modified`** (0 bytes on repeat loads), and **Cloudflare edge caching headers (`s-maxage`)**.
+- **Cloudflare Free Speed Settings (Recommended):**
+  1. In Cloudflare Dashboard → **Speed → Optimization**: enable **Brotli**, **Early Hints**.
+  2. In **Caching → Configuration**: set Caching Level to **Standard** (caches CSS/JS/images on Cloudflare's Indian edge servers in Delhi/Mumbai so repeat visitors hit Cloudflare in ~20ms instead of your home PC!).
+- **Home Network Tip:**
+  - Even on a 100 Mbps plan, plugging your server PC directly into the router with a **Cat6 Ethernet cable** reduces latency/jitter compared to Wi-Fi.
+
