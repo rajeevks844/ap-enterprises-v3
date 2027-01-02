@@ -718,8 +718,44 @@ ipcMain.handle('tool:apply-cam-settings', async (_ev, opts = {}) => {
   return { ok: anyOk, results, message: anyOk ? 'Camera settings applied!' : 'Camera rejected or did not respond — check IP/credentials/CGI support.' };
 });
 
+ipcMain.handle('tool:add-subnet-alias', async (_ev, opts = {}) => {
+  const camIp = String(opts.cameraIp || '').trim();
+  const m = camIp.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
+  if (!m) return { ok: false, error: 'Invalid camera IPv4 address (e.g. 192.168.1.64).' };
+  const octets = [Number(m[1]), Number(m[2]), Number(m[3])];
+  if (octets.some((n) => n < 0 || n > 255)) return { ok: false, error: 'Invalid IPv4 octet range.' };
+  const aliasIp = `${octets[0]}.${octets[1]}.${octets[2]}.250`;
+  const ads = engine.getAdapters().filter((a) => !a.virtual);
+  const iface = String(opts.iface || ads[0]?.iface || '').replace(/[^a-zA-Z0-9 _.-]/g, '').trim();
+  if (!iface) return { ok: false, error: 'No active LAN/Ethernet adapter detected.' };
+  return new Promise((resolve) => {
+    try {
+      if (process.platform === 'linux') {
+        const p = spawn('pkexec', ['ip', 'addr', 'add', `${aliasIp}/24`, 'dev', iface], { stdio: 'ignore' });
+        p.on('error', (e) => resolve({ ok: false, error: e.message }));
+        p.on('close', (code) => {
+          if (code === 0) resolve({ ok: true, aliasIp, iface, message: `Added secondary IP ${aliasIp}/24 on ${iface} (your main IP & internet stay untouched).` });
+          else resolve({ ok: false, error: `Could not add alias IP (exit ${code}). It may already exist or permission was cancelled.` });
+        });
+      } else if (process.platform === 'win32') {
+        const psCmd = `Start-Process netsh -ArgumentList 'interface','ip','add','address','"${iface}"','${aliasIp}','255.255.255.0' -Verb RunAs -Wait`;
+        const p = spawn('powershell.exe', ['-NoProfile', '-Command', psCmd], { windowsHide: true, stdio: 'ignore' });
+        p.on('error', (e) => resolve({ ok: false, error: e.message }));
+        p.on('close', (code) => {
+          if (code === 0) resolve({ ok: true, aliasIp, iface, message: `Added secondary IP ${aliasIp}/24 on "${iface}"! Re-scan to connect directly to ${camIp}.` });
+          else resolve({ ok: false, error: `Windows UAC/netsh failed (exit ${code}).` });
+        });
+      } else {
+        resolve({ ok: false, error: 'Automatic alias IP is supported on Windows and Linux.' });
+      }
+    } catch (e) {
+      resolve({ ok: false, error: e.message || String(e) });
+    }
+  });
+});
+
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.6';
+  const currentVersion = app.getVersion() || '3.5.7';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {

@@ -107,8 +107,8 @@
   <div class="brand">
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span></h1>
-      <span id="hostMeta">v3.5.6 • Right-Side PTZ Nav • A-to-Z Camera Settings • Wi-Fi/LAN QR Pair • Local Background NVR</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.7</span></h1>
+      <span id="hostMeta">v3.5.7 • Cameras-First Scan • Auto-Subnet Connect • Right-Side PTZ Nav • A-to-Z Camera Settings</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -237,10 +237,11 @@
       <select id="adSel" style="min-width:190px"></select>
       <input id="targetInp" style="flex:1;min-width:200px" placeholder="192.168.1.1-254, 192.168.0.1-254">
       <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer"><input type="checkbox" id="allSeriesChk" checked> <strong>All IP Series</strong></label>
-      <button class="btn-r" onclick="runScan('all')">📡 Scan All</button>
-      <button class="btn-b" onclick="runScan('cameras')">🎥 Cameras Only</button>
-      <button class="btn-b" onclick="runScan('wifi')">📱 Phones</button>
-      <button onclick="runScan('all')">🔄 Refresh</button>
+      <button class="btn-r" onclick="runScan('cameras')">🎥 Scan Cameras</button>
+      <button class="btn-b" onclick="runScan('wifi')">📱 Scan Phones</button>
+      <button onclick="runScan('all')">📡 Scan All</button>
+      <button class="btn-g" onclick="quickAddSubnetAlias()" title="Add a secondary IP alias automatically without opening Network Manager">⚡ Auto-Subnet IP</button>
+      <button onclick="runScan('cameras')">🔄 Refresh</button>
       <button onclick="resetScanTab()">🧹 Reset</button>
     </div>
     <div class="muted" id="rangePreview" style="margin-bottom:8px;color:#7dd3fc">Ranges: detecting…</div>
@@ -252,9 +253,9 @@
       <div class="prog-bar"><div class="prog-fill" id="scanProgFill"></div></div>
     </div>
     <div class="bar">
-      <button class="tab active" data-f="all">All (<span id="fAll">0</span>)</button>
-      <button class="tab" data-f="cctv">🎥 Cameras/DVR/NVR (<span id="fCctv">0</span>)</button>
-      <button class="tab" data-f="wifi">📱 Phones/PCs/Routers (<span id="fWifi">0</span>)</button>
+      <button class="tab active" data-f="cctv">🎥 Cameras/DVR/NVR (<span id="fCctv">0</span>)</button>
+      <button class="tab" data-f="wifi">📱 Phones/PCs (<span id="fWifi">0</span>)</button>
+      <button class="tab" data-f="all">All (<span id="fAll">0</span>)</button>
       <label class="muted" style="display:inline-flex;gap:5px;align-items:center;cursor:pointer;margin-left:8px"><input type="checkbox" id="selAllChk"> Select All</label>
       <button onclick="sendSelectedToBulk('ping')">🏓 Bulk Ping (<span id="selCnt">0</span>)</button>
       <button onclick="sendSelectedToBulk('rtsp')">🧪 Bulk RTSP</button>
@@ -505,7 +506,7 @@
 
 <script src="./qr-local.js"></script>
 <script>
-let allDevs=[], savedDevs=[], allBrands=[], filter='all', selectedIps=new Set();
+let allDevs=[], savedDevs=[], allBrands=[], filter='cctv', selectedIps=new Set();
 let activeStreamId=null, liveTimer=null, activeQuadIds=[], detectedChannels=[], activeRecByCh=new Map();
 let activeSnapUrl='', activeSnapDataUrl='', activeRtspRaw='', activeSubRtspRaw='', activeCommands=null, activeRecId=null;
 let recDir='', bulkRowsCache=[], updateInfo=null, recTimerHandle=null;
@@ -658,12 +659,12 @@ function genLanQr(){
   }
 }
 async function heardWifiCam(){
-  wqMsg.textContent='⏳ Scanning network to find camera, add to your Vault, and launch Live View…';
+  wqMsg.textContent='⏳ Scanning network for camera, adding to your Vault, and launching Live View…';
   lanPairMsg.textContent='⏳ Scanning network for newly connected camera…';
   try{
-    const r = await window.APTool.scan({ mode: 'all', allSeries: true });
-    const devs = (r?.devices || []).slice().sort((a,b)=>(isCctv(b)?1:0)-(isCctv(a)?1:0));
-    allDevs = r?.devices || allDevs;
+    const r = await window.APTool.scan({ mode: 'cameras', allSeries: true });
+    const devs = (r?.found || r?.devices || []).slice().sort((a,b)=>(isCctv(b)?1:0)-(isCctv(a)?1:0));
+    allDevs = devs.length ? devs : allDevs;
     const cam = devs.find(isCctv) || devs[0];
     if(!cam){
       wqMsg.textContent='ℹ️ No camera detected yet — wait 10s after the chime and click again.';
@@ -717,21 +718,21 @@ async function scanNearbyWifi(){
 }
 async function scanNearbyLan(){
   btnScanLanPair.disabled = true;
-  lanPairMsg.textContent = '⏳ Scanning LAN across all interfaces & IP series…';
+  lanPairMsg.textContent = '⏳ Scanning LAN for cameras across all interfaces & IP series…';
   lanPairBox.innerHTML = '';
   try {
-    const r = await window.APTool.scan({ mode: 'all', allSeries: true });
-    const devs = (r?.devices || []).slice().sort((a, b) => (isCctv(b)?1:0) - (isCctv(a)?1:0));
-    allDevs = r?.devices || allDevs;
+    const r = await window.APTool.scan({ mode: 'cameras', allSeries: true });
+    const devs = (r?.found || r?.devices || []).slice().sort((a, b) => (isCctv(b)?1:0) - (isCctv(a)?1:0));
+    allDevs = devs.length ? devs : allDevs;
     if (!devs.length) {
-      lanPairMsg.textContent = 'ℹ️ No LAN devices found yet. Check cable / Wi-Fi connection and retry.';
+      lanPairMsg.textContent = 'ℹ️ No cameras found yet. Check cable / Wi-Fi connection and retry.';
     } else {
       const camCount = devs.filter(isCctv).length;
-      lanPairMsg.textContent = `✅ Found ${devs.length} device(s) (${camCount} camera/NVR/DVR). Click any device to open in Live / PTZ.`;
+      lanPairMsg.textContent = `✅ Found ${devs.length} camera/network device(s) (${camCount} CCTV). Click any device to open in Live / PTZ.`;
       lanPairBox.innerHTML = devs.map((d) => `
         <button type="button" style="display:flex;justify-content:space-between;align-items:center;padding:8px 10px;border-radius:9px;border:1px solid ${isCctv(d)?'#0284c7':'#334155'};background:#1e293b;color:#f1f5f9;cursor:pointer;text-align:left"
           onclick="ovIp.value=${JSON.stringify(d.ip)};if(typeof refreshAutoRtsp==='function')refreshAutoRtsp();switchTab('onvif');">
-          <span><strong>${icon(d)} ${esc(d.ip)}</strong> <small class="muted">${esc(d.vendor||d.deviceType||'Device')}</small></span>
+          <span><strong>${icon(d)} ${esc(d.ip)}</strong> <small class="muted">${esc(d.vendor||d.deviceType||'Camera')}</small></span>
           <span class="badge ${isCctv(d)?'c':''}">${isCctv(d)?'Open Live/PTZ':'Open'}</span>
         </button>`).join('');
     }
@@ -922,15 +923,31 @@ function sendSelectedToBulk(mode){
 }
 
 async function runScan(mode){
+  mode = mode || 'cameras';
+  filter = mode==='wifi' ? 'wifi' : mode==='all' ? 'all' : 'cctv';
+  document.querySelectorAll('[data-f]').forEach(x=>x.classList.toggle('active',x.dataset.f===filter));
   scanProgWrap.style.display='block';
   scanProgFill.style.width='3%';
-  scanProgStage.textContent='Starting scan…';
+  scanProgStage.textContent=mode==='wifi'?'Scanning phones & LAN devices…':mode==='cameras'?'Scanning cameras/NVR/DVR only…':'Starting full scan…';
   scanProgEta.textContent='0%';
   const r=await window.APTool.scan({mode,target:targetInp.value,bindIp:adSel.value,allSeries:allSeriesChk.checked});
   if(!r.ok){msg.textContent='⚠️ '+(r.error||'Scan failed');return;}
   allDevs=r.found||[];
-  msg.textContent=`✅ Found ${allDevs.length} device(s) across ${(r.rangesScanned||[]).join(', ')} in ${((r.elapsedMs||0)/1000).toFixed(1)}s!`;
+  const cams=allDevs.filter(isCctv).length;
+  msg.textContent=mode==='cameras'
+    ? `✅ Found ${cams} camera/NVR/DVR device(s) in ${((r.elapsedMs||0)/1000).toFixed(1)}s! (Click "Scan Phones" to show phones/PCs.)`
+    : `✅ Found ${allDevs.length} device(s) across ${(r.rangesScanned||[]).join(', ')} in ${((r.elapsedMs||0)/1000).toFixed(1)}s!`;
   renderScan();
+}
+
+async function quickAddSubnetAlias(){
+  const guessed = (ovIp.value || (allDevs.find(isCctv)?.ip) || '192.168.1.64').trim();
+  const camIp = window.prompt('Enter the camera IP whose subnet you want to reach (adds a secondary .250 IP on your LAN without opening Network Manager):', guessed);
+  if(!camIp) return;
+  msg.textContent=`⏳ Adding secondary subnet IP for ${camIp}…`;
+  const r = await window.APTool.addSubnetAlias({ cameraIp: camIp.trim() });
+  msg.textContent = r?.ok ? '✅ ' + r.message : '⚠️ ' + (r?.error || 'Could not add subnet alias IP.');
+  if(r?.ok) runScan('cameras');
 }
 
 async function runDetectDvr(){
@@ -1284,7 +1301,8 @@ updatePageBtn.onclick=()=>{ if(updateInfo?.releaseUrl) window.APTool.openExterna
   });
   const info=await window.APTool.getInfo();
   recDir=info.defaultRecDir||''; nvrDirLbl.textContent=recDir;
-  hostMeta.textContent=`${info.host} • v${info.version} • AES-256-GCM • Background NVR & P2P`;
+  if(typeof hdrVer!=='undefined'&&hdrVer) hdrVer.textContent='v'+info.version;
+  hostMeta.textContent=`${info.host} • v${info.version} • Cameras-First Scan • Auto-Subnet • Right-Side PTZ • Background NVR`;
   brandBadge.textContent=info.brandCount+' Brands'; bCnt.textContent=info.brandCount;
   integrityBadge.textContent=info.integrity?.verified?'🛡️ SHA-256 Verified':'⚠️ File Check';
   integrityBadge.className=info.integrity?.verified?'badge':'badge w';

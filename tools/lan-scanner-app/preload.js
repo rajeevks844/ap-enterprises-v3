@@ -44,5 +44,6 @@ contextBridge.exposeInMainWorld('APTool', {
   scanWifi: () => ipcRenderer.invoke('tool:scan-wifi'),
   ptzCmd: (opts) => ipcRenderer.invoke('tool:ptz-cmd', opts),
   applyCamSettings: (opts) => ipcRenderer.invoke('tool:apply-cam-settings', opts),
+  addSubnetAlias: (opts) => ipcRenderer.invoke('tool:add-subnet-alias', opts),
   openExternal: (url) => ipcRenderer.invoke('tool:open-external', url)
 });
