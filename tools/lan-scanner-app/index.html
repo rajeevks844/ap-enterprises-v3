@@ -107,8 +107,8 @@
   <div class="brand">
     <img src="./assets/icon.png" alt="A.P. Enterprises Logo">
     <div>
-      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.7</span></h1>
-      <span id="hostMeta">v3.5.7 • Cameras-First Scan • Auto-Subnet Connect • Right-Side PTZ Nav • A-to-Z Camera Settings</span>
+      <h1>A.P. Enterprises <span style="display:inline;color:#e11d48">IP Tool</span> <span id="hdrVer" class="badge c" style="font-size:11px;vertical-align:middle;margin-left:6px">v3.5.8</span></h1>
+      <span id="hostMeta">v3.5.8 • Class A–D Multi-Series Camera Search • Auto-Subnet • Right-Side PTZ • A-to-Z Settings</span>
     </div>
   </div>
   <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
@@ -243,6 +243,14 @@
       <button class="btn-g" onclick="quickAddSubnetAlias()" title="Add a secondary IP alias automatically without opening Network Manager">⚡ Auto-Subnet IP</button>
       <button onclick="runScan('cameras')">🔄 Refresh</button>
       <button onclick="resetScanTab()">🧹 Reset</button>
+    </div>
+    <div class="bar" style="gap:6px;margin-top:-2px">
+      <span class="muted" style="font-size:12px"><strong>IP Series (No-IP / All Classes):</strong></span>
+      <button class="btn-r" onclick="scanClassSeries('ALL')" title="Class D Multicast + Common Class A, B, C camera subnets">🌐 All A–D</button>
+      <button onclick="scanClassSeries('D')" title="SADP/DHIP/ONVIF/SSDP Broadcast — finds cameras even with ZERO IP assigned">📡 Class D (No-IP Broadcast)</button>
+      <button onclick="scanClassSeries('A')" title="10.0.0.x, 10.0.1.x, 10.1.1.x">A (10.x)</button>
+      <button onclick="scanClassSeries('B')" title="172.16.0.x, 172.16.1.x, 172.20.0.x">B (172.16.x)</button>
+      <button onclick="scanClassSeries('C')" title="192.168.0/1/2/10/100/254.x">C (192.168.x)</button>
     </div>
     <div class="muted" id="rangePreview" style="margin-bottom:8px;color:#7dd3fc">Ranges: detecting…</div>
     <div class="prog-wrap" id="scanProgWrap">
@@ -948,6 +956,20 @@ async function quickAddSubnetAlias(){
   const r = await window.APTool.addSubnetAlias({ cameraIp: camIp.trim() });
   msg.textContent = r?.ok ? '✅ ' + r.message : '⚠️ ' + (r?.error || 'Could not add subnet alias IP.');
   if(r?.ok) runScan('cameras');
+}
+
+async function scanClassSeries(cls){
+  const presets = {
+    A: '10.0.0.1-254, 10.0.1.1-254, 10.1.1.1-254',
+    B: '172.16.0.1-254, 172.16.1.1-254, 172.20.0.1-254',
+    C: '192.168.0.1-254, 192.168.1.1-254, 192.168.2.1-254, 192.168.10.1-254, 192.168.100.1-254, 192.168.254.1-254',
+    D: 'D',
+    ALL: 'ALL'
+  };
+  allSeriesChk.checked = true;
+  targetInp.value = presets[cls] || 'ALL';
+  if(typeof updateRangePreview === 'function') updateRangePreview();
+  await runScan('cameras');
 }
 
 async function runDetectDvr(){

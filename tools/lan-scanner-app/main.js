@@ -755,7 +755,7 @@ ipcMain.handle('tool:add-subnet-alias', async (_ev, opts = {}) => {
 });
 
 ipcMain.handle('tool:check-update', async () => {
-  const currentVersion = app.getVersion() || '3.5.7';
+  const currentVersion = app.getVersion() || '3.5.8';
   const releasePage = 'https://github.com/rajeevks844/ap-enterprises-v3/releases/tag/ap-ip-tool-latest';
   let latestVersion = '', source = '', picked = null;
   try {

@@ -226,8 +226,8 @@ function discoverOnvif(bindIps, ms = 2800) {
           sock.setBroadcast(true);
           sock.setMulticastTTL(4);
           const bufs = [Buffer.from(nvtXml, 'utf8'), Buffer.from(anyXml, 'utf8')];
-          sendMultiInterface(sock, bufs, 3702, ['239.255.255.250'], bindIps);
-          setTimeout(() => sendMultiInterface(sock, bufs, 3702, ['239.255.255.250'], bindIps), 700);
+          sendMultiInterface(sock, bufs, 3702, ['239.255.255.250', '255.255.255.255'], bindIps);
+          setTimeout(() => sendMultiInterface(sock, bufs, 3702, ['239.255.255.250', '255.255.255.255'], bindIps), 700);
         } catch {}
       });
     } catch { return resolve([]); }
@@ -401,9 +401,18 @@ async function resolveName(ip) {
   } catch { return ''; }
 }
 
+const CLASS_SERIES_PRESETS = {
+  A: '10.0.0.1-254, 10.0.1.1-254, 10.1.1.1-254',
+  B: '172.16.0.1-254, 172.16.1.1-254, 172.20.0.1-254',
+  C: '192.168.0.1-254, 192.168.1.1-254, 192.168.2.1-254, 192.168.10.1-254, 192.168.100.1-254, 192.168.254.1-254',
+  ALL: '192.168.0.1-254, 192.168.1.1-254, 192.168.2.1-254, 192.168.10.1-254, 192.168.100.1-254, 192.168.254.1-254, 10.0.0.1-254, 10.0.1.1-254, 172.16.0.1-254'
+};
+
 function expandMultiTargets(target) {
   const raw = String(target || '').trim();
-  const parts = raw ? raw.split(/[,\s]+/).filter(Boolean).slice(0, 4) : [];
+  const key = raw.toUpperCase();
+  const resolved = (key === 'D' || key === 'MULTICAST') ? '' : (CLASS_SERIES_PRESETS[key] || raw);
+  const parts = resolved ? resolved.split(/[,\s]+/).filter(Boolean).slice(0, 16) : [];
   const hosts = new Set();
   for (const part of parts) {
     const m = part.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)(\d{1,3})-(\d{1,3})$/);
@@ -416,15 +425,15 @@ function expandMultiTargets(target) {
       for (let i = 1; i <= 254; i++) hosts.add(`${c[1]}.${i}`);
     }
   }
-  if (!hosts.size) {
+  if (!hosts.size && key !== 'D' && key !== 'MULTICAST') {
     const ad = getAdapters()[0];
     if (ad) {
       const m = ad.rangeFull.match(/^(\d{1,3}\.\d{1,3}\.\d{1,3}\.)/);
       if (m) for (let i = 1; i <= 254; i++) hosts.add(`${m[1]}${i}`);
     }
   }
-  // Cap total hosts at 512 to prevent self-DoS / LAN overload
-  return [...hosts].filter((h) => !isBlockedHost(h)).slice(0, 512);
+  // Cap total hosts at 4096 to allow full Class A–C multi-series camera sweeps safely
+  return [...hosts].filter((h) => !isBlockedHost(h)).slice(0, 4096);
 }
 
 function mergeDevice(map, dev) {
@@ -451,8 +460,11 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
   const t0 = Date.now();
   const bindIps = allSeries ? getAllBindIps(bindIp) : (bindIp ? [bindIp] : getAllBindIps(''));
   const byIp = new Map();
-  const hosts = expandMultiTargets(target);
-  const ranges = [...new Set(hosts.map((h) => h.split('.').slice(0, 3).join('.') + '.1-254'))];
+  const isMulticastOnly = /^(D|MULTICAST)$/i.test(String(target || '').trim());
+  const hosts = isMulticastOnly ? [] : expandMultiTargets(target);
+  const ranges = isMulticastOnly
+    ? ['Class D Multicast (239.255.255.250 / 255.255.255.255)']
+    : [...new Set(hosts.map((h) => h.split('.').slice(0, 3).join('.') + '.1-254'))];
   const emit = (pct, stage, scanned = 0) => {
     if (typeof onProgress !== 'function') return;
     const elapsedMs = Date.now() - t0;
@@ -460,11 +472,11 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
     try { onProgress({ pct: Math.min(100, Math.round(pct)), stage, scanned, total: hosts.length, elapsedMs, etaMs, ranges }); } catch {}
   };
 
-  emit(5, `Broadcasting L2 discovery (SADP/CP+/ONVIF/mDNS) on ${ranges.join(', ') || 'LAN'}…`, 0);
-  const wakePromise = (mode === 'all' || mode === 'wifi') ? activeArpWakeSweep(hosts) : Promise.resolve();
+  emit(5, `Broadcasting Class D L2 discovery (SADP/CP+/ONVIF/SSDP) across all interfaces (no IP change needed)…`, 0);
+  const wakePromise = (!isMulticastOnly && (mode === 'all' || mode === 'wifi')) ? activeArpWakeSweep(hosts) : Promise.resolve();
   const tasks = [];
   if (mode === 'all' || mode === 'cameras') {
-    tasks.push(discoverSadp(bindIps, 2600), discoverCpPlus(bindIps, 2600), discoverOnvif(bindIps, 2600), discoverSsdp(bindIps, 2000));
+    tasks.push(discoverSadp(bindIps, 2800), discoverCpPlus(bindIps, 2800), discoverOnvif(bindIps, 2800), discoverSsdp(bindIps, 2200));
   }
   if (mode === 'all' || mode === 'wifi') {
     tasks.push(discoverMdns(bindIps, 2000));
@@ -474,15 +486,15 @@ async function runFullScan({ mode = 'all', target = '', bindIp = '', allSeries =
     resLists.flat().forEach((d) => mergeDevice(byIp, d));
   }
   await wakePromise;
-  emit(25, `Multicast complete (${byIp.size} found). Sweeping ${hosts.length} IPs across ${ranges.join(', ')}…`, 0);
+  emit(isMulticastOnly ? 90 : 25, `Multicast complete (${byIp.size} found). ${hosts.length ? `Sweeping ${hosts.length} IPs across ${ranges.length} range(s)…` : 'Finalizing results…'}`, 0);
 
   // TCP sweep on selected subnet(s)
   const ports = mode === 'cameras'
     ? [80, 81, 88, 322, 443, 554, 2020, 3000, 5000, 7447, 8000, 8554, 8800, 8899, 9000, 9008, 10554, 34567, 37777]
     : SCAN_PORTS;
 
-  for (let i = 0; i < hosts.length; i += 32) {
-    const batch = hosts.slice(i, i + 32);
+  for (let i = 0; i < hosts.length; i += 48) {
+    const batch = hosts.slice(i, i + 48);
     const out = await Promise.all(batch.map(async (ip) => {
       const checks = await Promise.all(ports.map((pt) => tcpCheck(ip, pt, 190)));
       const open = checks.filter((c) => c.open);

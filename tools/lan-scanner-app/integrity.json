@@ -1,17 +1,17 @@
 {
   "app": "A.P. Enterprises IP Tool",
-  "version": "3.5.7",
+  "version": "3.5.8",
   "algorithm": "SHA-256",
-  "generatedAt": "2027-01-02T13:43:15.711Z",
+  "generatedAt": "2027-01-02T13:53:18.188Z",
   "files": {
-    "main.js": "4bd0b889957e2e36e2899998e2a44376f0721da4079e831e440de5c75368b576",
+    "main.js": "628eee10d62b21f63000e863068c9af2655c0a9fc1e4165808df500ad1085070",
     "preload.js": "2ad1bd9449c6f8f4cb945b480ac6bedd915987d0c0a91fd131eed1901da2fb1e",
-    "scanner-engine.js": "16ffbd4cf14e42b13117db923d14f6dba66a28b15b2e2decc1a88b73cd59c83c",
+    "scanner-engine.js": "27c275c49a1d608e1316e241abbf46780d2614515bb277dc27c9333a8347770f",
     "stream-server.js": "436550289df8a65707a56ce0b9bc5388e87cbedf893ce739763035e7467ce023",
     "brands-db.js": "a56cb0c9fdf00860c19d643ec7d7a6322cb991df1f1839bb590c6da2aa0c5ee3",
     "xlsx-lite.js": "59772cdb21dc139844da043f5b8902a04cceb3f8dbbbd4bb38da58abb2956d57",
     "qr-local.js": "ac46d63f18555beb6241f6b86b5ad97869017a4f6929feaf3abffcca471ce9df",
-    "index.html": "2f503fc540ee8bb3b37aca2de7c9745ae733f937fb7dedc38a2e6f331d08bf0f",
+    "index.html": "f9e87229890c8f2ddf68bff05d6cee951bd074c051fd0a7c6ed8bc5131c103b3",
     "assets/icon.png": "5e18540d894094be8d2b587ca14e550f90d5fd5ff5a99fd58a3c8647e661ee21"
   }
 }
